@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Vale-Claro em Valdoria
+
+- Praça livre em (−80, 700), raio de 6 m para o duelo. Casa de Aveline a oeste, forja a leste e capela ao norte. O Moinho Parado fica em (−67, 643).
+- Build e teste de 52 colisores passaram. Conferi a vila com `tools/shot.mjs`. Para ver a entrada, use `__dev.ground(-79,720,2.45,-82,696,5.8); __dev.prep()`.
+- São exteriores. A vela da janela é visual. Ainda faltam NPCs, cenas e interações. Não alterei o loop.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Fontes offline e prioridade do mundo
 
 - Cinzel (400–900) nos títulos do `#ui` e Cormorant Garamond (300–700, normal e itálico) no corpo. WOFF2 latinas do Fontsource 5.3.1 e licenças em `game/fonts/`.

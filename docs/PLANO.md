@@ -19,7 +19,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Texturas PBR: 46 materiais em 1K (pedra, chão, madeira, telhados, metais, tecidos, reinos) + 8 cartões de vegetação | ✅ | `game/texturas/` + `src/texturas.js` — **vistas numa galeria com o Three.js do jogo** (navegador sem GPU); **ainda não usadas no mundo**: escolher onde é trabalho de criação (guia em `game/texturas/LEIA-ME.md`) |
-| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
+| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro e Moinho Parado vistos em captura. Ainda sem NPCs ou interações. |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
 | Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
@@ -84,7 +84,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
-- [ ] Valdoria: vilas (Vale-Claro, Pedra-Fria), Fortaleza de Cinzas, Farol, Mina, Pico do Alvorecer, Árvore Morta, círculo de pedras (portal de Feéria), Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
+- [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
+- [ ] Valdoria: Pedra-Fria, Fortaleza de Cinzas, Farol, Mina, Pico do Alvorecer, Árvore Morta, círculo de pedras (portal de Feéria), Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
 - [ ] Construções procedurais (casas, ponte, muralha, torre, farol, ruínas) com colisores e luzes.
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).
 - [ ] Reino **Feéria** (floresta mágica, luz própria, flora brilhante), **Subterra** (cavernas/minas, ouro, engrenagens), **Terras Cinzentas** (cinzas, ossos, catedral da Morte), **Abismo** (lava, ferro), **Elísia** (mármore, mar de nuvens, a alma de Aveline).

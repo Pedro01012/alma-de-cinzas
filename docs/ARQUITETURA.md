@@ -89,6 +89,12 @@ export default {
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
 
+**Vale-Claro** usa `chunkProps` em `src/realms/vale-claro.js`. Cada objeto pertence ao chunk que contém seu centro.
+`Construcao` reúne as peças em até duas malhas por chunk (opacas e luminosas), com `ownGeo` para descarte por `Flora.dispose`.
+As caixas usam o sinal inverso da rotação Y para o hash XZ. A praça tem raio livre de 6 m em (−80, 700).
+A casa de Aveline fica em (−95, 703), a forja em (−63, 704,5) e o Moinho Parado em (−67, 643).
+O teste `node tools/teste-vale.mjs` verifica os dois níveis de detalhe, as saídas da praça e o descarte dos colisores.
+
 ## 6. Personagens **[escrito; o cavaleiro, as 6 armas e as animações já foram vistas na folha de contato — os outros 21 kits não]**
 
 ### 6.1 Rig (`src/rig.js`)

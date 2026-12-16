@@ -1,4 +1,5 @@
 // Valdoria — o reino dos vivos. Mundo aberto grande (≈2,5 km), com biomas, rios, estradas e marcos.
+import { valeClaro } from './vale-claro.js';
 import * as THREE from 'three';
 import { fbm, ridged, noise2, smooth, lerp, gauss, distPoly, clamp, C } from '../util.js';
 import { makeAtmo, blendAtmo, cloneAtmo } from '../sky.js';
@@ -55,6 +56,12 @@ export { roadD, riverD };
 const LAND = []; // regiões planas (marcos): {x,z,r,pad,y?}
 export function addFlat(x, z, r, pad, y) { LAND.push({ x, z, r, pad, y }); }
 export function clearFlats() { LAND.length = 0; }
+
+const centro = PLACES.valeClaro;
+addFlat(centro.x, centro.z, 44, 24);
+addFlat(centro.x+13, centro.z-57, 6, 9);
+const naVila = (x,z) => (x-centro.x)**2 + (z-centro.z)**2 < 43*43 ||
+  (x-centro.x-13)**2 + (z-centro.z+57)**2 < 11*11;
 
 function baseHeight(x, z, low = false) {
   let h = 17 + fbm(x * 0.0008 + 3.1, z * 0.0008 - 1.7, 4) * 24;
@@ -123,13 +130,15 @@ export function color(x, z, h, ny, out, size) {
   // estradas
   const rd = roadD(x, z);
   if (rd < 7) out.lerp(_t.copy(cRoad).lerp(cRoadDk, n2), (1 - smooth(2.4, 6.5, rd)) * 0.92);
+  const prac = Math.hypot(x-centro.x,z-centro.z);
+  if (prac < 18) out.lerp(cRoadDk, 1-smooth(10,18,prac));
   // escurece o fundo dos vales (oclusão ambiente falsa)
   const vv = 0.84 + 0.16 * smooth(-2, 9, h);
   out.multiplyScalar(vv);
 }
 
 // ---------- flora ----------
-const noRoad = (x, z) => roadD(x, z) > 7;
+const noRoad = (x, z) => !naVila(x,z) && roadD(x, z) > 7;
 const dry = (h) => h > 0.5;
 export const flora = {
   seed: 11,
@@ -147,7 +156,7 @@ export const flora = {
   ],
   grass: {
     count: 1800, lo: C('#7aa63a'), hi: C('#d4e46e'),
-    w: (x, z, h, ny) => { const f = zones(x, z); if (ny < 0.8 || h > 95 || roadD(x, z) < 4.5) return 0; return clamp(0.2 + f.plains * 0.7 + f.forest * 0.45 - f.burnt * 0.8 - f.swamp * 0.3 - f.mount * 0.35, 0, 1); },
+    w: (x, z, h, ny) => { const f = zones(x, z); if (ny < 0.8 || h > 95 || naVila(x,z) || roadD(x, z) < 4.5) return 0; return clamp(0.2 + f.plains * 0.7 + f.forest * 0.45 - f.burnt * 0.8 - f.swamp * 0.3 - f.mount * 0.35, 0, 1); },
   },
 };
 
@@ -181,5 +190,6 @@ export default {
   id: 'valdoria', name: 'Valdoria', size: SIZE, waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
   height, color, flora, zones,
+  chunkProps(mundo, chunk, grupo, lod) { valeClaro(mundo, chunk, grupo, lod, centro); },
   dayCycle: true,
 };
