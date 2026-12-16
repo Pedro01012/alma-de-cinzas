@@ -114,8 +114,8 @@ Cada chefe tem barra grande, arena delimitada por névoa/portão, **música pró
 
 | Chefe | Onde | Fases e mecânicas (proposta) | Recompensa |
 |---|---|---|---|
-| **Gorthak, o Rei-Lobo** (duelo do prólogo) | Praça de Vale-Claro | **cena jogável impossível de vencer**: ensina bloqueio/esquiva; ao chegar a ~10 % de vida o jogo corta para a morte de Aveline | — |
-| **Gorthak** (revanche, obrigatória antes de Elísia) | Fortaleza de Cinzas | F1 duelo com machado e fúria (investidas em linha); F2 chama a matilha e ataca em rotações; F3 "Rei-Lobo" (enfurecido, ataques de área) | Selo da Fortaleza (abre passagem para a escalada final) |
+| **Gorthak, o Rei-Lobo** (duelo do prólogo) | Praça de Vale-Claro | **cena jogável impossível de vencer**: ensina bloqueio/esquiva; quando a vida de Aldren chega a ~10 %, o jogo corta para a morte de Aveline | — |
+| **Gorthak** (revanche, obrigatória antes de Elísia) | Fortaleza de Cinzas | F1 duelo com machado e fúria (investidas em linha); F2 chama a matilha e ataca em rotações; F3 "Rei-Lobo" (enfurecido, ataques de área) | **Urna de Aveline** (as cinzas dela — a âncora de que o Portão da Origem precisa) |
 | **Aelindra, a Deusa-Fada** | Feéria | F1 ilusões e clones (um é o real; Luz revela); F2 chão que floresce e fere (zonas); F3 tentação — o chão vira um sono doce: resistir ao "canto" mantendo a guarda alta | **Selo de Prata**, Geada, Arco de Luar |
 | **Grimbolt Mãos-de-Ouro** (sobre um golem) | Subterra | F1 golem de engrenagens (Raio o desliga, aí golpes pesados); F2 Grimbolt solta bombas e chuva de ouro; F3 sem o golem, rápido e covarde — persegue-o pelas minas | **Selo de Ouro**, Fúria, Martelo |
 | **Sir Valerian, o Primeiro Cavaleiro** | Terras Cinzentas | duelo "espelho" em espaço fechado: usa as mesmas armas que o jogador. Não é maldade: é um teste ("amar é soltar"). Aparar é a chave | **Luz de Valerian**, Moeda do Barqueiro |
@@ -132,7 +132,7 @@ Cada chefe tem barra grande, arena delimitada por névoa/portão, **música pró
 - **Grimório** (`J`): enciclopédia que se preenche sozinha (criaturas, lugares, personagens, lendas).
 - **Forja de Hilda** (Valdoria): melhora armas em 5 níveis (+8 % de dano por nível; custo em Cinzas crescente: 100 · 250 · 500 · 900 · 1500) e frascos.
 - **Selos**: Prata (Aelindra) e Ouro (Grimbolt) abrem as Terras Cinzentas; o Selo de Sangue (Belzamor) é oferta envenenada.
-- **Ordem dos reinos**: Feéria e Subterra desde o início → Terras Cinzentas (dois selos) → Abismo → Elísia (por último, após a revanche com Gorthak).
+- **Ordem dos reinos**: Feéria e Subterra desde o início → Terras Cinzentas (dois selos) → Abismo (audiência com Belzamor, que entrega o Selo de Sangue) → Fortaleza de Cinzas (o Selo de Sangue a abre; revanche com Gorthak e a urna de Aveline) → Elísia (por último).
 
 ## 9. A Marca da Morte (a mecânica do pacto)
 
