@@ -25,7 +25,7 @@ Não existe jogador, combate, inimigo, história, interface, áudio nem save. O 
 | Jogador, câmera, combate, poderes, FX | ⬜ | |
 | Inimigos, IA, chefes | ⬜ | |
 | Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
-| História, diálogos, cutscenes, finais | ⬜ | roteiro em `docs/ROTEIRO.md` (escrito depois deste commit) |
+| História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
 | Interface, menus, mapa, áudio, save | ⬜ | |
 | Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
 
@@ -80,10 +80,10 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] HUD: vida/estamina/essência, **Marca da Morte** (7 runas), bússola, barra de chefe, dica de interação, Cinzas.
 - [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, mapa, inventário/armas.
 - [ ] Sistema de diálogo e cenas (`G.director`), legendas, pular cena.
-- [ ] Prólogo (praça, Corvino, Gorthak, Aveline), Limbo e pacto com a Morte; cenas de cada reino; os 3 finais + final secreto.
+- [ ] Implementar o prólogo (praça, Corvino, Gorthak, Aveline), o Limbo e o pacto com a Morte, as cenas de cada reino e os 3 finais + final secreto (**diálogos em rascunho**: `docs/ROTEIRO.md` §8–§9).
 - [ ] Áudio procedural (WebAudio): música por reino, motivo da canção de ninar, efeitos de combate/ambiente.
 - [ ] Save/continuar em `localStorage` (formato em `docs/ARQUITETURA.md` §9).
-- [ ] Textos das 12 **Memórias de Aveline** e do Grimório.
+- [ ] Implementar as 12 **Memórias de Aveline** e o Grimório (textos em rascunho: `docs/ROTEIRO.md` §7 e §11; a canção de ninar de 12 versos já está escrita).
 
 ### Infra / entrega (arquivos: `tools/`, `electron/`, `package.json`) — de quem estiver livre, com commits pequenos
 - [ ] Ícone final e metadados do app.
