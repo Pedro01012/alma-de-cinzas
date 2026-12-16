@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Ponte ao norte de Vale-Claro
+
+- O trecho entre (−60, 520) e (−30, 380) agora cruza o rio. Para posicionar o jogador ou NPCs use `world.height` no tabuleiro.
+- Vi os seis vãos, pórticos e lampiões em captura. `node tools/teste-ponte.mjs` verificou 100 m em três faixas e nos dois sentidos com `stepBody`.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Farol e cais
 
 - Farol em (−400, 1000). Cais em (−362, 1008) para leste. `world.height` dá o piso caminhável e `def.height` conserva o fundo do mar.

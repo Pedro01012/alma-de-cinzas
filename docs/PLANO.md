@@ -91,7 +91,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Faltam o evento do Selo de Sangue e a travessia para Feéria.
 - [x] Exterior do Farol com lanterna, enseada, casa, barco e cais caminhável. Faltam Joaquim, interior e Memória.
 - [ ] Valdoria: Pedra-Fria, Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
-- [ ] Construções procedurais (casas, ponte, muralha, torre, farol, ruínas) com colisores e luzes.
+- [x] Ponte na estrada ao norte de Vale-Claro. Seis travessias com a física do jogador, em ambas as direções.
+- [ ] Ruínas com colisores e luzes.
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).
 - [ ] Reino **Feéria** (floresta mágica, luz própria, flora brilhante), **Subterra** (cavernas/minas, ouro, engrenagens), **Terras Cinzentas** (cinzas, ossos, catedral da Morte), **Abismo** (lava, ferro), **Elísia** (mármore, mar de nuvens, a alma de Aveline).
 - [ ] Portais e transições de reino com fade (`G.grade.uFade`), atmosfera por reino.

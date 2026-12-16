@@ -90,6 +90,8 @@ export default {
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
 
+**Ponte a norte de Vale-Claro**. A estrada de (−60, 520) a (−30, 380) cruza o rio por um tabuleiro de 84 m com seis vãos. O piso tem perfil parabólico e as laterais têm colisores. Teste com `node tools/teste-ponte.mjs`.
+
 **Litoral de Valdoria**. O Farol está em (−400, 1000). O cais se estende de (−362, 1008) a (−344, 1008).
 `world.height` aplica `piso` para a física e a câmera. A malha do terreno e a espuma usam `def.height` para preservar o fundo sob as tábuas.
 O motor de colisão 2D só suporta uma altura caminhável por coordenada. Teste com `node tools/teste-litoral.mjs`.

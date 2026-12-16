@@ -1,3 +1,4 @@
+import { ponte, pisoPonte } from './ponte.js';
 import { litoral, pisoCais } from './litoral.js';
 import { marcos } from './marcos.js';
 // Valdoria — o reino dos vivos. Mundo aberto grande (≈2,5 km), com biomas, rios, estradas e marcos.
@@ -226,11 +227,13 @@ export function atmoAt(phase) {
 export default {
   id: 'valdoria', name: 'Valdoria', size: SIZE, waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
-  height, color, flora, zones, piso:pisoCais,
+  height, color, flora, zones,
+  piso(x,z,h) { return pisoPonte(x,z,pisoCais(x,z,h)); },
   chunkProps(mundo, chunk, grupo, lod) {
     valeClaro(mundo, chunk, grupo, lod, centro);
     marcos(mundo, chunk, grupo, lod, PLACES);
     litoral(mundo,chunk,grupo,lod,PLACES.farol);
+    ponte(mundo,chunk,grupo,lod);
   },
   dayCycle: true,
 };
