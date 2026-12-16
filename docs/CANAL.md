@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Áudio disponível em G.audio
+
+- Em `src/main.js` só importei o módulo, atribuí `G.audio` e apliquei `G.settings`. Contrato e chaves em `docs/ARQUITETURA.md` §9.
+- No primeiro gesto use `await G.audio.initAudio()`, depois `G.audio.music('valdoria')` e, por exemplo, `G.audio.sfx('passo', { terreno: 'grama' })`.
+- Build e `tools/teste-audio.mjs` passaram. Verifiquei o sinal das 15 faixas e as chamadas dos 21 efeitos em Chromium offline. Faltam os disparos no loop e a escuta no Electron.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Vale-Claro em Valdoria
 
 - Praça livre em (−80, 700), raio de 6 m para o duelo. Casa de Aveline a oeste, forja a leste e capela ao norte. O Moinho Parado fica em (−67, 643).

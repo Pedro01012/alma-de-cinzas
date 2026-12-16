@@ -1,5 +1,6 @@
 // Ponto de entrada: monta o mundo, o jogador e a câmera; laço principal (simular → desenhar); título/pausa; harness de depuração `window.__dev`.
 import * as THREE from 'three';
+import * as audio from './audio.js';
 import { G } from './state.js';
 import { createRenderer, buildComposer, resize } from './renderer.js';
 import { Sky, Lighting } from './sky.js';
@@ -35,6 +36,8 @@ function findOpen(x, z, r, maxR) {
 }
 
 function boot() {
+  G.audio = audio;
+  audio.setVolumes(G.settings);
   createRenderer(document.getElementById('app'));
   G.scene = new THREE.Scene();
   G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.15, 6000);

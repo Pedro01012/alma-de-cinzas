@@ -9,7 +9,7 @@
 **Hoje o jogo é uma luta de teste, ainda não um jogo completo.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
 você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas, golpeia (leves em combo, pesados com carga, golpe de corrida, pancada de escudo), bloqueia, **apara**, trava a mira, usa **cinco poderes** (`Q` fogo, `R` gelo, `F` raio, `C` Passo da Morte, `V` Luz) e atira **flechas** com o Arco de Luar (botão direito mira, esquerdo segurado puxa a corda);
 a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no máximo 2 atacam por vez), erguem o escudo, cambaleiam, morrem — e matam você: o jogador renasce e eles voltam para casa.
-**Ainda não existem o arqueiro e os outros inimigos, os chefes, a história, a interface completa, o áudio nem o save.** A base técnica:
+**Ainda faltam o arqueiro, os outros inimigos e chefes, história, interface completa, disparos de áudio pelos eventos e save.** A base técnica:
 
 | Área | Estado | Observação |
 |---|---|---|
@@ -33,7 +33,8 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
 | Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
-| Interface, menus, mapa, áudio, save | ⬜ | |
+| Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium, sem integração aos eventos. |
+| Interface, menus, mapa, save | ⬜ | |
 | Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
 
 **Escopo realista**: Three.js + Electron produz um jogo 3D estilizado bom, não um AAA como *Crimson Desert*. A meta é
@@ -99,7 +100,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, mapa, inventário/armas.
 - [ ] Sistema de diálogo e cenas (`G.director`), legendas, pular cena.
 - [ ] Implementar o prólogo (praça, Corvino, Gorthak, Aveline), o Limbo e o pacto com a Morte, as cenas de cada reino e os 3 finais + final secreto (**diálogos em rascunho**: `docs/ROTEIRO.md` §8–§9).
-- [ ] Áudio procedural (WebAudio): música por reino, motivo da canção de ninar, efeitos de combate/ambiente.
+- [x] Áudio procedural em `G.audio` com temas de reinos e chefes, motivo instrumental de Aveline, efeitos de combate e ambiente. Teste offline `node tools/teste-audio.mjs`.
+- [ ] Ligar o áudio aos gestos, cenas, biomas e ao combate no loop. Ouvir e ajustar a mixagem no aplicativo em uma máquina com saída de som.
 - [ ] Save/continuar em `localStorage` (formato em `docs/ARQUITETURA.md` §9).
 - [ ] Implementar as 12 **Memórias de Aveline** e o Grimório (textos em rascunho: `docs/ROTEIRO.md` §7 e §11; a canção de ninar de 12 versos já está escrita).
 

@@ -327,6 +327,22 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 
 **Eventos** (`G.events`): `on(nome, fn)`, `off(nome, fn)`, `emit(nome, dados)`. A lógica emite (golpe, impacto, passo, poder, fala, vela, morte, runa, fase de chefe, troca de reino…); áudio, efeitos e interface só escutam, sem mexer na lógica. A lista de nomes e dados fica no topo de `src/logica/eventos.js`.
 
+### Áudio procedural [pronto como módulo]
+
+`src/audio.js` está em `G.audio`. O boot aplica `G.settings` e não inicia reprodução sozinho. Sem arquivos de som ou acesso à rede.
+
+- `await G.audio.initAudio()` no primeiro clique ou tecla. Retorna um booleano e retoma o contexto se estiver suspenso.
+- `setVolumes(G.settings)` usa `volume`, `music` e, se existir, `sfx`. Também aceita `setVolumes(geral, musica, efeitos)`. Valores de 0 a 1.
+- `music(chave)` agenda o tema e faz a transição. Repetir a chave não reinicia. `music(null)` encerra. Um pedido anterior ao gesto fica pendente.
+  Chaves de cena e reino: `menu valdoria feeria subterra cinzentas abismo elisia combate aveline`. Os seis chefes usam
+  `gorthak aelindra grimbolt valerian cerbero belzamor`. A canção instrumental completa usa `aveline`.
+- `sfx(nome, { volume })` toca um efeito curto. Antes do gesto, em silêncio, no limite de 24 efeitos ou com nome inválido retorna `false`.
+  `passo` aceita `terreno` (terra, grama, pedra, agua) e `impacto` aceita `material` (carne, metal, madeira).
+  `memoria` recebe `verso` de 1 a 12. `chefe` recebe `id` da lista acima. Outros nomes:
+  `ataque esquiva bloqueio dano cura fogo gelo raio sombra luz vento agua insetos coruja selecao confirmar voltar`.
+- Teste offline após o build: `node tools/teste-audio.mjs` (mesmo Playwright de `tools/shot.mjs`). Mede o sinal e a emenda dos ciclos.
+  O jogo ainda precisa associar o primeiro gesto, mudanças de cena e eventos de combate e ambiente a essas chamadas.
+
 ## 10. Armadilhas conhecidas
 
 - A câmera de teste dentro de uma copa de árvore mostra só um polígono verde (use `__dev.ground`).
