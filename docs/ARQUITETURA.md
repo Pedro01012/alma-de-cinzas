@@ -334,9 +334,9 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 
 **Eventos** (`G.events`): `on(nome, fn)`, `off(nome, fn)`, `emit(nome, dados)`. A lógica emite (golpe, impacto, passo, poder, fala, vela, morte, runa, fase de chefe, troca de reino…); áudio, efeitos e interface só escutam, sem mexer na lógica. A lista de nomes e dados fica no topo de `src/logica/eventos.js`.
 
-### Áudio procedural [pronto como módulo]
+### Áudio procedural e início do jogo
 
-`src/audio.js` está em `G.audio`. O boot aplica `G.settings` e não inicia reprodução sozinho. Sem arquivos de som ou acesso à rede.
+`src/audio.js` está em `G.audio`. O boot aplica `G.settings`. O clique em Jogar pede o tema de Valdoria e inicia o áudio. Sem arquivos de som ou acesso à rede.
 
 - `await G.audio.initAudio()` no primeiro clique ou tecla. Retorna um booleano e retoma o contexto se estiver suspenso.
 - `setVolumes(G.settings)` usa `volume`, `music` e, se existir, `sfx`. Também aceita `setVolumes(geral, musica, efeitos)`. Valores de 0 a 1.

@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Clique inicial e teste com o cavaleiro
+
+- Em `src/main.js` o clique inicial agora pede `audio.music('valdoria')` e abre o contexto. Preservei o início automático para testes sem áudio. Passos, ataques e impactos continuam com a Trilha A.
+- No Chromium offline o clique acionou a música. Testei o sinal das 15 faixas e a chamada dos 21 efeitos. Com `__dev.run` o cavaleiro percorreu 96,8 m pela ponte.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Ponte ao norte de Vale-Claro
 
 - O trecho entre (−60, 520) e (−30, 380) agora cruza o rio. Para posicionar o jogador ou NPCs use `world.height` no tabuleiro.

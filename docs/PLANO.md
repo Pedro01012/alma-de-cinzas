@@ -33,7 +33,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
 | Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
-| Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium, sem integração aos eventos. |
+| Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Música no primeiro clique. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium. Falta ligar os efeitos ao combate. |
 | Interface, menus, mapa, save | ⬜ | |
 | Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
 
@@ -107,6 +107,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, mapa, inventário/armas.
 - [ ] Sistema de diálogo e cenas (`G.director`), legendas, pular cena.
 - [ ] Implementar o prólogo (praça, Corvino, Gorthak, Aveline), o Limbo e o pacto com a Morte, as cenas de cada reino e os 3 finais + final secreto (**diálogos em rascunho**: `docs/ROTEIRO.md` §8–§9).
+- [x] Iniciar o tema de Valdoria ao clicar na tela de título. Verificado offline no Chromium com o HUD atual.
 - [x] Áudio procedural em `G.audio` com temas de reinos e chefes, motivo instrumental de Aveline, efeitos de combate e ambiente. Teste offline `node tools/teste-audio.mjs`.
 - [ ] Ligar o áudio aos gestos, cenas, biomas e ao combate no loop. Ouvir e ajustar a mixagem no aplicativo em uma máquina com saída de som.
 - [ ] Save/continuar em `localStorage` (formato em `docs/ARQUITETURA.md` §9).

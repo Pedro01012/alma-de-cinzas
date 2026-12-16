@@ -35,11 +35,13 @@ try {
   await page.evaluate(() => {
     // A imagem já foi carregada. Não disputar CPU com o GL por software durante as medições.
     __dev.G.composer.render = () => {};
-    document.addEventListener('click', () => { window.inicio = __dev.G.audio.initAudio(); }, { once:true });
+    if (ciclos.length) throw new Error('Música antes do primeiro clique');
   });
   await page.mouse.click(24,24);
-  assert(await page.evaluate(() => window.inicio));
-  const temas = ['menu','valdoria','feeria','subterra','cinzentas','abismo','elisia','combate','aveline',
+  // O próprio botão de início abre o contexto e toca o tema do reino.
+  await page.waitForFunction(() => __dev.G.mode==='play' && ciclos.length===1);
+  assert(await page.evaluate(() => __dev.G.audio.initAudio()));
+  const temas = ['valdoria','menu','feeria','subterra','cinzentas','abismo','elisia','combate','aveline',
     'gorthak','aelindra','grimbolt','valerian','cerbero','belzamor'];
   for (const [i,id] of temas.entries()) {
     assert(await page.evaluate(id => __dev.G.audio.music(id) && __dev.G.audio.music(id), id));

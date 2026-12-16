@@ -66,7 +66,11 @@ function boot() {
   G.hud = new Hud(document.getElementById('ui'));
   G.mode = 'title';
   G.hud.showTitle(true);
-  G.hud.onStart = () => start(true);
+  G.hud.onStart = () => {
+    start(true);
+    audio.music('valdoria');
+    void audio.initAudio();
+  };
   G.hud.onResume = () => resume();
   G.onLockLost = () => pause();
   addEventListener('blur', () => pause());
