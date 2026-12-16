@@ -149,6 +149,74 @@ class Shells {
   }
 }
 
+// ---------------------------------------------------------------- raios: fitas voltadas para a câmera que tremem (~25 Hz) e somem rápido
+// Cada raio tem duas fitas (brilho largo e miolo branco-azulado); em cada ponto são 3 vértices (borda, meio, borda) e só o do meio tem cor,
+// então o aditivo já dá a borda suave. Cores acima de 1 fazem o bloom brilhar.
+const BSEG = 18, BS = BSEG + 1, GLOW = [0.22, 0.42, 1.3], CORE = [1.9, 2.2, 2.9];
+const _bc = new Float32Array(BS * 3);
+class Bolts {
+  constructor(scene, n = 16) {
+    const idx = [];
+    for (let r = 0; r < 2; r++) for (let i = 0; i < BSEG; i++) {
+      const a = (r * BS + i) * 3, b = a + 3;                                   // esquerda, meio e direita de cada ponto; liga com o ponto seguinte
+      idx.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
+    }
+    const index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+    this.n = n; this.cur = 0; this.live = 0; this.items = [];
+    for (let k = 0; k < n; k++) {
+      const geo = new THREE.BufferGeometry(), pos = new Float32Array(2 * BS * 9), col = new Float32Array(2 * BS * 9);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < BS; i++) { const m = ((r * BS + i) * 3 + 1) * 3, c = r ? CORE : GLOW; col[m] = c[0]; col[m + 1] = c[1]; col[m + 2] = c[2]; }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(index); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+      const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 11; scene.add(mesh);
+      this.items.push({ mesh, mat, pos, on: false, age: 0, life: 0.2, jt: 0, flick: 1, w: 0.2, amp: 0.3, a: [0, 0, 0], d: [0, 0, 0], u: [0, 0, 0], v: [0, 0, 0], off: new Float32Array(BS * 2) });
+    }
+  }
+  // raio de a até b: dura `life` s, largura do miolo `w` (m), desvio lateral máximo `amp` (m)
+  add(ax, ay, az, bx, by, bz, life, w, amp) {
+    const it = this.items[this.cur]; this.cur = (this.cur + 1) % this.n;
+    if (!it.on) this.live++;
+    let tx = bx - ax, ty = by - ay, tz = bz - az; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    let ux = -tz, uz = tx, ul = Math.hypot(ux, uz); if (ul < 1e-3) { ux = 1; uz = 0; ul = 1; } ux /= ul; uz /= ul;      // u ⟂ trajeto (no plano horizontal), v = t × u
+    it.a[0] = ax; it.a[1] = ay; it.a[2] = az; it.d[0] = bx - ax; it.d[1] = by - ay; it.d[2] = bz - az;
+    it.u[0] = ux; it.u[1] = 0; it.u[2] = uz; it.v[0] = ty * uz; it.v[1] = tz * ux - tx * uz; it.v[2] = -ty * ux;
+    it.on = true; it.age = 0; it.life = life; it.jt = 0; it.w = w; it.amp = amp; it.mesh.visible = true;
+  }
+  update(dt) {
+    if (this.live <= 0) return;
+    const cam = G.camera.position;
+    for (let k = 0; k < this.n; k++) {
+      const it = this.items[k]; if (!it.on) continue;
+      it.age += dt;
+      if (it.age >= it.life) { it.on = false; it.mesh.visible = false; this.live--; continue; }
+      if ((it.jt -= dt) <= 0) {                                                // novo traçado a cada 40 ms: curvas largas (nós a cada 3 pontos) + ruído fino
+        it.jt = 0.04; it.flick = 0.7 + rnd() * 0.3;
+        for (let q = 0; q < 2; q++) {
+          let k0 = sgn(), k1 = sgn();
+          for (let i = 0; i < BS; i++) { const m = i % 3; if (m === 0) { k0 = k1; k1 = sgn(); } it.off[i * 2 + q] = (k0 + (k1 - k0) * m / 3) * 0.8 + sgn() * 0.3; }
+        }
+      }
+      const u = it.age / it.life; it.mat.opacity = it.flick * (1 - u * u);
+      const a = it.a, d = it.d, uu = it.u, vv = it.v, off = it.off, pos = it.pos;
+      for (let i = 0; i < BS; i++) {                                           // centro de cada ponto, com desvio lateral que some nas pontas
+        const f = i / BSEG, pr = Math.sin(Math.PI * f) * it.amp, o1 = off[i * 2] * pr, o2 = off[i * 2 + 1] * pr;
+        _bc[i * 3] = a[0] + d[0] * f + uu[0] * o1 + vv[0] * o2; _bc[i * 3 + 1] = a[1] + d[1] * f + uu[1] * o1 + vv[1] * o2; _bc[i * 3 + 2] = a[2] + d[2] * f + uu[2] * o1 + vv[2] * o2;
+      }
+      for (let i = 0; i < BS; i++) {                                           // fita voltada para a câmera: lado = tangente × direção da câmera
+        const i0 = i > 0 ? i - 1 : 0, i1 = i < BSEG ? i + 1 : BSEG, cx = _bc[i * 3], cy = _bc[i * 3 + 1], cz = _bc[i * 3 + 2];
+        const tx = _bc[i1 * 3] - _bc[i0 * 3], ty = _bc[i1 * 3 + 1] - _bc[i0 * 3 + 1], tz = _bc[i1 * 3 + 2] - _bc[i0 * 3 + 2], vx = cam.x - cx, vy = cam.y - cy, vz = cam.z - cz;
+        let sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx; const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
+        for (let r = 0; r < 2; r++) {
+          const hw = r ? it.w * 0.5 : it.w * 1.7, m = (r * BS + i) * 9;
+          pos[m] = cx - sx * hw; pos[m + 1] = cy - sy * hw; pos[m + 2] = cz - sz * hw; pos[m + 3] = cx; pos[m + 4] = cy; pos[m + 5] = cz; pos[m + 6] = cx + sx * hw; pos[m + 7] = cy + sy * hw; pos[m + 8] = cz + sz * hw;
+        }
+      }
+      it.mesh.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- gerente
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _s = new THREE.Vector2();
 export class Fx {
@@ -156,7 +224,7 @@ export class Fx {
     this.sparks = new Pool(640, true); this.dust = new Pool(320, false);
     scene.add(this.sparks.pts); scene.add(this.dust.pts);
     this.trails = [];
-    this.crystals = new Crystals(scene); this.shells = new Shells(scene);
+    this.crystals = new Crystals(scene); this.shells = new Shells(scene); this.bolts = new Bolts(scene);
   }
   // faíscas em cone ao redor da direção (dx,dy,dz) (unitária); cor HDR (>1 faz o bloom brilhar)
   spark(x, y, z, dx, dy, dz, n, speed, r, g, b, size = 0.07) {
@@ -179,6 +247,7 @@ export class Fx {
       case 'terra': this.puff(x, y, z, 7, 0.45, 0.36, 0.26, 0.5, 1.6, 0.5); break;
       case 'fogo': this.flash(x, y, z, 0.8, 2.4, 1.0, 0.3); this.spark(x, y, z, bx * 0.3, 0.9, bz * 0.3, 16, 5.5, 2.8, 1.0, 0.25, 0.1); this.puff(x, y, z, 3, 0.16, 0.13, 0.11, 0.5, 0.9, 0.4); break;
       case 'gelo': this.flash(x, y, z, 0.8, 1.0, 1.8, 2.6); this.spark(x, y, z, bx * 0.3, 0.8, bz * 0.3, 14, 5, 1.2, 2.0, 3.0, 0.06); this.puff(x, y, z, 3, 0.75, 0.9, 1.0, 0.4, 0.8, 0.4); break;
+      case 'raio': this.flash(x, y, z, 0.7, 1.1, 1.6, 3.2); this.spark(x, y, z, bx * 0.2, 0.5, bz * 0.2, 18, 7, 1.6, 2.4, 4.2, 0.05); break;
       default: // carne / armadura leve
         this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
         this.puff(x, y, z, 3, 0.5, 0.18, 0.14, 0.3, 1.0, 0.45);
@@ -224,6 +293,20 @@ export class Fx {
   iceShell(e) { return this.shells.acquire(e); }
   releaseShell(it) { this.shells.release(it); }
 
+  // ---- raio ----
+  // raio de a até b; `big` = o raio do céu (mais grosso, mais longo e com galhos)
+  lightning(ax, ay, az, bx, by, bz, big = false) {
+    const L = Math.hypot(bx - ax, by - ay, bz - az);
+    this.bolts.add(ax, ay, az, bx, by, bz, big ? 0.34 : 0.24, big ? 0.12 : 0.085, Math.min(2.4, L * 0.075));
+    if (big) for (let i = 0; i < 3; i++) {                                                                  // galhos que saem do tronco
+      const f = 0.25 + rnd() * 0.55, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f;
+      this.bolts.add(x, y, z, x + sgn() * 5, y - 2.5 - rnd() * 4, z + sgn() * 5, 0.22, 0.05, 0.3);
+    }
+  }
+  // faíscas elétricas em volta de um corpo em choque: chamar ~20 vezes por segundo. (x,y,z) = pés
+  zap(x, y, z, r, h) {
+    for (let i = 0; i < 3; i++) this.sparks.emit(x + sgn() * r, y + rnd() * h, z + sgn() * r, sgn() * 3, sgn() * 3, sgn() * 3, 0.08 + rnd() * 0.1, 0.07, 0.0, 2.2, 2.9, 4.4, 1, 0, 3);
+  }
   // faíscas que se juntam num ponto (preparação de um poder): r,g,b = cor
   charge(x, y, z, r, g, b) {
     const ox = sgn() * 0.4, oy = sgn() * 0.4, oz = sgn() * 0.4;
@@ -250,7 +333,7 @@ export class Fx {
   }
   update(dt) {
     if (G.renderer && G.camera) { G.renderer.getDrawingBufferSize(_s); const sc = _s.y / (2 * Math.tan(THREE.MathUtils.degToRad(G.camera.fov) / 2)); this.sparks.u.uScale.value = this.dust.u.uScale.value = sc; }
-    this.sparks.update(dt); this.dust.update(dt); this.crystals.update(dt); this.shells.update(dt);
+    this.sparks.update(dt); this.dust.update(dt); this.crystals.update(dt); this.shells.update(dt); this.bolts.update(dt);
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const T = this.trails[i];
       if (T.owner !== T.rig.equipped) T.live = false;               // arma trocada ou personagem removido

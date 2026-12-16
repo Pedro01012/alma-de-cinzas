@@ -13,6 +13,7 @@ import { getWeapon, equip, unequip } from '../weapons.js';
 import { newStatus, tickStatus, clearStatus, thaw } from '../status.js';
 
 let SERIAL = 0;
+const HIT_FLASH = { fire: [0.9, 0.38, 0.08], ice: [0.28, 0.52, 0.92], lightning: [0.38, 0.55, 1.0], holy: [0.9, 0.78, 0.35], shadow: [0.32, 0.1, 0.5] };      // piscar ao levar golpe de poder (físico = bege)
 const STAG = staggerAnim(), DEATH = [deathAnim('fall'), deathAnim('collapse')];      // animações compiladas uma vez e compartilhadas
 const _st = { speed: 0, vF: 0, vS: 0, crouch: 0, air: 0, stride: 1 };
 
@@ -219,8 +220,10 @@ export class Enemy {
     }
     this.poise -= P.stagger * c.poiseDmg * a; this.poiseT = 0;
     if (this.state !== 'attack') this.atkCool = Math.max(this.atkCool, 0.4);       // levou um golpe: respira antes de revidar
-    this.rig.flash(0.6, 0.45, 0.32, 0.09); this.an.hit(angDiff(this.yaw, toAtt), 0.5 + 0.2 * P.stagger);
-    this.vel.x += P.nx * (1.2 + P.stagger * 0.9); this.vel.z += P.nz * (1.2 + P.stagger * 0.9);
+    const hf = HIT_FLASH[P.kind]; if (hf) this.rig.flash(hf[0], hf[1], hf[2], 0.09); else this.rig.flash(0.6, 0.45, 0.32, 0.09);
+    this.an.hit(angDiff(this.yaw, toAtt), 0.5 + 0.2 * P.stagger);
+    const kb = this.st.freeze > 0 ? 0 : 1.2 + P.stagger * 0.9;                       // congelado não é empurrado (a velocidade ficaria guardada até o degelo)
+    this.vel.x += P.nx * kb; this.vel.z += P.nz * kb;
     if (this.hp <= 0) { this.die(P); return 4; }
     if (this.state !== 'stagger' && (this.poise <= 0 || P.stagger >= 3)) { this.poise = this.maxPoise * 0.6; this._staggerFor(0.7 + 0.1 * P.stagger); }
     return 1;

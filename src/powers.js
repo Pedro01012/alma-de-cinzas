@@ -28,8 +28,15 @@ export const PODERES = {
       K(0.32, { sR: R(0.8, 0.1), eR: E(0.25), sL: Lf(0.9, 0.1), eL: E(0.3), spine: Sp(0.75), hips: Sp(0.3), hz: 0.35, hy: -0.22, hR: Hp(0.7), hL: Hp(-0.5) }, 'in2'),
       K(0.52, { spine: Sp(0.8) }, 'out2')],
   },
+  raio: {
+    id: 'raio', nome: 'Fúria de Grimbolt', desc: 'Um raio do céu que salta entre até três inimigos e os atordoa.', tecla: 'KeyF', botao: 'Y', custo: 35, recarga: 2.0, cor: [1.7, 2.4, 4.2], css: '#a9c4ff', dur: 0.66, rel: 0.26,
+    kf: [                                                                      // arma erguida ao céu, depois baixa apontando para o alvo
+      K(0.12, { sR: R(3.0, 0.3), eR: E(0.7), sL: Lf(0.5, 0.7), eL: E(1.0), spine: Sp(-0.35, 0.2), hips: Sp(-0.05), hz: -0.05, hR: Hp(-0.2), hL: Hp(0.2) }, 'io'),
+      K(0.26, { sR: R(1.5, 0.05), eR: E(0.15), sL: Lf(1.0, -0.4), eL: E(0.5), spine: Sp(0.45, -0.15), hips: Sp(0, -0.1), hz: 0.22, hR: Hp(0.5), hL: Hp(-0.4) }, 'in2'),
+      K(0.4, {}, 'out2')],
+  },
 };
-export const ORDEM = ['fogo', 'gelo'];                                    // ordem na interface (Q R F C V)
+export const ORDEM = ['fogo', 'gelo', 'raio'];                                    // ordem na interface (Q R F C V)
 
 // gesto compilado para cada arma (a pose "pronto" muda de arma para arma)
 const clips = new Map();
@@ -41,6 +48,7 @@ export function castClip(p, w) {
 
 const rnd = mulberry32(4242);                                    // só para efeitos e enfeites (a posição dos cristais não afeta o jogo)
 const ICE = { reach: 9.5, half: 0.55, speed: 18, dmg: 20, freezeR: 6.5, freezeT: 2.2, chillT: 3.5 };      // onda de gelo: alcance (m), meio ângulo (rad), velocidade (m/s)
+const RAIO = { dmg: 30, falloff: 0.73, jumps: 2, chainR: 7, wetR: 11, wet: 1.5, shock: 0.9, delay: 0.1 };      // raio: dano do 1º alvo, queda a cada salto, saltos, alcance do salto (m), água ×1,5
 const _o = new THREE.Vector3(), _a = new THREE.Vector3();
 // ponta da arma (ou a mão, se não houver) em coordenadas de mundo
 function tipOf(rig, out) {
@@ -52,10 +60,11 @@ function tipOf(rig, out) {
 export class Powers {
   constructor() {
     this.proj = new Projectiles((p, t, x, y, z) => this._impact(p, t, x, y, z), (p, dt) => this._fly(p, dt));
+    this.chains = []; for (let i = 0; i < 4; i++) this.chains.push({ on: false, att: null, t: 0, sx: 0, sy: 0, sz: 0, tgt: null, dmg: 0, jumps: 0, first: false, hit: [] });      // raios em curso (reaproveitados)
     this.waves = []; for (let i = 0; i < 3; i++) this.waves.push({ on: false, att: null, ox: 0, oy: 0, oz: 0, a: 0, t: 0, f: 0, hit: [] });      // ondas de gelo em curso (reaproveitadas)
   }
-  update(dt) { this.proj.update(dt); this._waves(dt); }
-  clear() { this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } }
+  update(dt) { this.proj.update(dt); this._waves(dt); this._chains(dt); }
+  clear() { this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } for (const ch of this.chains) { ch.on = false; ch.tgt = null; ch.hit.length = 0; } }
 
   // faíscas na ponta da arma enquanto o gesto se prepara
   charge(id, c) {
@@ -67,6 +76,7 @@ export class Powers {
     switch (id) {
       case 'fogo': return this._fogo(c);
       case 'gelo': return this._gelo(c);
+      case 'raio': return this._raio(c);
     }
   }
 
@@ -148,6 +158,54 @@ export class Powers {
       }
       if (w.f >= ICE.reach) w.on = false;
     }
+  }
+
+  // ---------------------------------------------------------------- Fúria de Grimbolt
+  // um raio cai do céu no alvo (o travado ou o mais próximo da mira) e salta, com um breve atraso, para o inimigo mais próximo que ainda não levou
+  // (até 2 saltos, cada um com 73 % do dano). Quem leva o raio entra em choque (trava por 0,9 s). Em água o raio faz ×1,5 e salta mais longe.
+  _raio(c) {
+    const t = c.castTarget, fx = G.fx; let ch = null;
+    for (let i = 0; i < this.chains.length; i++) if (!this.chains[i].on) { ch = this.chains[i]; break; }
+    if (!ch) ch = this.chains[0];
+    ch.att = c; ch.hit.length = 0; ch.jumps = RAIO.jumps; ch.dmg = RAIO.dmg; ch.first = true; ch.t = 0;
+    if (fx) { tipOf(c.rig, _o); fx.flash(_o.x, _o.y, _o.z, 0.9, 1.6, 2.4, 4.0); }
+    if (t && t.alive) {
+      ch.on = true; ch.tgt = t; ch.sx = t.pos.x + (rnd() - 0.5) * 3; ch.sy = t.pos.y + 32; ch.sz = t.pos.z + (rnd() - 0.5) * 3;
+      this._zap(ch);
+    } else {                                                                                       // sem alvo: o raio cai no chão à frente
+      ch.on = false; ch.tgt = null;
+      const x = c.pos.x + Math.sin(c.yaw) * 12, z = c.pos.z + Math.cos(c.yaw) * 12, y = G.world.height(x, z);
+      if (fx) {
+        fx.lightning(x + (rnd() - 0.5) * 3, y + 32, z + (rnd() - 0.5) * 3, x, y + 0.1, z, true);
+        fx.flash(x, y + 0.4, z, 1.7, 0.9, 1.4, 3.0); fx.spark(x, y + 0.2, z, 0, 1, 0, 24, 7, 1.4, 2.2, 4.0, 0.05); fx.puff(x, y + 0.2, z, 6, 0.45, 0.4, 0.33, 0.6, 1.5, 0.4);
+      }
+      if (G.camRig) G.camRig.shake(0.25);
+    }
+  }
+  _chains(dt) {
+    for (let k = 0; k < this.chains.length; k++) { const ch = this.chains[k]; if (!ch.on) continue; ch.t -= dt; if (ch.t <= 0) this._zap(ch); }
+  }
+  // o raio atinge `ch.tgt`, vindo de (sx,sy,sz); em seguida agenda o salto
+  _zap(ch) {
+    const e = ch.tgt, fx = G.fx;
+    if (!e || !e.alive) { ch.on = false; return; }
+    e.chest(_a);
+    const wet = G.world.inWater(e.pos.x, e.pos.z);
+    if (fx) { fx.lightning(ch.sx, ch.sy, ch.sz, _a.x, _a.y, _a.z, ch.first); fx.flash(_a.x, _a.y, _a.z, ch.first ? 1.7 : 1.1, 0.9, 1.4, 3.0); }
+    if (G.camRig) G.camRig.shake(ch.first ? 0.32 : 0.16);
+    ch.hit.push(e);
+    const dx = e.pos.x - ch.att.pos.x, dz = e.pos.z - ch.att.pos.z, il = 1 / (Math.hypot(dx, dz) || 1);
+    const res = G.combat.power(ch.att, e, ch.dmg * (wet ? RAIO.wet : 1), 'lightning', 2, e.pos.x, _a.y, e.pos.z, dx * il, dz * il);
+    if (res && e.alive) afflict(e, 'shock', RAIO.shock);
+    if (ch.jumps > 0) {                                                                              // salta para o mais próximo que ainda não levou
+      const list = G.combat.foes(ch.att), R_ = wet ? RAIO.wetR : RAIO.chainR; let best = null, bd = R_ * R_;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const o = list[i]; if (!o || !o.alive || ch.hit.indexOf(o) >= 0) continue;
+        const ox = o.pos.x - e.pos.x, oz = o.pos.z - e.pos.z, d2 = ox * ox + oz * oz; if (d2 < bd) { bd = d2; best = o; }
+      }
+      if (best) { ch.sx = _a.x; ch.sy = _a.y; ch.sz = _a.z; ch.tgt = best; ch.dmg *= RAIO.falloff; ch.jumps--; ch.t = RAIO.delay; ch.first = false; return; }
+    }
+    ch.on = false; ch.tgt = null;
   }
 
   // ---------------------------------------------------------------- projéteis
