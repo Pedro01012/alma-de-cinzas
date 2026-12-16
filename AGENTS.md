@@ -20,6 +20,7 @@ npm run build          # esbuild: src/main.js -> game/game.js
 npm run serve          # http://localhost:8123 (servidor estático de game/)
 npm start              # Electron
 node tools/shot.mjs <saida.png> "<js executado após carregar>" [esperaMs] [largura] [altura]
+node tools/shots.mjs <saida.png> <colunas> <larg> <alt> "<js1>" "<js2>" ...   # vários passos de teste → folha de contato do jogo (docs/ARQUITETURA.md §8)
 ```
 
 Antes de commitar: `npm run build` precisa passar e, se mexeu em algo visual, gere uma captura (`tools/shot.mjs`) e **olhe a imagem**.
