@@ -11,7 +11,8 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
                 └─ renderer (WebGL2 + composer) ─ scene ─ Sky/Lighting ─ World (um reino por vez)
                                                            └─ chunks de terreno + flora + água + colisores
                                                  ├─ [escrito] Rig/Animator/Weapons (personagens)
-                                                 └─ [proposto] Player, Camera, FX, Enemies, Bosses, Story, UI, Audio, Save
+                                                 ├─ [pronto] Player + CameraRig + Hud mínimo (main.js: título → jogo → pausa)
+                                                 └─ [proposto] Combat, FX, Enemies, Bosses, Story, UI completa, Audio, Save
 ```
 
 - **Um reino por vez**: `G.world` é uma instância de `World` criada a partir da *definição do reino* (ver §5). Trocar de reino =
@@ -145,10 +146,34 @@ Modelo de arma: lâmina ao longo de **+Z**, largura em Y (gume em −Y), espessu
 `look(out)` (delta do mouse/analógico direito), `poll()` no início do quadro e `endFrame()` no fim, `lock()/unlock()` (pointer lock).
 Para testes: `press/release/tap/click` + `flushTaps/flushClicks`.
 
-## 8. Harness de desenvolvimento **[pronto]** (`src/main.js`, hoje o único ponto de entrada)
+## 7.1 Jogador, câmera e HUD mínimo **[pronto — visto em captura de tela; o combate (dano) é do M2]**
 
-`window.__dev`: `G`, `THREE`, `cam(x,y,z,tx,ty,tz)`, `ground(x,z,offset,alvoX,alvoZ,altAlvo)` (câmera relativa ao terreno), `time(fase)`, `prep()` (pré-carrega chunks;
-devolve ms), `info()`. Parâmetro de URL `?p=<fase solar>`. `window.__ready = true` quando pronto (as capturas esperam por isso).
+`src/player.js` — `new Player({x,z,yaw})` cria o `Rig('knight')` + `Animator`; `player.update(dt, input|null, camYaw)` (null = sem controle, usado no título).
+Máquina de estados `free | roll | attack | dead`; campos úteis: `pos, vel, yaw, hp/maxHp, stam/maxStam, ess/maxEss, weaponId, w` (arma compilada), `grounded, guard, aiming, sprinting, invuln, combo`.
+`T` (exportado) reúne os parâmetros de movimento/recursos (andar 3,3 m/s, correr 6,4, pulo 7,6, rolagem 0,62 s com i-frames em 0,06–0,42 s, estamina 100…); dá para mexer em jogo por `__dev.T`.
+Controles (ver `docs/DESIGN.md` §3): `WASD` mover (relativo à câmera), `Shift` correr, `Espaço` rolar, `Shift+Espaço` pular, botão esquerdo = golpe leve **ao soltar** (encadeia em combo;
+segurar > 0,18 s = golpe pesado, que **segura a pose** no segundo `charge` enquanto o botão estiver apertado), botão direito = guarda (arco: mira), `1`–`6`/roda = trocar de arma,
+`Tab`/botão do meio = trava de mira (lido em `C.lock`, **ainda sem alvos**). Gamepad: `A` pular, `B` rolar, `RB` leve, `RT` pesado, `LT` guarda, `LS` correr, direcional ←/→ arma.
+Golpes: `weapons.js` fornece `lightC[]/heavyC/sprintC/bashC`; o jogador escolhe (guarda+golpe = pancada de escudo; correndo = golpe de corrida), aplica `lunge` (avanço) antes da janela de acerto,
+aceita *buffer* de 0,4 s e cancela a recuperação com rolagem. **Dano causado ainda não existe** (`combat.js`, M2); `player.damage(n, yaw)` e `player.die()/respawn()` existem para testes e para o M2.
+Física: gravidade, **limite de inclinação** (não sobe > ~51°, desliza pela curva de nível), `world.resolve` (troncos/rochas), água rasa deixa lento e **água > 1,2 m é parede**, limites do mundo.
+
+`src/camera.js` — `CameraRig`: órbita (`yaw` = para onde a câmera olha, 0 = +Z; `pitch` > 0 = câmera acima), distância 4,4 m (roda do mouse 2,2–7,5), deslocamento de ombro, **colisão da haste** com terreno/água/troncos
+(encolhe na hora, volta devagar), FOV +6° correndo e −14° mirando, `shake(a)`, `title(dt, p)` (órbita lenta do menu) e `snap(p, yaw)`. Sensibilidade `CAM.sens × G.settings.sens`.
+
+`src/hud.js` — **provisório** (a interface completa é da Trilha C, `ui.js`): barras de vida/estamina/essência, arma e slots 1–6, tela de título, pausa e “Você morreu”. Estilo injetado pelo próprio módulo.
+
+`src/main.js` — laço `frame → simulate(dt) → render`; `G.mode`: `title` (câmera orbitando o cavaleiro) → `play` (clique no título trava o mouse) → pausa ao perder o pointer lock ou a janela (`blur`); `dev` = câmera livre de testes.
+Ponto de partida: `findOpen()` procura, em espiral e de forma determinística, uma clareira (sem colisores num raio de 10 m) perto de Vale-Claro.
+
+## 8. Harness de desenvolvimento **[pronto]** (`src/main.js`)
+
+`window.__dev`: `G`, `THREE`, `T`, `CAM`, `cam(x,y,z,tx,ty,tz)` e `ground(x,z,offset,alvoX,alvoZ,altAlvo)` (câmera livre; entram em modo `dev`: sem título/HUD/jogador), `time(fase)`, `prep()` (pré-carrega chunks;
+devolve ms), `info()`. **Jogo:** `start()` (entra no jogo sem travar o mouse), `freeze(bool)` (congela a simulação, o desenho continua — captura determinística), `run(segundos, {keys, mouse, look, keep})`
+(roda em passos de 1/60 s com teclas/botões simulados; `keep:true` mantém apertado; devolve `snap()`), `release()` (solta tudo), `snap()` (estado do jogador/câmera), `player`, `camRig`, `input`.
+Parâmetros de URL: `?p=<fase solar>`, `?start=1` (entra direto no jogo) e `?dev=1` (câmera livre). `window.__ready = true` quando pronto (as capturas esperam por isso).
+**Várias capturas numa sessão:** `node tools/shots.mjs saida.png <colunas> <larg> <alt> "<js1>" "<js2>" …` executa cada passo e monta uma folha de contato do jogo em execução, por exemplo
+`node tools/shots.mjs out.png 3 640 360 "(__dev.start(),__dev.freeze(true))" "__dev.run(0.7,{keys:['KeyW'],keep:true})" "(__dev.release(),__dev.run(0.3,{keys:['KeyW','Space']}))"`.
 
 **Folha de contato** (`game/sheet.html` + `src/sheet.js`; entrada de build separada, **só em desenvolvimento** — não entra no `build:prod` e deve ficar fora do pacote final):
 `__sheet.show(células, { cols, az, el, dist, ty, fov })` desenha uma grade de quadros e devolve as medidas (altura e caixa, em m) de cada um;

@@ -6,8 +6,9 @@
 
 ## 1. Onde estamos (sem enfeite)
 
-**Hoje o jogo ainda NÃO é jogável.** Ao abrir, ele mostra o mundo de Valdoria com uma câmera de teste (`window.__dev`).
-Não existe jogador, combate, inimigo, história, interface, áudio nem save. O que existe é uma base técnica sólida:
+**Hoje o jogo é um passeio, ainda não um jogo.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
+você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas e executa os golpes (leves em combo, pesados com carga, guarda, golpe de corrida),
+gasta estamina, leva dano de teste, morre e renasce. **Ainda não existe dano causado, inimigo, história, interface completa, áudio nem save.** A base técnica:
 
 | Área | Estado | Observação |
 |---|---|---|
@@ -17,12 +18,14 @@ Não existe jogador, combate, inimigo, história, interface, áudio nem save. O 
 | Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
-| Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` |
+| Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa simulada) | 🟡 | `src/rig.js` — **cavaleiro visto na folha de contato**; os outros 21 kits ainda não foram vistos |
-| Animação (locomoção, poses-chave, camadas) | 🟡 | `src/anim.js` — andar, correr, golpes, rolagem, morte e queda **vistos na folha de contato**; falta ver em jogo; `locomotion()` ainda a revisar |
-| 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — vistas na folha de contato; armas de duas mãos com IK na mão esquerda; **arco fino/pequeno e pose de mira ainda a revisar** |
+| Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
+| 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — as 6 **vistas em jogo** (troca por 1–6, golpes); **arco fino/pequeno, pose de mira fraca e sem flechas** (M2) |
 | Casca Electron (tela cheia, F11, single-instance) | ✅ | abre e captura tela; **não** testado no Windows |
-| Jogador, câmera, combate, poderes, FX | ⬜ | |
+| Jogador (andar/correr/rolar/pular, estamina, vida, golpes) e câmera orbital | ✅ | `src/player.js`, `src/camera.js` — vistos em jogo: colisão com troncos, água funda é parede (> 1,2 m), inclinação máxima, câmera com colisão, morte e renascimento. **Sem alvo para a trava de mira** |
+| Interface mínima (título, pausa, barras, arma) | 🟡 | `src/hud.js` — **provisório**; a interface de verdade é da Trilha C (`ui.js`) |
+| Combate (dano causado), poderes, FX | ⬜ | |
 | Inimigos, IA, chefes | ⬜ | |
 | Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
@@ -44,7 +47,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 ## 3. Marcos (ordem sugerida)
 
 - [x] **M0 — Motor**: renderer, céu, mundo, flora, água, Valdoria (terreno).
-- [ ] **M1 — Cavaleiro andando**: ver rig/armas na tela, jogador com câmera, colisão, pulo/rolagem, HUD mínimo, loop título→jogo.
+- [x] **M1 — Cavaleiro andando**: ver rig/armas na tela, jogador com câmera, colisão, pulo/rolagem, HUD mínimo, loop título→jogo. *(2026-12-16; visto em capturas de tela do navegador headless — **não** testado com GPU real, nem no Windows, nem com gamepad)*
 - [ ] **M2 — Combate**: dano/defesa, 6 armas funcionando, FX (trilhas, faíscas, hit-stop), 5 poderes, inimigos da Legião, lobo, esqueleto.
 - [ ] **M3 — Valdoria jogável**: vilas e construções, NPCs, velas (checkpoints), mapa, Lanterna, Memórias de Aveline, prólogo com Gorthak e pacto com a Morte.
 - [ ] **M4 — Feéria e Subterra**: reinos, inimigos, chefes Aelindra e Grimbolt, Selos de Prata e de Ouro.
@@ -57,8 +60,10 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
 - [x] **Folha de contato** (`game/sheet.html` + `src/sheet.js`, usada com `tools/shot.mjs`; ver `docs/ARQUITETURA.md` §8): cavaleiro + 6 armas + andar/correr/golpes/rolagem/morte **vistos e corrigidos** (frisos dourados, morte que levantava, rolagem atravessando o chão, IK da mão esquerda). **Falta** passar pelos outros 21 kits e pelo arco.
 - [ ] Reescrever o trecho confuso de `locomotion()` (abdução lateral das pernas) depois de ver o resultado.
-- [ ] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig`.
-- [ ] `camera.js`: órbita em 3ª pessoa, colisão com o terreno, trava de mira (Tab/botão do meio), efeitos (tremor, FOV ao correr).
+- [x] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig` (visto em jogo, 2026-12-16; contrato em `docs/ARQUITETURA.md` §7.1). **Falta** golpe de arco/flechas (M2), essência e poderes, interação (`E`).
+- [x] `hud.js` provisório + laço título → jogo → pausa em `main.js` (Trilha C troca por `ui.js` mantendo `Hud.onStart/onResume/update(p)`).
+- [x] `camera.js`: órbita em 3ª pessoa, colisão com o terreno/água/troncos, efeitos (tremor, FOV ao correr/mirar), órbita do título (visto em jogo).
+- [ ] Trava de mira (Tab/botão do meio): a câmera já a obedece (`camRig.lock`), **falta escolher o alvo** (depende de inimigos).
 - [ ] `combat.js`: janelas de acerto por arma (`hit`, `arc`, `reach`), pacote de dano, bloqueio/parry, quebra de poise, hit-stop.
 - [ ] `fx.js`: partículas, trilhas de lâmina, raios, luzes pontuais em pool, marcações de ataque no chão (telegraph).
 - [ ] 5 poderes: Fogo (Q), Gelo (R), Raio (F), Sombra/Passo da Morte (C), Luz (V).
@@ -129,7 +134,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 ## 9. Próximos passos imediatos (nesta ordem)
 
 1. ~~Folha de contato do cavaleiro e das armas~~ (feita); falta passar pelos outros kits e pelo arco (Trilha A).
-2. Jogador + câmera em Valdoria, loop título → jogo (A + C).
-3. Dano, FX e o primeiro inimigo (soldado da Legião), HUD mínimo.
+2. ~~Jogador + câmera em Valdoria, loop título → jogo~~ (feito, M1). Ajustes pendentes: capa com física (hoje parece uma tábua), brilho dourado exagerado contra o sol baixo.
+3. Dano, FX e o primeiro inimigo (soldado da Legião) — `combat.js`, `fx.js`, `enemies/` (A); `ui.js` completo no lugar do `hud.js` provisório (C).
 4. Vila de Vale-Claro com construções e NPCs (B) e a primeira cena do prólogo (C).
 5. Empacotar um primeiro `.zip` jogável, mesmo feio, para validar o caminho de entrega cedo.
