@@ -42,11 +42,14 @@ function rimify(mat) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uRimCol; uniform float uRimK;')
       .replace('#include <opaque_fragment>', `
-        float rimF = pow(1.0 - saturate(abs(dot(normalize(vNormal), normalize(vViewPosition)))), 2.4); // abs: faces traseiras de material dupla-face (capa) não podem ganhar contorno máximo
+        float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.4); // 'normal' existe também em material flat-shaded (vNormal não) e já vem virada para o observador nas faces traseiras da capa
         outgoingLight += uRimCol * rimF * uRimK * (0.35 + 0.65 * saturate(length(outgoingLight)));
+        // joelho suave: o reflexo do sol baixo em metal fino (frisos dourados) passava de 4× e virava um anel laranja estourado com bloom
+        float hiL = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+        if (hiL > 1.2) outgoingLight *= (1.2 + (hiL - 1.2) * 0.22) / hiL;
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'rim2';
+  mat.customProgramCacheKey = () => 'rim4';
   return mat;
 }
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
