@@ -73,7 +73,7 @@ export default {
   waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
   height(x, z) { ... },                                    // altura do terreno (deve ser barata e determinística)
-  color(x, z, h, ny, out /* THREE.Color */, chunkSize) { ... },
+  color(x, z, h, ny, out /* THREE.Color */, chunkSize) { ... }, // pode retornar distância à estrada em metros
   flora: { seed, palette: {}, species: [{ sp, cell, scale:[a,b], maxLod, keep:[l0,l1,l2], shadow, big, tint, w(x,z,h,ny) }], grass: { count, lo, hi, w } },
   zones(x, z) { ... },                                     // opcional, usado só pelo próprio reino
   chunkProps(world, chunk, group, lod) { ... },            // opcional: pontos de interesse por chunk (lod <= 1)

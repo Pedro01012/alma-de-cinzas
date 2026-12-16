@@ -85,6 +85,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Estrada de Vale-Claro até o Farol, costão elevado, calçamento, trilhas de cascalho, copas, relva e flores do campo.
 - [x] Revestimentos de pedra, cal, tecido, telhas e madeira, vitrais, hera, mansardas e jardins. Mantidos os dois lotes de geometria de Vale-Claro por chunk.
 - [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
 - [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Faltam o evento do Selo de Sangue e a travessia para Feéria.

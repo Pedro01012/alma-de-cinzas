@@ -84,7 +84,33 @@ const PAL = {
 const ALIAS = { boulder: 'rock', goldpile: 'gold', stalagmite: 'mine' };
 function pal(sp, over) { return Object.assign({}, PAL[ALIAS[sp] || sp] || {}, (over && (over[ALIAS[sp] || sp] || over[sp])) || {}); }
 
+// Folhagem periférica compartilhada por todas as instâncias da espécie.
+function ramos(b, p, copas, seed) {
+  const rng = mulberry32(seed);
+  const folhas = blobGeo(1, seed, .32, 0, .75);
+  for (const [x,y,z,r] of copas) {
+    for(let i=0;i<10;i++) {
+      const a=i*2.4+r, h=rng()*1.42-.71;
+      const d=r*Math.sqrt(1-h*h);
+      const t=r*(.27+rng()*.24);
+      b.add(folhas, M4(x+d*Math.cos(a),y+h*r*.88,z+d*Math.sin(a),.13,a,0,t,t*.9,t*.84),
+        p.leafLo,p.leafHi,.19,i);
+    }
+  }
+}
+
 const BUILD = {
+  flores() {
+    const b = new Builder(), rng = mulberry32(236);
+    const talo = cyl(.014,.025,1,3), flor = blobGeo(1,23,.27,0,.74);
+    for (let i=0;i<11;i++) {
+      const a=i*2.4, r=rng()*.96, x=Math.cos(a)*r, z=Math.sin(a)*r, h=.37+rng()*.48;
+      b.add(talo, M4(x,h*.5,z,0,0,0,1,h,1),0x304b1a,0x91af45);
+      b.add(flor, M4(x,h,z,0,a,0,.084,.092,.084),i%3?0xad659c:0xe8a116,i%3?0xfecbfc:0xffed94);
+    }
+    return {geo:b.build(),r:0,h:1};
+  },
+
   oak(p, lod) {
     const b = new Builder(), L = lod;
     b.add(cyl(0.26, 0.44, 3.6, L === 0 ? 7 : 5), M4(0, 1.8, 0), p.barkLo, p.barkHi, 0.06);
@@ -92,6 +118,7 @@ const BUILD = {
     const d = L === 0 ? 1 : 0;
     const blobs = L === 2 ? [[0, 5, 0, 2.7]] : [[0, 4.9, 0, 2.5], [1.5, 4.2, 0.5, 1.8], [-1.4, 4.4, -0.6, 1.9], [0.3, 6.1, -0.3, 1.6], [-0.4, 4.0, 1.5, 1.6]];
     blobs.forEach((s, i) => b.add(blobGeo(s[3], i + 3, 0.22, d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, p.leafHi, 0.1, i));
+    if (L===0) ramos(b,p,blobs,55);
     return { geo: b.build(), r: 0.5, h: 7 };
   },
   pine(p, lod) {
@@ -99,6 +126,14 @@ const BUILD = {
     b.add(cyl(0.2, 0.34, 2.2, 5), M4(0, 1.1, 0), p.barkLo, p.barkHi);
     const tiers = L === 2 ? [[2.4, 5, 3.2]] : [[2.3, 2.8, 2.5], [1.9, 2.5, 4.0], [1.5, 2.2, 5.4], [1.05, 2.0, 6.7], [0.6, 1.5, 7.8]];
     tiers.forEach((t, i) => b.add(cone(t[0], t[1], seg), M4(0, t[2], 0, 0, i * 0.6, 0), p.leafLo, p.leafHi, 0.09, i));
+    if (L===0) {
+      const ramo=cone(.31,1.3,5);
+      for (const [r,h,y] of tiers) for(let j=0;j<9;j++) {
+        const a=j*2.4+y;
+        b.add(ramo,M4(Math.sin(a)*r*.71,y-h*.31,Math.cos(a)*r*.71,-.88,a,0,r*.7,h*.64,r*.85),
+          p.leafLo,p.leafHi,.16,j);
+      }
+    }
     return { geo: b.build(), r: 0.45, h: 9 };
   },
   birch(p, lod) {
@@ -106,6 +141,7 @@ const BUILD = {
     b.add(cyl(0.12, 0.2, 4.6, 6), M4(0, 2.3, 0, 0, 0, 0.05), p.barkLo, p.barkHi, 0.05);
     const bl = L === 2 ? [[0, 5.2, 0, 1.8]] : [[0, 5.2, 0, 1.6], [0.9, 4.4, 0.4, 1.2], [-0.8, 4.6, -0.3, 1.25], [0.1, 6.2, 0, 1.1]];
     bl.forEach((s, i) => b.add(blobGeo(s[3], i + 11, 0.2, d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    if (L===0) ramos(b,p,bl,71);
     return { geo: b.build(), r: 0.3, h: 7 };
   },
   dead(p, lod) {
@@ -244,12 +280,12 @@ function floraMaterial(sway = 1) {
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 glowMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 3.2;'); };
 
-function grassGeo() {
-  // tufo de 4 lâminas com 3 fileiras
+function grassGeo(denso) {
+  // tufo de 4 ou 7 lâminas com 3 fileiras
   const pos = [], nor = [], col = [], idx = [];
   const lo = new THREE.Color('#31501f'), hi = new THREE.Color('#b8d85a');
-  for (let b = 0; b < 4; b++) {
-    const a = b * 1.57 + 0.4, ca = Math.cos(a), sa = Math.sin(a), off = 0.12, h = 0.7 + (b % 2) * 0.25, w = 0.075, lean = 0.22 + (b % 3) * 0.08;
+  for (let b = 0; b < (denso ? 7 : 4); b++) {
+    const a = b * 2.4 + 0.4, ca = Math.cos(a), sa = Math.sin(a), off = .108 + .055*(b%4), h = .39 + (b % 4) * .12, w = .057, lean = 0.22 + (b % 3) * 0.08;
     const base = pos.length / 3, ox = ca * off, oz = sa * off;
     const rows = [[0, w], [h * 0.5, w * 0.7], [h, 0.0]];
     rows.forEach((r, k) => {
@@ -290,8 +326,8 @@ export class Flora {
   constructor(world) {
     this.world = world; this.def = world.def.flora || null;
     this.geoCache = new Map(); this.mat = floraMaterial(1); this.matLow = floraMaterial(0.4);
-    this.grassG = grassGeo(); this.grassM = grassMaterial();
     this.q = QUALITY[G.settings.quality] || QUALITY.alto;
+    this.grassG = grassGeo(this.q.grass>=1); this.grassM = grassMaterial();
   }
   getSpecies(sp, lod) {
     const k = sp + lod;
@@ -359,7 +395,7 @@ export class Flora {
       }
       if (items.length) {
         const gm = new THREE.InstancedMesh(this.grassG, this.grassM, items.length);
-        gm.castShadow = false; gm.receiveShadow = false;
+        gm.castShadow = false; gm.receiveShadow = this.q.grass>=1;
         const lo = g.lo || new THREE.Color('#fff'), hi = g.hi || lo;
         items.forEach((it, i) => {
           const sc = 0.8 + it[3] * 0.9;

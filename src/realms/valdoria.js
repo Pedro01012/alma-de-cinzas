@@ -14,6 +14,7 @@ export const PLACES = {
 export const RIVER1 = [[780, -440], [600, -270], [430, -110], [300, 60], [160, 250], [40, 410], [-110, 515], [-250, 610], [-335, 760], [-385, 900], [-425, 1080]];
 export const RIVER2 = [[-780, 70], [-640, 180], [-490, 330], [-340, 495], [-250, 610]];
 export const FORDS = [[-70, 470], [330, 30], [-190, 560], [-455, 372]];
+const LITORAL = [[-80,700],[-80,750],[-156,804],[-244,846],[-312,895],[-341,935],[-374,958],[-400,1000]];
 export const ROADS = [
   [[-80, 700], [20, 660], [150, 620], [290, 540], [400, 470], [480, 420]],
   [[-80, 700], [-130, 640], [-190, 560], [-300, 490], [-430, 400], [-560, 300], [-700, 210], [-830, 150]],
@@ -22,6 +23,7 @@ export const ROADS = [
   [[-60, 520], [60, 440], [190, 330], [290, 150], [330, 30], [330, -150], [330, -330]],
   [[0, -640], [-200, -640], [-420, -680], [-640, -690], [-770, -700]],
   [[0, -640], [220, -690], [440, -720], [640, -750], [770, -770]],
+  LITORAL,
 ];
 const _p = [-60, 520];
 
@@ -105,6 +107,18 @@ export function height(x, z) {
   const edge = Math.max(Math.abs(x), -z);
   if (edge > 1060) h += smooth(1060, 1230, edge) * (110 + ridged(x * 0.004, z * 0.004, 3) * 70);
   if (z > 960) h -= smooth(960, 1100, z) * 10;
+  // A estrada sobe por um espigão de pedra. A enseada a leste termina no cais.
+  if (z>862 && z<1080 && x>-480 && x< -245) {
+    const dx=x-PLACES.farol.x, dz=z-PLACES.farol.z;
+    const d=Math.hypot(dx,dz), faixa=distPoly(x,z,LITORAL);
+    const n=noise2(x*.053,z*.053);
+    const costao=8 - Math.max(0,d-18+n*3)*.39 - Math.max(0,d-40)*.68;
+    const crista=1.94+smooth(921,985,z)*6.06 - Math.max(0,faixa-5+n*1.8)*.45;
+    const praia=1.18 - Math.max(0,Math.hypot(dx-35,dz-8)-6)*.29;
+    const litoral=Math.max(costao,crista,praia);
+    const peso=smooth(862,894,z)*(1-smooth(45,66,faixa));
+    h=lerp(h,Math.max(h,litoral),peso);
+  }
   return h;
 }
 
@@ -132,6 +146,10 @@ export function color(x, z, h, ny, out, size) {
   const wl = smooth(2.0, 0.0, h);
   if (wl > 0) out.lerp(h < 0.12 ? (h < -0.3 ? cMud : cWet) : (z > 880 ? cSand : cBank), wl * 0.85);
   if (z > 860) out.lerp(cSand, smooth(0, 14, 16 - h) * 0.9 * zn.coast);
+  if (z>890 && x< -275) {
+    const relva = smooth(1.4,5,h) * (1-smooth(42,60,Math.hypot(x+400,z-1000)));
+    out.lerp(_t.copy(cGrassLo).lerp(cDry,n2*.67),relva*.87);
+  }
   // estradas
   const rd = roadD(x, z);
   if (rd < 7) out.lerp(_t.copy(cRoad).lerp(cRoadDk, n2), (1 - smooth(2.4, 6.5, rd)) * 0.92);
@@ -144,6 +162,7 @@ export function color(x, z, h, ny, out, size) {
   // escurece o fundo dos vales (oclusão ambiente falsa)
   const vv = 0.84 + 0.16 * smooth(-2, 9, h);
   out.multiplyScalar(vv);
+  return rd;
 }
 
 // ---------- flora ----------
@@ -162,6 +181,12 @@ export const flora = {
     { sp: 'rock', cell: 5.5, maxLod: 1, scale: [0.6, 1.6], shadow: true, w: (x, z, h, ny) => { const f = zones(x, z); return dry(h) && noRoad(x, z) ? 0.03 + (1 - ny) * 1.6 + f.mount * 0.14 + f.burnt * 0.1 : 0; } },
     { sp: 'boulder', cell: 24, maxLod: 2, scale: [0.8, 1.6], w: (x, z, h, ny) => { const f = zones(x, z); return dry(h) && noRoad(x, z) && h < 135 ? 0.04 + f.mount * 0.28 + f.burnt * 0.15 : 0; } },
     { sp: 'reed', cell: 3.6, maxLod: 0, shadow: false, scale: [0.8, 1.3], w: (x, z, h, ny) => (h > -0.4 && h < 0.7 && ny > 0.8) ? 0.8 : 0 },
+    { sp: 'flores', cell: 3.7, maxLod: 0, shadow: false, scale: [.8,1.27], w(x,z,h,ny) {
+      if(ny<.88 || h<.67 || h>76 || areaConstruida(x,z)) return 0;
+      const d=roadD(x,z), f=zones(x,z);
+      if(d<3.75 || f.swamp>.32 || f.burnt>.3 || f.coast>.31) return 0;
+      return (d<7?.74:.31)*smooth(-.23,.3,noise2(x*.042,z*.042));
+    } },
   ],
   grass: {
     count: 1800, lo: C('#7aa63a'), hi: C('#d4e46e'),

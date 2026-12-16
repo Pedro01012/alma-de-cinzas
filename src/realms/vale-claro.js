@@ -305,7 +305,37 @@ function forja(p) {
   p.caixa(0,2.35,7.73,0.36,0.38,0.06,ouro);
 }
 
+// Pedras soltas se misturam ao calçamento da praça nas quatro saídas.
+function caminhos(p) {
+  if (!p.perto) return;
+  const rng=mulberry32(711);
+  const cores=[0xa88c70,0x887466,0x948575,0xc0a17c,0x796252];
+  for(const a of [0,Math.PI-.1,Math.atan2(100,-40),Math.atan2(-50,-60)]) {
+    p.local(0,0,0,a,()=>{
+      for(let i=0;i<52;i++) {
+        const z=9.55+i*.49;
+        const borda=.28+i*.012;
+        for(let j=-5;j<=5;j++) {
+          if (rng() < borda+.025*Math.abs(j)) continue;
+          const x=(j+.43*(i%2))*.64;
+          const cor=cores[Math.floor(rng()*cores.length)];
+          p.caixa(x,-.056+rng()*.017,z,.49+rng()*.146,.14,.375+rng()*.093,cor,0,0,.16*rng()-.08);
+        }
+        for(const s of lados) {
+          const x=s*(2.8+1.88*rng());
+          p.rocha(x,.026,z,.12+rng()*.2,.061+rng()*.087,.1+rng()*.13,cores[i%5],rng()*PI);
+          if(rng()<.62) for(let j=0;j<6;j++) {
+            const tx=x+s*rng()*.51,tz=z+.35*rng();
+            p.viga(tx,-.05,tz,tx+rng()*.27-.13,.11+.22*rng(),tz+.11,.036,0x748834,.064);
+          }
+        }
+      }
+    });
+  }
+}
+
 function praca(p) {
+  caminhos(p);
   const rng = mulberry32(701);
   const cores = [0x98816c,0xa88f75,0x877769,0x9b8a74,0xad957f];
   // Cada anel tem juntas desencontradas. O miolo fica livre para o duelo.

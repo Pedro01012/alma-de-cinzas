@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Acesso ao litoral
+
+- A quarta saída de Vale-Claro aponta para o Farol. O costão eleva o marco até 8 m sobre o mar e a estrada fica seca. `color` pode devolver a distância à estrada.
+- Conferi a praça, a vista aérea e a aproximação pelo litoral. `node tools/teste-vale.mjs` também cobre a nova saída.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Detalhes de Vale-Claro
 
 - Materiais em `realms/superficies.js`, vitrais, trepadeiras, floreiras e mansardas no lote da vila. Mesma fita azul e janela escura de Aveline.

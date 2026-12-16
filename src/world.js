@@ -12,18 +12,45 @@ function makeTerrainMaterial() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; attribute float trilha; varying float vTrilha;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrilha = trilha; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWP;
+        varying vec3 vWP; varying float vTrilha;
         float _h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
         float _vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
           return mix(mix(_h(i),_h(i+vec2(1,0)),u.x), mix(_h(i+vec2(0,1)),_h(i+vec2(1,1)),u.x), u.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float dd = _vn(vWP.xz*0.23)*0.45 + _vn(vWP.xz*1.1)*0.33 + _vn(vWP.xz*4.7)*0.22;
-        float fd = exp(-distance(vWP, cameraPosition)*0.0045);
-        diffuseColor.rgb *= mix(1.0, 0.72 + 0.56*dd, fd);`);
+        vec2 p = vWP.xz + vWP.y*vec2(.42,-.55);
+        float pixel = length(fwidth(p));
+        float amplo = _vn(p*.25);
+        float medio = _vn(p*1.63 + .82*amplo);
+        float grao = _vn(p*8.2);
+        float fino = (_vn(p*39.)-.5) * (1.-smoothstep(.012,.066,pixel));
+        float perto = 1.-smoothstep(.04,.27,pixel);
+        float relevo = .038*medio + .015*grao + .006*fino;
+        float tom = .95 + .41*(amplo-.5) + .37*(medio-.5)
+                     + perto*(.41*(grao-.5)+.42*fino);
+        // Pequenas ilhas de musgo e cascalho nas margens da trilha.
+        float estrada = vTrilha + .85*(medio-.5) + .33*(grao-.5);
+        float faixa = (1.-smoothstep(3.,5.,estrada)) * perto;
+        vec2 uv = p*4.7 + .21*vec2(grao,medio);
+        vec2 ilha = floor(uv);
+        float pedra = _h(ilha);
+        vec2 borda = fract(uv)-.5 + .25*(vec2(_h(ilha+2.),_h(ilha-4.))-.5);
+        float cascalho = (1.-smoothstep(.15,.36,length(borda*vec2(.88,1.3))))
+                         * smoothstep(.69,.91,pedra)*faixa;
+        tom += cascalho*(.53+fino);
+        relevo += .022*cascalho;
+        float musgo = smoothstep(3.2,4.5,estrada)*(1.-smoothstep(4.5,5.75,estrada));
+        diffuseColor.rgb *= mix(1.,tom,exp(-length(vViewPosition)*.003));
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.56,.91,.36),musgo*perto*smoothstep(.3,.7,grao));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+        vec3 ax = cross(dy,normal), ay = cross(normal,dx);
+        float det = dot(dx,ax);
+        vec3 grad = (ax*dFdx(relevo) + ay*dFdy(relevo)) * sign(det);
+        normal = normalize(normal - grad*.72*perto/max(1.e-8,abs(det)));`);
   };
   return mat;
 }
@@ -133,14 +160,14 @@ export class World {
     for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) hs[j * B + i] = def.height(ch.x0 + (i - 1) * step, ch.z0 + (j - 1) * step);
     const nv = stride * stride, total = nv + stride * 4, skirt = 2.5 + size * 0.05;
     const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
-    const tc = new THREE.Color();
+    const tc = new THREE.Color(), trilha = new Float32Array(total);
     for (let j = 0; j < stride; j++) for (let i = 0; i < stride; i++) {
       const v = j * stride + i, h = hs[(j + 1) * B + (i + 1)];
       const hx = hs[(j + 1) * B + (i + 2)] - hs[(j + 1) * B + i], hz = hs[(j + 2) * B + (i + 1)] - hs[j * B + (i + 1)];
       let nx = -hx / (2 * step), nz = -hz / (2 * step); const il = 1 / Math.sqrt(nx * nx + 1 + nz * nz); nx *= il; nz *= il; const ny = il;
       pos[v * 3] = i * step; pos[v * 3 + 1] = h; pos[v * 3 + 2] = j * step;
       nor[v * 3] = nx; nor[v * 3 + 1] = ny; nor[v * 3 + 2] = nz;
-      def.color(ch.x0 + i * step, ch.z0 + j * step, h, ny, tc, size);
+      trilha[v] = Math.min(10, def.color(ch.x0 + i * step, ch.z0 + j * step, h, ny, tc, size) ?? 10);
       col[v * 3] = tc.r; col[v * 3 + 1] = tc.g; col[v * 3 + 2] = tc.b;
     }
     // saias para esconder rachaduras entre LODs
@@ -151,6 +178,7 @@ export class World {
       for (let k = 0; k < stride; k++) {
         const i = e < 2 ? k : (e === 2 ? 0 : N), j = e < 2 ? (e === 0 ? 0 : N) : k;
         const src = j * stride + i;
+        trilha[sv] = trilha[src];
         pos[sv * 3] = pos[src * 3]; pos[sv * 3 + 1] = pos[src * 3 + 1] - skirt; pos[sv * 3 + 2] = pos[src * 3 + 2];
         nor[sv * 3] = nor[src * 3]; nor[sv * 3 + 1] = nor[src * 3 + 1]; nor[sv * 3 + 2] = nor[src * 3 + 2];
         col[sv * 3] = col[src * 3]; col[sv * 3 + 1] = col[src * 3 + 1]; col[sv * 3 + 2] = col[src * 3 + 2];
@@ -173,6 +201,7 @@ export class World {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('trilha', new THREE.BufferAttribute(trilha, 1));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     // limites reais (altura mínima/máxima) para o frustum culling
