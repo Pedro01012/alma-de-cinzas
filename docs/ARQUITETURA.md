@@ -129,7 +129,7 @@ Uma animação de corpo inteiro pode ter `c.spin(u)` (giro do quadril, rad) e `c
 
 ### 6.4 Armas (`src/weapons.js`)
 `WEAPONS[id]` são dados; `getWeapon(id)` devolve a versão compilada (`ready`, `lightC[]`, `heavyC`, `sprintC`, `bashC`, `blockH`, `drawH`).
-`equip(rig, id)` / `unequip(rig)` montam/removem os modelos nas mãos. Campos de um golpe:
+`equip(rig, id, { style, trail })` / `unequip(rig)` montam/removem os modelos nas mãos (`style:'legion'` = espada de ferro escuro e escudo carmesim com espetos; `trail:[r,g,b]` = cor da trilha da lâmina). Campos de um golpe:
 
 | Campo | Significado |
 |---|---|
@@ -144,37 +144,77 @@ Uma animação de corpo inteiro pode ter `c.spin(u)` (giro do quadril, rad) e `c
 
 Modelo de arma: lâmina ao longo de **+Z**, largura em Y (gume em −Y), espessura em X, empunhadura na origem; `userData.tip/base` guardam os pontos da trilha.
 
+### 6.5 Inimigos (`src/enemies/`) **[o Soldado da Legião está pronto e foi visto em jogo; os demais seguem o mesmo molde]**
+- `legion.js` guarda **fichas** (só dados): `SOLDADO = { kit, weapon, equip, shield, hp, poise, poiseDmg, poiseDelay, poiseRegen, dmg, radius, height, walk, run, circle, back, turn, ring, engage, lunge, reachMul,
+  windSpeed, strikeSpeed, cool, recover, chain, guardChance, guardArc, absorb, guardStam, guardCost, guardCool, counter, sight, fov, sense, lose, alertR, dormant, hide, corpse }`.
+  Um inimigo novo de espada/lança/martelo é uma ficha nova registrada em `enemies/index.js` (`TIPOS`). Comportamentos diferentes (arqueiro, lobo, chefes) herdam de `Enemy` e sobrescrevem estados.
+- `enemy.js` — `new Enemy(ficha, x, z, yaw, semente)`; `spawn(tipo, x, z, yaw)` (`enemies/index.js`) cria, põe na cena e registra em `G.combat`. Estados: `idle → chase → attack → recover → chase…`, mais `stagger`, `return` e `dead`.
+  - **Percepção**: vê no cone `fov` até `sight` m e "ouve" em `sense` m; o primeiro que percebe acorda o grupo (`alertR`) e tem um tempo de reação antes de atacar. Perde o jogador além de `lose` m (ou se ele morrer) e **volta para casa**.
+  - **Ficha de ataque** (`combat.claim/release`): no máximo **2** inimigos atacam ao mesmo tempo; os demais **cercam** o jogador no anel `ring`, andando de lado.
+  - **Golpes telegrafados**: usam os golpes leves da arma (`getWeapon(ficha.weapon).lightC`): preparação lenta (`windSpeed`), golpe rápido (`strikeSpeed`), brilho de aviso e trilha de brasa; combo com chance `chain`; o avanço (`lunge`) acontece logo antes da janela de acerto.
+  - **Guarda** (ficha com `shield`): ergue o escudo quando o jogador começa um golpe por perto (`guardChance`), absorve `absorb` do dano e gasta `guardStam`; golpe pesado, pancada de escudo ou desgaste **quebram a guarda** (fica atordoado: crítico x2).
+  - **Poise**: cada golpe tira `stagger × poiseDmg` (x1,35 durante a preparação do golpe); zerado, o inimigo cambaleia. `stun(t)` (aparar, guarda quebrada) deixa-o aberto por `t` s.
+  - **Morte**: animação de queda, o corpo afunda após `corpse` s e `dispose()` o tira da cena e de `G.enemies`. A IA usa RNG com semente (`mulberry32`), nunca `Math.random()`.
+  - Longe e sossegado (`dormant` m) o inimigo não gasta CPU; custo medido ≈ 0,2 ms por quadro com 3 soldados (GL por software, só a simulação).
+
 ## 7. Entrada **[escrito]**
 
 `src/input.js` — `Input(el)`: `down/hit/rel` (teclas por `KeyboardEvent.code`), `mdown/mhit/mrel` (mouse), `move(out)` (eixos −1..1, teclado + analógico),
 `look(out)` (delta do mouse/analógico direito), `poll()` no início do quadro e `endFrame()` no fim, `lock()/unlock()` (pointer lock).
 Para testes: `press/release/tap/click` + `flushTaps/flushClicks`.
 
-## 7.1 Jogador, câmera e HUD mínimo **[pronto — visto em captura de tela; o combate (dano) é do M2]**
+## 7.1 Jogador, câmera e HUD mínimo **[pronto — visto em captura de tela]**
 
 `src/player.js` — `new Player({x,z,yaw})` cria o `Rig('knight')` + `Animator`; `player.update(dt, input|null, camYaw)` (null = sem controle, usado no título).
-Máquina de estados `free | roll | attack | dead`; campos úteis: `pos, vel, yaw, hp/maxHp, stam/maxStam, ess/maxEss, weaponId, w` (arma compilada), `grounded, guard, aiming, sprinting, invuln, combo`.
+Máquina de estados `free | roll | attack | hurt | dead`; campos úteis: `pos, vel, yaw, hp/maxHp, stam/maxStam, ess/maxEss, weaponId, w` (arma compilada), `grounded, guard, aiming, sprinting, invuln, combo`.
 `T` (exportado) reúne os parâmetros de movimento/recursos (andar 3,3 m/s, correr 6,4, pulo 7,6, rolagem 0,62 s com i-frames em 0,06–0,42 s, estamina 100…); dá para mexer em jogo por `__dev.T`.
 Controles (ver `docs/DESIGN.md` §3): `WASD` mover (relativo à câmera), `Shift` correr, `Espaço` rolar, `Shift+Espaço` pular, botão esquerdo = golpe leve **ao soltar** (encadeia em combo;
 segurar > 0,18 s = golpe pesado, que **segura a pose** no segundo `charge` enquanto o botão estiver apertado), botão direito = guarda (arco: mira), `1`–`6`/roda = trocar de arma,
-`Tab`/botão do meio = trava de mira (lido em `C.lock`, **ainda sem alvos**). Gamepad: `A` pular, `B` rolar, `RB` leve, `RT` pesado, `LT` guarda, `LS` correr, direcional ←/→ arma.
+`Tab`/botão do meio = trava de mira (§7.2). Gamepad: `A` pular, `B` rolar, `RB` leve, `RT` pesado, `LT` guarda, `LS` correr, direcional ←/→ arma.
 Golpes: `weapons.js` fornece `lightC[]/heavyC/sprintC/bashC`; o jogador escolhe (guarda+golpe = pancada de escudo; correndo = golpe de corrida), aplica `lunge` (avanço) antes da janela de acerto,
-aceita *buffer* de 0,4 s e cancela a recuperação com rolagem. **Dano causado ainda não existe** (`combat.js`, M2); `player.damage(n, yaw)` e `player.die()/respawn()` existem para testes e para o M2.
-Física: gravidade, **limite de inclinação** (não sobe > ~51°, desliza pela curva de nível), `world.resolve` (troncos/rochas), água rasa deixa lento e **água > 1,2 m é parede**, limites do mundo.
+aceita *buffer* de 0,4 s e cancela a recuperação com rolagem. O dano causado e recebido está em §7.2 (`takeHit`); `player.damage(n, yaw)` aplica dano direto (queda, testes) e `player.die()/respawn()` existem para o laço de morte.
+Física (`body.js`, §7.2): gravidade, **limite de inclinação** (não sobe > ~51°, desliza pela curva de nível), `world.resolve` (troncos/rochas), água rasa deixa lento e **água > 1,2 m é parede**, limites do mundo.
 
 `src/camera.js` — `CameraRig`: órbita (`yaw` = para onde a câmera olha, 0 = +Z; `pitch` > 0 = câmera acima), distância 4,4 m (roda do mouse 2,2–7,5), deslocamento de ombro, **colisão da haste** com terreno/água/troncos
 (encolhe na hora, volta devagar), FOV +6° correndo e −14° mirando, `shake(a)`, `title(dt, p)` (órbita lenta do menu) e `snap(p, yaw)`. Sensibilidade `CAM.sens × G.settings.sens`.
 
-`src/hud.js` — **provisório** (a interface completa é da Trilha C, `ui.js`): barras de vida/estamina/essência, arma e slots 1–6, tela de título, pausa e “Você morreu”. Estilo injetado pelo próprio módulo.
+`src/hud.js` — **provisório** (a interface completa é da Trilha C, `ui.js`): barras de vida/estamina/essência, arma e slots 1–6, tela de título, pausa e “Você morreu”, e `foes(câmera, inimigos, alvo)`: barras de vida flutuantes dos inimigos em combate (até 8, a 30 m; azul quando atordoados) e a marca + nome do alvo travado. Estilo injetado pelo próprio módulo.
 
-`src/main.js` — laço `frame → simulate(dt) → render`; `G.mode`: `title` (câmera orbitando o cavaleiro) → `play` (clique no título trava o mouse) → pausa ao perder o pointer lock ou a janela (`blur`); `dev` = câmera livre de testes.
-Ponto de partida: `findOpen()` procura, em espiral e de forma determinística, uma clareira (sem colisores num raio de 10 m) perto de Vale-Claro.
+`src/main.js` — laço `frame → simulate(dt) → render` (em `simulate`: hit-stop → jogador → inimigos → separação de corpos → câmera → FX → barras dos inimigos); `G.mode`: `title` (câmera orbitando o cavaleiro) → `play` (clique no título trava o mouse) → pausa ao perder o pointer lock ou a janela (`blur`); `dev` = câmera livre de testes.
+Ponto de partida: `findOpen()` procura, em espiral e de forma determinística, uma clareira (sem colisores num raio de 10 m) perto de Vale-Claro. Três soldados de teste ficam ~34 m ao norte dele (**PROVISÓRIO**: a colocação real de acampamentos e patrulhas é do mundo, Trilha B).
+
+## 7.2 Combate, efeitos e corpos **[pronto — visto em jogo com o Soldado da Legião]**
+
+`src/combat.js` — `G.combat = new Combat()`; `G.enemies` e `combat.ents` são o mesmo array.
+- `melee(atacante, golpe, danoBase, hitSet)` é chamado **a cada quadro** enquanto a janela `hit` do golpe está aberta: acha os alvos hostis no setor (`reach` do atacante até a borda do alvo, `arc` com folga pelo raio do alvo, altura);
+  `hitSet` impede acertar o mesmo alvo duas vezes no mesmo golpe (golpes com `multi` esvaziam o conjunto a cada intervalo). Quem ataca o jogador é um inimigo (`team:'enemy'`); quem ataca inimigos é o jogador.
+- Regras do **jogador**: alvo de costas (olhando para longe do atacante, cone de ±69°) → x1,5 (adagas x3); alvo `stunned` → x2; onda de choque do martelo (`shock`) acerta em área.
+- Pacote de dano (um só objeto reaproveitado; `takeHit` é síncrono): `{ dmg, stagger, kind, from, m, crit, back, guardBreak, pierceGuard, nx, nz (direção atacante→alvo), x, y, z (ponto do impacto) }`.
+- `takeHit(pkt)` devolve **0** ignorado (morto, rolagem), **1** sofreu o golpe, **2** bloqueou, **3** aparou (só o jogador), **4** morreu. `combat._feedback` transforma o resultado em faíscas, hit-stop, tremor de câmera e Essência
+  (+`T.essPerHit` ao acertar, o dobro ao aparar). É o ponto único para ligar efeitos sonoros de impacto quando `audio.js` existir.
+- Hit-stop: `main.js` multiplica o `dt` da simulação por `combat.tick(dt)` (0,04 enquanto `combat.hitstop > 0`); a câmera e o tremor seguem em tempo real.
+  Ficha de ataque: `claim(e)/release(e)` (máx. 2). `alert(x,z,r)` acorda inimigos; `nearest(x,z,yaw,maxD,cone)` escolhe alvos; `separate()` afasta corpos sobrepostos (o inimigo cede mais que o jogador).
+
+**Defesa do jogador**: **aparar** = a guarda começou há ≤ 0,2 s (`T.parryWindow`): sem dano, devolve estamina e o atacante fica `stun(1,3 + 0,2 × stagger)`; **bloquear** (dentro do arco `block.arc` da arma) gasta `dano × block.stam` de estamina
+e absorve `block.absorb`; sem estamina a guarda quebra (leva o golpe inteiro, fica `exhausted`). Golpe forte (stagger ≥ 2) sem guarda → estado `hurt` (0,5 s; cancela-se com rolagem depois de 55%). `T.grace` = invulnerabilidade curta depois de apanhar.
+
+**Trava de mira**: `Tab` / botão do meio liga e desliga (`player.target`, `camRig.lock`); escolhe o inimigo mais perto no cone da câmera (±69°, até 28 m) ou qualquer um a ≤ 9 m. Com alvo travado o corpo o encara (exceto correndo) e os golpes saem na direção dele;
+sem trava há um empurrãozinho de mira (≤ 4,2 m, cone de ±52°). A trava cai se o alvo morre ou passa de ~32 m.
+
+`src/body.js` — física de corpos que andam, **compartilhada** pelo jogador e pelos inimigos: `stepBody(corpo, dt, params)` (inclinação máxima, água funda = parede, limites do mundo, `world.resolve`, chão, queda; devolve a velocidade de impacto).
+Um corpo é `{ pos, vel, radius, grounded }`.
+
+`src/fx.js` — `G.fx = new Fx(scene)`: pools de partículas (`sparks` aditivas 640, `dust` normais 320; tamanho em metros) — `spark(x,y,z,dx,dy,dz,n,vel,r,g,b,tam)`, `flash(x,y,z,tam,r,g,b)`, `puff(...)`,
+`hit(tipo,x,y,z,dx,dz,força)` (`'carne'`, `'aco'`, `'aparar'`, `'terra'`), `swing(rig, golpe, t)` (trilha da lâmina: fita de 20 amostras, vida 0,2 s, cor por arma ou `equip(..., {trail})`) e `update(dt)`.
+Valores HDR (> 1) fazem o bloom brilhar. Sem alocação por quadro; o RNG usa semente fixa (capturas reproduzíveis).
 
 ## 8. Harness de desenvolvimento **[pronto]** (`src/main.js`)
 
 `window.__dev`: `G`, `THREE`, `T`, `CAM`, `cam(x,y,z,tx,ty,tz)` e `ground(x,z,offset,alvoX,alvoZ,altAlvo)` (câmera livre; entram em modo `dev`: sem título/HUD/jogador), `time(fase)`, `prep()` (pré-carrega chunks;
 devolve ms), `info()`. **Jogo:** `start()` (entra no jogo sem travar o mouse), `freeze(bool)` (congela a simulação, o desenho continua — captura determinística), `run(segundos, {keys, mouse, look, keep})`
 (roda em passos de 1/60 s com teclas/botões simulados; `keep:true` mantém apertado; devolve `snap()`), `release()` (solta tudo), `snap()` (estado do jogador/câmera), `player`, `camRig`, `input`.
+**Combate:** `spawn(tipo?, x?, z?, yaw?)` (sem argumentos cria um soldado 6 m à frente do jogador, virado para ele), `foes()` (resumo de cada inimigo: vida, poise, estado, guarda, atordoado), `enemies`, `combat`, `clear()` (remove todos).
+Truque de teste: `e.cfg = { ...e.cfg, sense: 0, sight: 0 }` mantém um inimigo parado até apanhar; `__dev.combat.melee(player, golpe, dano, [])` aplica um golpe sem animação.
 Parâmetros de URL: `?p=<fase solar>`, `?start=1` (entra direto no jogo) e `?dev=1` (câmera livre). `window.__ready = true` quando pronto (as capturas esperam por isso).
 **Várias capturas numa sessão:** `node tools/shots.mjs saida.png <colunas> <larg> <alt> "<js1>" "<js2>" …` executa cada passo e monta uma folha de contato do jogo em execução, por exemplo
 `node tools/shots.mjs out.png 3 640 360 "(__dev.start(),__dev.freeze(true))" "__dev.run(0.7,{keys:['KeyW'],keep:true})" "(__dev.release(),__dev.run(0.3,{keys:['KeyW','Space']}))"`.
@@ -187,16 +227,17 @@ Parâmetros de URL: `?p=<fase solar>`, `?start=1` (entra direto no jogo) e `?dev
 Exemplo (servidor em `npm run serve`):
 `node tools/shot.mjs out.png "__sheet.show(__sheet.seq('knight','espada','light0',[.1,.3,.5,.8],{az:-90,dist:5}),{cols:4})" 500 1600 560 http://localhost:8123/sheet.html`
 
-## 9. Contratos **[proposto]** para o que falta
+## 9. Contratos **[entidade, pacote de dano e FX básico já são reais; Diretor e Salvar continuam propostos]**
 
 **Entidade** (jogador, inimigos, chefes, NPCs hostis):
-`{ pos:Vector3, vel:Vector3, yaw, hp, maxHp, radius, height, team:'player'|'enemy', alive, poise, status:{burn,frozen,shock,bleed}, takeHit(pkt), update(dt) }`
+`{ pos:Vector3, vel:Vector3, yaw, hp, maxHp, radius, height, team:'player'|'enemy', alive, takeHit(pkt) → 0|1|2|3|4, update(dt) }` — **implementado** (`Player`, `Enemy`).
+Opcionais já usados: `stunned`, `stun(t)`, `aggro`, `wake()`, `poise`, `chest(out)`. **Ainda proposto**: `status:{burn,frozen,shock,bleed}` (poderes, M2b).
 
-**Pacote de dano** `pkt`: `{ dmg, kind:'phys'|'fire'|'ice'|'lightning'|'shadow'|'holy', stagger, knock:Vector3?, from:Entidade, crit?:boolean, pierceGuard?:boolean }`.
+**Pacote de dano** `pkt` — **implementado** como em §7.2 (`dmg, stagger, kind, from, m, crit, back, guardBreak, pierceGuard, nx, nz, x, y, z`). `kind` hoje é sempre `'phys'`; os poderes acrescentam `'fire'|'ice'|'lightning'|'shadow'|'holy'`.
 Defesa do jogador: bloqueio (arco do `block` da arma; consome estamina; *parry* nos primeiros ~0,2 s), esquiva com i-frames (~0,35 s).
 
-**FX** (`G.fx`): `burst(tipo, pos, opts)`, `trail(...)`, `bolt(a, b, opts)`, `telegraph.circle/cone/line(...)` (marcação no chão dos ataques de chefe),
-pool de 4–6 `PointLight`, `shake(intensidade)`, `hitstop(segundos)`.
+**FX** (`G.fx`) — **implementado**: `spark`, `flash`, `puff`, `hit`, `swing` (§7.2); tremor em `G.camRig.shake(a)`, hit-stop em `G.combat.hitstop`.
+**Ainda proposto**: `bolt(a, b, opts)` (raios), `telegraph.circle/cone/line(...)` (marcação no chão dos ataques de chefe) e um pool de 4–6 `PointLight` para clarões.
 
 **Diretor** (`G.director`, cenas assíncronas): `await say(quem, texto, {voz, escolhas})`, `await cam({pos, alvo, dur})`, `await wait(s)`, `await fade(cor, dur)`,
 `await moveTo(entidade, x, z)`, `setFlag/getFlag`, `skip()` (pular a cena). Cada cena é uma função `async` em `src/story.js`.

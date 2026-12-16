@@ -6,9 +6,10 @@
 
 ## 1. Onde estamos (sem enfeite)
 
-**Hoje o jogo é um passeio, ainda não um jogo.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
-você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas e executa os golpes (leves em combo, pesados com carga, guarda, golpe de corrida),
-gasta estamina, leva dano de teste, morre e renasce. **Ainda não existe dano causado, inimigo, história, interface completa, áudio nem save.** A base técnica:
+**Hoje o jogo é uma luta de teste, ainda não um jogo completo.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
+você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas, golpeia (leves em combo, pesados com carga, golpe de corrida, pancada de escudo), bloqueia, **apara** e trava a mira;
+a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no máximo 2 atacam por vez), erguem o escudo, cambaleiam, morrem — e matam você: o jogador renasce e eles voltam para casa.
+**Ainda não existem poderes, flechas, os outros inimigos e chefes, história, interface completa, áudio nem save.** A base técnica:
 
 | Área | Estado | Observação |
 |---|---|---|
@@ -23,10 +24,10 @@ gasta estamina, leva dano de teste, morre e renasce. **Ainda não existe dano ca
 | Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
 | 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — as 6 **vistas em jogo** (troca por 1–6, golpes); **arco fino/pequeno, pose de mira fraca e sem flechas** (M2) |
 | Casca Electron (tela cheia, F11, single-instance) | ✅ | abre e captura tela; **não** testado no Windows |
-| Jogador (andar/correr/rolar/pular, estamina, vida, golpes) e câmera orbital | ✅ | `src/player.js`, `src/camera.js` — vistos em jogo: colisão com troncos, água funda é parede (> 1,2 m), inclinação máxima, câmera com colisão, morte e renascimento. **Sem alvo para a trava de mira** |
+| Jogador (andar/correr/rolar/pular, estamina, vida, golpes) e câmera orbital | ✅ | `src/player.js`, `src/camera.js` — vistos em jogo: colisão com troncos, água funda é parede (> 1,2 m), inclinação máxima, câmera com colisão, morte e renascimento; trava de mira (Tab) com alvos e barras de vida dos inimigos |
 | Interface mínima (título, pausa, barras, arma) | 🟡 | `src/hud.js` — **provisório**; a interface de verdade é da Trilha C (`ui.js`) |
-| Combate (dano causado), poderes, FX | ⬜ | |
-| Inimigos, IA, chefes | ⬜ | |
+| Combate: dano, guarda/aparar, poise, hit-stop, FX de impacto e trilhas | ✅ | `src/combat.js`, `src/fx.js`, `src/body.js` — **vistos em jogo** contra o Soldado da Legião (números e capturas); **faltam poderes, raios, marcações de ataque de chefe e flechas** |
+| Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
 | Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
 | Interface, menus, mapa, áudio, save | ⬜ | |
@@ -48,7 +49,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 - [x] **M0 — Motor**: renderer, céu, mundo, flora, água, Valdoria (terreno).
 - [x] **M1 — Cavaleiro andando**: ver rig/armas na tela, jogador com câmera, colisão, pulo/rolagem, HUD mínimo, loop título→jogo. *(2026-12-16; visto em capturas de tela do navegador headless — **não** testado com GPU real, nem no Windows, nem com gamepad)*
-- [ ] **M2 — Combate**: dano/defesa, 6 armas funcionando, FX (trilhas, faíscas, hit-stop), 5 poderes, inimigos da Legião, lobo, esqueleto.
+- [ ] **M2 — Combate**: dano/defesa, 6 armas funcionando, FX (trilhas, faíscas, hit-stop), 5 poderes, inimigos da Legião, lobo, esqueleto. *(**M2a feito** em 2026-12-16: dano/defesa/poise/hit-stop/FX e o Soldado da Legião, visto em jogo; faltam poderes, flechas e os demais inimigos)*
 - [ ] **M3 — Valdoria jogável**: vilas e construções, NPCs, velas (checkpoints), mapa, Lanterna, Memórias de Aveline, prólogo com Gorthak e pacto com a Morte.
 - [ ] **M4 — Feéria e Subterra**: reinos, inimigos, chefes Aelindra e Grimbolt, Selos de Prata e de Ouro.
 - [ ] **M5 — Terras Cinzentas, Abismo, Elísia**: reinos, Valerian, Cérbero, Belzamor (3 fases), final.
@@ -63,11 +64,13 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [x] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig` (visto em jogo, 2026-12-16; contrato em `docs/ARQUITETURA.md` §7.1). **Falta** golpe de arco/flechas (M2), essência e poderes, interação (`E`).
 - [x] `hud.js` provisório + laço título → jogo → pausa em `main.js` (Trilha C troca por `ui.js` mantendo `Hud.onStart/onResume/update(p)`).
 - [x] `camera.js`: órbita em 3ª pessoa, colisão com o terreno/água/troncos, efeitos (tremor, FOV ao correr/mirar), órbita do título (visto em jogo).
-- [ ] Trava de mira (Tab/botão do meio): a câmera já a obedece (`camRig.lock`), **falta escolher o alvo** (depende de inimigos).
-- [ ] `combat.js`: janelas de acerto por arma (`hit`, `arc`, `reach`), pacote de dano, bloqueio/parry, quebra de poise, hit-stop.
-- [ ] `fx.js`: partículas, trilhas de lâmina, raios, luzes pontuais em pool, marcações de ataque no chão (telegraph).
+- [x] Trava de mira (Tab/botão do meio): escolhe o alvo no cone da câmera, a câmera e o corpo o encaram, golpes saem na direção dele; marca e barra de vida no HUD (visto em jogo). **Falta** trocar de alvo sem soltar a trava (analógico direito).
+- [x] `combat.js`: janelas de acerto por arma (`hit`, `arc`, `reach`), pacote de dano, bloqueio/parry, quebra de poise, hit-stop, golpe pelas costas e crítico em atordoado, ficha de ataque (visto em jogo, 2026-12-16; contrato em `docs/ARQUITETURA.md` §7.2).
+- [x] `fx.js`: partículas (faíscas, clarões, poeira) e trilhas de lâmina (visto em jogo).
+- [ ] `fx.js` (resto): raios, luzes pontuais em pool, marcações de ataque no chão (telegraph) — precisam dos poderes e dos chefes.
 - [ ] 5 poderes: Fogo (Q), Gelo (R), Raio (F), Sombra/Passo da Morte (C), Luz (V).
-- [ ] Inimigos: soldado, arqueiro, bruto e capitão da Legião; lobo; esqueleto; espectro; fada; goblin; diabrete; golem de engrenagens.
+- [x] Inimigo: **soldado da Legião** (`enemies/`, ficha em `legion.js`).
+- [ ] Inimigos: arqueiro (precisa de flechas), bruto e capitão da Legião; lobo; esqueleto; espectro; fada; goblin; diabrete; golem de engrenagens.
 - [ ] Chefes: Gorthak, Aelindra, Grimbolt (sobre golem), Valerian, Cérbero, Belzamor (3 fases).
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
@@ -104,6 +107,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - Armas de duas mãos: a mão esquerda segue o cabo por IK (`Rig.reachGrip`); falta conferir em jogo o escudo em movimento e o arco (modelo fino, pose de mira).
 - `window.__dev` é a API de testes por captura de tela (ver `docs/ARQUITETURA.md` §8): **mantenha-a** ao mexer em `src/main.js`.
 - Capturas de tela em GL por software são lentas e **não medem desempenho**; precisamos de medições em GPU real.
+- Inimigos não desviam de obstáculos (só deslizam pelos colisores): num bosque cerrado um soldado pode prender num tronco. Faltam também troca de alvo na trava de mira e sons de combate.
+- Os 3 soldados perto do ponto de partida (`main.js`) são **de teste**: a colocação real de acampamentos, patrulhas e encontros é da Trilha B.
 
 ## 6. Plano de empacotamento (Windows/Linux)
 
@@ -134,6 +139,6 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 1. ~~Folha de contato do cavaleiro e das armas~~ (feita); falta passar pelos outros kits e pelo arco (Trilha A).
 2. ~~Jogador + câmera em Valdoria, loop título → jogo~~ (feito, M1) e ~~capa com física~~ + ~~brilho dourado estourado~~ (feitos, vistos em captura).
-3. Dano, FX e o primeiro inimigo (soldado da Legião) — `combat.js`, `fx.js`, `enemies/` (A); `ui.js` completo no lugar do `hud.js` provisório (C).
+3. ~~Dano, FX e o primeiro inimigo (soldado da Legião)~~ (feito, M2a). Agora: poderes (Q/R/F/C/V), flechas + arqueiro, bruto, capitão, lobo, esqueleto (A); `ui.js` completo no lugar do `hud.js` provisório (C).
 4. Vila de Vale-Claro com construções e NPCs (B) e a primeira cena do prólogo (C).
 5. Empacotar um primeiro `.zip` jogável, mesmo feio, para validar o caminho de entrega cedo.
