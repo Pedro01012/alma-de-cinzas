@@ -1,0 +1,384 @@
+// Vegetação e rochas: geometrias procedurais com cor por vértice, instanciadas por chunk, com 3 níveis de detalhe.
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { G, QUALITY } from './state.js';
+import { hash2, mulberry32, noise2, lerp } from './util.js';
+
+const _E = new THREE.Euler(), _Q = new THREE.Quaternion(), _P = new THREE.Vector3(), _S = new THREE.Vector3();
+export function M4(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+  _E.set(rx, ry, rz); _Q.setFromEuler(_E);
+  return new THREE.Matrix4().compose(_P.set(x, y, z), _Q, _S.set(sx, sy, sz));
+}
+const col = (h) => new THREE.Color(h);
+
+// Construtor de malha com degradê vertical de cor
+export class Builder {
+  constructor() { this.pos = []; this.nor = []; this.col = []; }
+  add(geo, m, cLo, cHi, jit = 0.07, seed = 1) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.computeBoundingBox();
+    const bb = g.boundingBox, h = Math.max(1e-4, bb.max.y - bb.min.y);
+    const pa = g.attributes.position, na = g.attributes.normal;
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
+    const v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
+    cLo = cLo.isColor ? cLo : col(cLo); cHi = cHi.isColor ? cHi : col(cHi);
+    for (let i = 0; i < pa.count; i++) {
+      v.fromBufferAttribute(pa, i); n.fromBufferAttribute(na, i);
+      const t = (v.y - bb.min.y) / h;
+      c.copy(cLo).lerp(cHi, t);
+      const j = 1 + (hash2(Math.round(v.x * 97), Math.round(v.z * 89 + v.y * 31), seed) - 0.5) * jit * 2;
+      c.multiplyScalar(j);
+      v.applyMatrix4(m); n.applyMatrix3(nm).normalize();
+      this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(c.r, c.g, c.b);
+    }
+    return this;
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    return g;
+  }
+}
+// esfera irregular suave (copas, pedras)
+export function blobGeo(r, seed = 1, bump = 0.2, detail = 1, sy = 1) {
+  let g = new THREE.IcosahedronGeometry(r, detail);
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g = mergeVertices(g, 1e-3);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = noise2(v.x * 1.3 + seed * 7.1, v.z * 1.3 + v.y * 0.9 + seed * 3.3) * bump + 1;
+    p.setXYZ(i, v.x * n, v.y * n * sy, v.z * n);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const cyl = (rt, rb, h, seg = 7) => new THREE.CylinderGeometry(rt, rb, h, seg, 1);
+const cone = (r, h, seg = 8) => new THREE.ConeGeometry(r, h, seg, 1);
+
+// ---------- espécies ----------
+// Cada construtor recebe (pal, lod) e devolve { geo, glow?, r (colisão), h (altura) }
+const PAL = {
+  oak: { barkLo: '#3b2a1c', barkHi: '#6b4b2d', leafLo: '#2f5f2a', leafHi: '#9ccb45' },
+  pine: { barkLo: '#33261b', barkHi: '#55402c', leafLo: '#1d4a3a', leafHi: '#4d8f62' },
+  birch: { barkLo: '#cfc8b8', barkHi: '#f0ebdc', leafLo: '#5d9b3a', leafHi: '#c3e36a' },
+  dead: { barkLo: '#2d2824', barkHi: '#6b6258' },
+  bush: { leafLo: '#2f5a2a', leafHi: '#86b83e' },
+  rock: { lo: '#4f4b46', hi: '#a39d92' },
+  reed: { lo: '#4a5a2a', hi: '#a8b45a' },
+  willow: { barkLo: '#2d241a', barkHi: '#5e4a35', leafLo: '#44603a', leafHi: '#a8c46a' },
+  fey: { barkLo: '#3a2a4a', barkHi: '#8a6aa8', leafLo: '#5a3a8a', leafHi: '#ff9ad8', glow: '#ffb6ec' },
+  shroom: { stemLo: '#d8c8b0', stemHi: '#f4e8d4', capLo: '#6a2a8a', capHi: '#ff7ad0', glow: '#ff7ad8' },
+  crystal: { lo: '#2a5a8a', hi: '#9af4ff', glow: '#7ae8ff' },
+  bone: { lo: '#6a6358', hi: '#e6dfcc' },
+  ash: { lo: '#1e1c1c', hi: '#5a5656' },
+  spire: { lo: '#120a0a', hi: '#3a2420', glow: '#ff5a1a' },
+  marble: { barkLo: '#cdbfa0', barkHi: '#f4ecd8', leafLo: '#e8d8a0', leafHi: '#fff6d0', glow: '#fff1b0' },
+  cypress: { barkLo: '#2a2420', barkHi: '#4a4036', leafLo: '#1d3a2a', leafHi: '#3d6a46' },
+  gold: { lo: '#8a5a12', hi: '#ffd25a', glow: '#ffc84a' },
+  mine: { lo: '#3a2f28', hi: '#7a6a5a' },
+};
+const ALIAS = { boulder: 'rock', goldpile: 'gold', stalagmite: 'mine' };
+function pal(sp, over) { return Object.assign({}, PAL[ALIAS[sp] || sp] || {}, (over && (over[ALIAS[sp] || sp] || over[sp])) || {}); }
+
+const BUILD = {
+  oak(p, lod) {
+    const b = new Builder(), L = lod;
+    b.add(cyl(0.26, 0.44, 3.6, L === 0 ? 7 : 5), M4(0, 1.8, 0), p.barkLo, p.barkHi, 0.06);
+    if (L === 0) { b.add(cyl(0.1, 0.18, 1.6, 5), M4(0.7, 3.3, 0, 0, 0, -0.9), p.barkLo, p.barkHi); b.add(cyl(0.1, 0.16, 1.4, 5), M4(-0.6, 3.1, 0.2, 0.3, 0, 0.9), p.barkLo, p.barkHi); }
+    const d = L === 0 ? 1 : 0;
+    const blobs = L === 2 ? [[0, 5, 0, 2.7]] : [[0, 4.9, 0, 2.5], [1.5, 4.2, 0.5, 1.8], [-1.4, 4.4, -0.6, 1.9], [0.3, 6.1, -0.3, 1.6], [-0.4, 4.0, 1.5, 1.6]];
+    blobs.forEach((s, i) => b.add(blobGeo(s[3], i + 3, 0.22, d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, p.leafHi, 0.1, i));
+    return { geo: b.build(), r: 0.5, h: 7 };
+  },
+  pine(p, lod) {
+    const b = new Builder(), L = lod, seg = L === 0 ? 9 : 6;
+    b.add(cyl(0.2, 0.34, 2.2, 5), M4(0, 1.1, 0), p.barkLo, p.barkHi);
+    const tiers = L === 2 ? [[2.4, 5, 3.2]] : [[2.3, 2.8, 2.5], [1.9, 2.5, 4.0], [1.5, 2.2, 5.4], [1.05, 2.0, 6.7], [0.6, 1.5, 7.8]];
+    tiers.forEach((t, i) => b.add(cone(t[0], t[1], seg), M4(0, t[2], 0, 0, i * 0.6, 0), p.leafLo, p.leafHi, 0.09, i));
+    return { geo: b.build(), r: 0.45, h: 9 };
+  },
+  birch(p, lod) {
+    const b = new Builder(), L = lod, d = L === 0 ? 1 : 0;
+    b.add(cyl(0.12, 0.2, 4.6, 6), M4(0, 2.3, 0, 0, 0, 0.05), p.barkLo, p.barkHi, 0.05);
+    const bl = L === 2 ? [[0, 5.2, 0, 1.8]] : [[0, 5.2, 0, 1.6], [0.9, 4.4, 0.4, 1.2], [-0.8, 4.6, -0.3, 1.25], [0.1, 6.2, 0, 1.1]];
+    bl.forEach((s, i) => b.add(blobGeo(s[3], i + 11, 0.2, d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    return { geo: b.build(), r: 0.3, h: 7 };
+  },
+  dead(p, lod) {
+    const b = new Builder(), L = lod;
+    b.add(cyl(0.12, 0.38, 3.2, 6), M4(0, 1.6, 0, 0, 0, 0.08), p.barkLo, p.barkHi, 0.08);
+    if (L < 2) {
+      b.add(cyl(0.06, 0.14, 2.2, 5), M4(0.7, 3.2, 0, 0, 0, -0.8), p.barkLo, p.barkHi);
+      b.add(cyl(0.05, 0.12, 1.8, 5), M4(-0.55, 3.4, 0.2, 0.4, 0, 0.9), p.barkLo, p.barkHi);
+      b.add(cyl(0.04, 0.09, 1.2, 5), M4(0.2, 3.6, -0.6, -0.8, 0, 0.2), p.barkLo, p.barkHi);
+      b.add(cyl(0.03, 0.07, 1.1, 4), M4(1.2, 3.9, 0, 0, 0, -1.3), p.barkLo, p.barkHi);
+    }
+    return { geo: b.build(), r: 0.35, h: 5 };
+  },
+  bush(p, lod) {
+    const b = new Builder(), d = lod === 0 ? 1 : 0;
+    [[0, 0.5, 0, 0.8], [0.6, 0.4, 0.3, 0.6], [-0.5, 0.4, -0.3, 0.65]].forEach((s, i) => b.add(blobGeo(s[3], i + 21, 0.25, d, 0.8), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    return { geo: b.build(), r: 0.0, h: 1.2 };
+  },
+  rock(p, lod) {
+    const b = new Builder();
+    b.add(blobGeo(1, 5, 0.42, lod === 0 ? 1 : 0, 0.72), M4(0, 0.35, 0, 0, 0, 0, 1, 1, 1), p.lo, p.hi, 0.12);
+    if (lod === 0) b.add(blobGeo(0.55, 9, 0.4, 0, 0.8), M4(0.9, 0.2, 0.4), p.lo, p.hi, 0.1, 3);
+    return { geo: b.build(), r: 0.9, h: 1.3 };
+  },
+  boulder(p, lod) {
+    const b = new Builder();
+    b.add(blobGeo(2.2, 12, 0.35, lod === 0 ? 1 : 0, 0.85), M4(0, 1.2, 0), p.lo, p.hi, 0.1);
+    b.add(blobGeo(1.2, 15, 0.35, 0, 0.9), M4(2.0, 0.6, 0.8), p.lo, p.hi, 0.1, 2);
+    return { geo: b.build(), r: 2.4, h: 3.5 };
+  },
+  reed(p) {
+    const b = new Builder();
+    for (let i = 0; i < 7; i++) { const a = i * 0.9; b.add(cone(0.05, 1.6 + (i % 3) * 0.3, 3), M4(Math.cos(a) * 0.25, 0.85, Math.sin(a) * 0.25, 0.1 * Math.cos(a), 0, 0.1 * Math.sin(a)), p.lo, p.hi, 0.1, i); }
+    return { geo: b.build(), r: 0, h: 2 };
+  },
+  willow(p, lod) {
+    const b = new Builder(), d = lod === 0 ? 1 : 0;
+    b.add(cyl(0.3, 0.5, 3, 6), M4(0, 1.5, 0, 0, 0, 0.1), p.barkLo, p.barkHi);
+    b.add(blobGeo(2.6, 3, 0.2, d, 0.7), M4(0, 4.1, 0), p.leafLo, p.leafHi, 0.1);
+    if (lod === 0) for (let i = 0; i < 8; i++) { const a = i * 0.785; b.add(cone(0.35, 3.2, 4), M4(Math.cos(a) * 2.1, 2.6, Math.sin(a) * 2.1, Math.PI, 0, 0), p.leafHi, p.leafLo, 0.1, i); }
+    return { geo: b.build(), r: 0.5, h: 6.5 };
+  },
+  fey(p, lod) {
+    const b = new Builder(), g = new Builder(), d = lod === 0 ? 1 : 0;
+    b.add(cyl(0.45, 1.0, 6.5, 8), M4(0, 3.2, 0, 0, 0, 0.06), p.barkLo, p.barkHi, 0.06);
+    b.add(cyl(0.2, 0.4, 3.2, 6), M4(1.6, 6.2, 0, 0, 0, -1.0), p.barkLo, p.barkHi);
+    b.add(cyl(0.2, 0.4, 3.0, 6), M4(-1.5, 6.0, 0.4, 0.3, 0, 1.0), p.barkLo, p.barkHi);
+    [[0, 9.2, 0, 4.3], [3.1, 8.0, 0.8, 3.0], [-3.0, 8.2, -0.8, 3.2], [0.4, 11.2, -0.5, 2.9]].forEach((s, i) => b.add(blobGeo(s[3], i + 31, 0.18, d, 0.75), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    if (lod === 0) for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = 2.6 + (i % 3) * 0.9; g.add(blobGeo(0.2, i, 0.1, 0), M4(Math.cos(a) * rr, 6.4 + (i % 4) * 1.1, Math.sin(a) * rr), p.glow, p.glow, 0); }
+    return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 1.0, h: 13 };
+  },
+  shroom(p, lod) {
+    const b = new Builder(), g = new Builder();
+    b.add(cyl(0.38, 0.55, 3.6, 7), M4(0, 1.8, 0), p.stemLo, p.stemHi);
+    const cap = new THREE.SphereGeometry(2.1, lod === 0 ? 14 : 8, lod === 0 ? 8 : 5, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    b.add(cap, M4(0, 3.5, 0, 0, 0, 0, 1, 0.75, 1), p.capLo, p.capHi, 0.05);
+    if (lod === 0) for (let i = 0; i < 10; i++) { const a = i * 0.63 + 0.3, rr = 0.75 + (i % 3) * 0.35; g.add(blobGeo(0.14, i, 0.1, 0), M4(Math.cos(a) * rr, 3.5 + 1.28 * Math.cos(rr * 0.5) - rr * 0.08, Math.sin(a) * rr), p.glow, p.glow, 0); }
+    return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 0.6, h: 5.5 };
+  },
+  crystal(p, lod) {
+    const b = new Builder(), g = new Builder();
+    const oct = new THREE.OctahedronGeometry(1, 0);
+    [[0, 1.6, 0, 0.55, 2.4, 0], [0.9, 1.1, 0.3, 0.38, 1.7, 0.4], [-0.8, 0.9, -0.3, 0.34, 1.5, -0.35], [0.2, 0.7, 0.9, 0.28, 1.1, 0.6]].forEach((s, i) => {
+      b.add(oct, M4(s[0], s[1], s[2], 0.08 * i, i, s[5] * 0.3, s[3], s[4], s[3]), p.lo, p.hi, 0.06, i);
+    });
+    if (lod === 0) g.add(oct, M4(0, 1.6, 0, 0, 0, 0, 0.3, 1.8, 0.3), p.glow, p.glow, 0);
+    return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 0.8, h: 3.2 };
+  },
+  bone(p, lod) {
+    const b = new Builder();
+    b.add(cyl(0.1, 0.3, 3.4, 5), M4(0, 1.7, 0, 0, 0, 0.1), p.lo, p.hi);
+    [[0.7, 3.2, 0, -0.8, 2.2], [-0.6, 3.0, 0.2, 0.9, 2], [0.1, 3.6, 0.5, 0.2, 1.6]].forEach((s, i) => b.add(cyl(0.04, 0.12, s[4], 4), M4(s[0], s[1], s[2], 0.2 * i, 0, s[3]), p.lo, p.hi, 0.05, i));
+    return { geo: b.build(), r: 0.3, h: 5 };
+  },
+  ash(p, lod) {
+    const b = new Builder();
+    b.add(cyl(0.18, 0.46, 4.4, 6), M4(0, 2.2, 0, 0, 0, 0.06), p.lo, p.hi);
+    [[0.9, 3.8, 0, -0.9, 2.6], [-0.8, 4.0, 0.3, 1.0, 2.4], [0.2, 4.6, -0.8, 0.5, 1.8], [-0.2, 4.7, 0.9, -0.5, 2]].forEach((s, i) => b.add(cyl(0.05, 0.16, s[4], 4), M4(s[0], s[1], s[2], 0.25 * i, i, s[3]), p.lo, p.hi, 0.06, i));
+    return { geo: b.build(), r: 0.4, h: 6.5 };
+  },
+  spire(p, lod) {
+    const b = new Builder(), g = new Builder();
+    b.add(cone(1.5, 7.5, 6), M4(0, 3.7, 0, 0, 0.3, 0.04), p.lo, p.hi, 0.12);
+    b.add(cone(0.9, 4.4, 5), M4(1.6, 2.2, 0.5, 0, 1, -0.15), p.lo, p.hi, 0.12, 2);
+    if (lod === 0) { g.add(cone(0.12, 6, 3), M4(0.1, 3.2, 1.2, 0, 0, 0.02), p.glow, p.glow, 0); g.add(cone(0.1, 3, 3), M4(-0.9, 1.6, -0.5, 0, 0, 0), p.glow, p.glow, 0); }
+    return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 1.4, h: 7.5 };
+  },
+  marble(p, lod) {
+    const b = new Builder(), g = new Builder(), d = lod === 0 ? 1 : 0;
+    b.add(cyl(0.3, 0.55, 4, 7), M4(0, 2, 0), p.barkLo, p.barkHi);
+    [[0, 5.6, 0, 2.6], [1.7, 4.8, 0.4, 1.8], [-1.6, 5.0, -0.5, 1.9]].forEach((s, i) => b.add(blobGeo(s[3], i + 41, 0.18, d, 0.8), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.06, i));
+    if (lod === 0) for (let i = 0; i < 8; i++) { const a = i * 0.8, rr = 2 + (i % 3) * 0.7; g.add(blobGeo(0.13, i, 0.1, 0), M4(Math.cos(a) * rr, 4.6 + (i % 4) * 0.8, Math.sin(a) * rr), p.glow, p.glow, 0); }
+    return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 0.6, h: 8 };
+  },
+  cypress(p, lod) {
+    const b = new Builder();
+    b.add(cyl(0.18, 0.3, 1.4, 5), M4(0, 0.7, 0), p.barkLo, p.barkHi);
+    b.add(cone(1.1, 6.8, lod === 0 ? 8 : 5), M4(0, 4.7, 0), p.leafLo, p.leafHi, 0.1);
+    return { geo: b.build(), r: 0.4, h: 8 };
+  },
+  goldpile(p, lod) {
+    const b = new Builder(), g = new Builder();
+    b.add(blobGeo(1.6, 8, 0.25, 1, 0.45), M4(0, 0.4, 0), p.lo, p.hi, 0.12);
+    if (lod === 0) for (let i = 0; i < 12; i++) { const a = i * 0.9, rr = 0.2 + (i % 5) * 0.28; g.add(cyl(0.18, 0.18, 0.05, 8), M4(Math.cos(a) * rr, 0.75 - rr * 0.35 + (i % 3) * 0.08, Math.sin(a) * rr, 0.3 * i, i, 0.2 * i), p.glow, p.glow, 0); }
+    return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 1.3, h: 1.6 };
+  },
+  stalagmite(p, lod) {
+    const b = new Builder();
+    b.add(cone(0.9, 4.2, 6), M4(0, 2.1, 0, 0, 0.4, 0.03), p.lo, p.hi, 0.1);
+    b.add(cone(0.5, 2.4, 5), M4(0.9, 1.2, 0.4, 0, 1, -0.1), p.lo, p.hi, 0.1, 2);
+    return { geo: b.build(), r: 0.9, h: 4.2 };
+  },
+};
+export const SPECIES = Object.keys(BUILD);
+
+// ---------- materiais ----------
+const windU = { uTime: { value: 0 }, uWind: { value: 1 } };
+function floraMaterial(sway = 1) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = windU.uTime; sh.uniforms.uWind = windU.uWind;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 ip = instanceMatrix[3].xyz;
+        #else
+          vec3 ip = vec3(0.0);
+        #endif
+        float sw = ${sway.toFixed(2)} * uWind * pow(max(position.y, 0.0), 1.4) * 0.011;
+        transformed.x += sin(uTime * 1.3 + ip.x * 0.31 + ip.z * 0.17 + position.y * 0.4) * sw;
+        transformed.z += cos(uTime * 1.1 + ip.z * 0.29 + ip.x * 0.13) * sw * 0.7;`);
+  };
+  return m;
+}
+const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+glowMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 3.2;'); };
+
+function grassGeo() {
+  // tufo de 4 lâminas com 3 fileiras
+  const pos = [], nor = [], col = [], idx = [];
+  const lo = new THREE.Color('#31501f'), hi = new THREE.Color('#b8d85a');
+  for (let b = 0; b < 4; b++) {
+    const a = b * 1.57 + 0.4, ca = Math.cos(a), sa = Math.sin(a), off = 0.12, h = 0.7 + (b % 2) * 0.25, w = 0.075, lean = 0.22 + (b % 3) * 0.08;
+    const base = pos.length / 3, ox = ca * off, oz = sa * off;
+    const rows = [[0, w], [h * 0.5, w * 0.7], [h, 0.0]];
+    rows.forEach((r, k) => {
+      const t = k / 2, bend = lean * t * t;
+      const px = -sa * r[1], pz = ca * r[1];
+      pos.push(ox + px + ca * bend, r[0], oz + pz + sa * bend);
+      nor.push(0, 1, 0); const c = lo.clone().lerp(hi, t); col.push(c.r, c.g, c.b);
+      if (r[1] > 0) { pos.push(ox - px + ca * bend, r[0], oz - pz + sa * bend); nor.push(0, 1, 0); col.push(c.r, c.g, c.b); }
+    });
+    // vértices: 0,1 (base), 2,3 (meio), 4 (ponta)
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return g;
+}
+function grassMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = windU.uTime; sh.uniforms.uWind = windU.uWind;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 ip = instanceMatrix[3].xyz;
+        vec3 wp0 = (modelMatrix * vec4(ip, 1.0)).xyz;
+        float gd = distance(wp0, cameraPosition);
+        float shrink = 1.0 - smoothstep(34.0, 62.0, gd);
+        float sw = uWind * pow(position.y, 1.6) * 0.5;
+        transformed.x += (sin(uTime * 1.9 + wp0.x * 0.55 + wp0.z * 0.31) + sin(uTime * 3.1 + wp0.z * 0.9) * 0.35) * sw * 0.32;
+        transformed.z += cos(uTime * 1.6 + wp0.z * 0.5 + wp0.x * 0.2) * sw * 0.2;
+        transformed.y *= shrink; transformed.xz *= mix(0.4, 1.0, shrink);`);
+  };
+  return m;
+}
+
+export class Flora {
+  constructor(world) {
+    this.world = world; this.def = world.def.flora || null;
+    this.geoCache = new Map(); this.mat = floraMaterial(1); this.matLow = floraMaterial(0.4);
+    this.grassG = grassGeo(); this.grassM = grassMaterial();
+    this.q = QUALITY[G.settings.quality] || QUALITY.alto;
+  }
+  getSpecies(sp, lod) {
+    const k = sp + lod;
+    let v = this.geoCache.get(k);
+    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod); this.geoCache.set(k, v); }
+    return v;
+  }
+  populate(ch) {
+    const def = this.def; if (!def) return;
+    const lod = ch.size <= 64 ? 0 : ch.size <= 128 ? 1 : ch.size <= 256 ? 2 : 3;
+    if (lod > 2) return;
+    const world = this.world, group = new THREE.Group(); group.matrixAutoUpdate = false;
+    const x0 = ch.x0, z0 = ch.z0, x1 = x0 + ch.size, z1 = z0 + ch.size;
+    const m = new THREE.Matrix4(), cc = new THREE.Color();
+    const seed = def.seed || 1;
+    def.species.forEach((s, si) => {
+      const cell = s.cell, keep = (s.keep || [1, 0.6, 0.25])[lod] * this.q.trees;
+      if (lod > (s.maxLod ?? 2) || keep <= 0) return;
+      const ix0 = Math.floor(x0 / cell), ix1 = Math.ceil(x1 / cell), iz0 = Math.floor(z0 / cell), iz1 = Math.ceil(z1 / cell);
+      const items = [];
+      for (let ix = ix0; ix < ix1; ix++) for (let iz = iz0; iz < iz1; iz++) {
+        if (hash2(ix, iz, seed + si * 131 + 7) > keep) continue;
+        const px = (ix + 0.1 + hash2(ix, iz, seed + si * 17 + 1) * 0.8) * cell, pz = (iz + 0.1 + hash2(ix, iz, seed + si * 17 + 2) * 0.8) * cell;
+        if (px < x0 || px >= x1 || pz < z0 || pz >= z1) continue;
+        const h = world.height(px, pz);
+        const e = 1.2, ny = 1 / Math.hypot((world.height(px + e, pz) - world.height(px - e, pz)) / (2 * e), 1, (world.height(px, pz + e) - world.height(px, pz - e)) / (2 * e));
+        const wgt = s.w(px, pz, h, ny);
+        if (wgt <= 0 || hash2(ix, iz, seed + si * 29 + 5) > wgt) continue;
+        items.push([px, h, pz, ix, iz]);
+      }
+      if (!items.length) return;
+      const sp = this.getSpecies(s.sp, lod);
+      const sc = s.scale || [0.85, 1.3], lodBoost = lod === 2 ? 1.5 : lod === 1 ? 1.1 : 1;
+      const mk = (geo, mat, withShadow) => {
+        const im = new THREE.InstancedMesh(geo, mat, items.length);
+        im.castShadow = withShadow; im.receiveShadow = true; im.frustumCulled = true;
+        return im;
+      };
+      const mesh = mk(sp.geo, lod === 2 ? this.matLow : this.mat, lod === 0 && s.shadow !== false);
+      const gmesh = sp.glow ? mk(sp.glow, glowMat, false) : null;
+      items.forEach((it, i) => {
+        const r1 = hash2(it[3], it[4], seed + 3), r2 = hash2(it[3], it[4], seed + 4), r3 = hash2(it[3], it[4], seed + 5);
+        const scl = lerp(sc[0], sc[1], r1) * lodBoost * (s.big && r3 > 0.93 ? 1.9 : 1);
+        m.compose(_P.set(it[0], it[1] - 0.15 * scl, it[2]), _Q.setFromEuler(_E.set((r2 - 0.5) * 0.08, r2 * 6.283, (r3 - 0.5) * 0.08)), _S.set(scl * (0.9 + r3 * 0.2), scl, scl * (0.9 + r2 * 0.2)));
+        mesh.setMatrixAt(i, m); if (gmesh) gmesh.setMatrixAt(i, m);
+        cc.setHSL(0, 0, 0.9 + r2 * 0.2); if (s.tint) cc.lerp(s.tint, r3 * 0.25); mesh.setColorAt(i, cc);
+        if (lod === 0 && sp.r > 0.01) world.addCollider({ x: it[0], z: it[2], r: sp.r * scl * 0.9 }, ch);
+      });
+      mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere(); group.add(mesh);
+      if (gmesh) { gmesh.instanceMatrix.needsUpdate = true; gmesh.computeBoundingSphere(); group.add(gmesh); }
+    });
+    // grama (apenas chunks próximos)
+    if (lod === 0 && def.grass) {
+      const g = def.grass, target = Math.floor((g.count || 1700) * this.q.grass);
+      const rng = mulberry32(hash2(Math.floor(x0), Math.floor(z0), seed + 99) * 1e9);
+      const items = [];
+      for (let k = 0; k < target * 1.6 && items.length < target; k++) {
+        const px = x0 + rng() * ch.size, pz = z0 + rng() * ch.size, h = world.height(px, pz);
+        if (h < world.def.waterLevel + 0.25) continue;
+        const e = 1.2, ny = 1 / Math.hypot((world.height(px + e, pz) - world.height(px - e, pz)) / (2 * e), 1, (world.height(px, pz + e) - world.height(px, pz - e)) / (2 * e));
+        const w = g.w(px, pz, h, ny);
+        if (w <= 0 || rng() > w) continue;
+        items.push([px, h, pz, rng(), rng()]);
+      }
+      if (items.length) {
+        const gm = new THREE.InstancedMesh(this.grassG, this.grassM, items.length);
+        gm.castShadow = false; gm.receiveShadow = false;
+        const lo = g.lo || new THREE.Color('#fff'), hi = g.hi || lo;
+        items.forEach((it, i) => {
+          const sc = 0.8 + it[3] * 0.9;
+          m.compose(_P.set(it[0], it[1] - 0.04, it[2]), _Q.setFromEuler(_E.set(0, it[4] * 6.283, 0)), _S.set(sc, sc * (0.8 + it[4] * 0.6), sc));
+          gm.setMatrixAt(i, m);
+          cc.copy(lo).lerp(hi, it[3]); gm.setColorAt(i, cc);
+        });
+        gm.instanceMatrix.needsUpdate = true; gm.instanceColor.needsUpdate = true; gm.computeBoundingSphere();
+        gm.boundingSphere.radius += 2; group.add(gm);
+      }
+    }
+    // props de POI do chunk (definidos pelo reino)
+    if (lod <= 1 && world.def.chunkProps) world.def.chunkProps(world, ch, group, lod);
+    ch.flora = group; world.group.add(group);
+  }
+  dispose(ch) {
+    if (!ch.flora) return;
+    ch.flora.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
+    this.world.group.remove(ch.flora); ch.flora = null;
+  }
+  update(dt) { windU.uTime.value += dt; }
+}
