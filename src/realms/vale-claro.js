@@ -137,7 +137,7 @@ function mansarda(p,x,y,z,cor) {
   p.caixa(x,y-.61,z+1.16,2,.19,.48,madeira);
 }
 
-function casa(p,w,d,y,cor,portada,especial=false) {
+export function casa(p,w,d,y,cor,portada,especial=false) {
   const h=w*0.5, a=w/2, b=d/2;
   p.colisor(0,0,w+0.12,d+0.12);
   p.caixa(0,0.2,0,w+0.3,1.02,d+0.24,pedra);

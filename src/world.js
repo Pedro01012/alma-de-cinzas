@@ -78,7 +78,10 @@ export class World {
     this.stats = { chunks: 0, tris: 0 };
   }
   // -------- amostragem --------
-  height(x, z) { return this.def.height(x, z); }
+  height(x, z) {
+    const h=this.def.height(x,z);
+    return this.def.piso ? this.def.piso(x,z,h) : h;
+  }
   normalAt(x, z, out = new THREE.Vector3()) {
     const e = 0.7;
     const hx = this.height(x + e, z) - this.height(x - e, z), hz = this.height(x, z + e) - this.height(x, z - e);

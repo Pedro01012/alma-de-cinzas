@@ -73,6 +73,7 @@ export default {
   waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
   height(x, z) { ... },                                    // altura do terreno (deve ser barata e determinística)
+  piso(x, z, altura) { ... },                             // opcional, devolve a altura caminhável sobre estruturas
   color(x, z, h, ny, out /* THREE.Color */, chunkSize) { ... }, // pode retornar distância à estrada em metros
   flora: { seed, palette: {}, species: [{ sp, cell, scale:[a,b], maxLod, keep:[l0,l1,l2], shadow, big, tint, w(x,z,h,ny) }], grass: { count, lo, hi, w } },
   zones(x, z) { ... },                                     // opcional, usado só pelo próprio reino
@@ -88,6 +89,10 @@ export default {
 ```
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
+
+**Litoral de Valdoria**. O Farol está em (−400, 1000). O cais se estende de (−362, 1008) a (−344, 1008).
+`world.height` aplica `piso` para a física e a câmera. A malha do terreno e a espuma usam `def.height` para preservar o fundo sob as tábuas.
+O motor de colisão 2D só suporta uma altura caminhável por coordenada. Teste com `node tools/teste-litoral.mjs`.
 
 **Vale-Claro** usa `chunkProps` em `src/realms/vale-claro.js`. Cada objeto pertence ao chunk que contém seu centro.
 `Construcao` reúne as peças em até duas malhas por chunk (opacas e luminosas), com `ownGeo` para descarte por `Flora.dispose`.

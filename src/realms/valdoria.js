@@ -1,3 +1,4 @@
+import { litoral, pisoCais } from './litoral.js';
 import { marcos } from './marcos.js';
 // Valdoria — o reino dos vivos. Mundo aberto grande (≈2,5 km), com biomas, rios, estradas e marcos.
 import { valeClaro } from './vale-claro.js';
@@ -65,7 +66,9 @@ addFlat(centro.x, centro.z, 44, 24);
 addFlat(centro.x+13, centro.z-57, 6, 9);
 addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
 addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
-const areaConstruida = (x,z) => (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
+const areaConstruida = (x,z) => (x+400)**2+(z-1000)**2 < 21**2 ||
+  (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
+  (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
   (x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52 ||
   (x-centro.x)**2 + (z-centro.z)**2 < 43*43 ||
   (x-centro.x-13)**2 + (z-centro.z+57)**2 < 11*11;
@@ -223,10 +226,11 @@ export function atmoAt(phase) {
 export default {
   id: 'valdoria', name: 'Valdoria', size: SIZE, waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
-  height, color, flora, zones,
+  height, color, flora, zones, piso:pisoCais,
   chunkProps(mundo, chunk, grupo, lod) {
     valeClaro(mundo, chunk, grupo, lod, centro);
     marcos(mundo, chunk, grupo, lod, PLACES);
+    litoral(mundo,chunk,grupo,lod,PLACES.farol);
   },
   dayCycle: true,
 };

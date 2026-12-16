@@ -181,7 +181,15 @@ const BUILD = {
     const b = new Builder(), d = lod === 0 ? 1 : 0;
     b.add(cyl(0.3, 0.5, 3, 6), M4(0, 1.5, 0, 0, 0, 0.1), p.barkLo, p.barkHi);
     b.add(blobGeo(2.6, 3, 0.2, d, 0.7), M4(0, 4.1, 0), p.leafLo, p.leafHi, 0.1);
-    if (lod === 0) for (let i = 0; i < 8; i++) { const a = i * 0.785; b.add(cone(0.35, 3.2, 4), M4(Math.cos(a) * 2.1, 2.6, Math.sin(a) * 2.1, Math.PI, 0, 0), p.leafHi, p.leafLo, 0.1, i); }
+    if (lod === 0) {
+      ramos(b,p,[[0,4.1,0,2.4]],323);
+      const ramo=blobGeo(1,19,.28,0), rng=mulberry32(34);
+      for(let i=0;i<25;i++){
+        const a=i*2.4, x=Math.cos(a)*2.17, z=Math.sin(a)*2.17;
+        const h=.61+rng()*1.16;
+        b.add(ramo,M4(x,3.95-h*.76,z,0,a,.13,.45,h,.42),p.leafLo,p.leafHi,.16,i);
+      }
+    }
     return { geo: b.build(), r: 0.5, h: 6.5 };
   },
   fey(p, lod) {
