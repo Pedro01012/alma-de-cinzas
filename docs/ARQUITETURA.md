@@ -94,7 +94,11 @@ Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` 
 - Articulações (`rig.j.*`): `hips spine head sR eR sL eL hR kR hL kL fR fL`; `rig.handR/handL` (encaixe de armas), `rig.wpnR/wpnL` (grupo da arma, com rolagem), `rig.back` (costas).
 - A geometria é gerada por kit (`humanoid()` + `HEADS`) com **cor por vértice** e cacheada; cada instância cria materiais próprios (metal/pano/brilho)
   para poder piscar no dano (`rig.flash(r,g,b,t)` via emissivo). `RIM` (uniform global) controla a luz de contorno — atualize `RIM.uRimCol` com a cor do céu.
-- Capa simulada por molas (`rig.updateCape(dt, vxLocal, vzLocal, vy, lean)`); o kit precisa de `cape: { c:[a,b], trim }`.
+- **Capa = tecido simulado em espaço de mundo** (`Cape` em `rig.js`): grade 9×5 com verlet de passo variável, restrições de distância (comprimento, largura, dobra), arrasto do ar na normal do tecido
+  (a capa abre ao correr e voa ao esquivar), colisão com 9 esferas presas às articulações (tronco, bacia, coxas, canelas) e com o chão (`rig.cape.ground = (x,z) => altura`, definido pelo `Player`).
+  A fileira de cima é presa aos ombros; teleporte (> 2 m num quadro) reinicia a capa pendurada. Chame `rig.updateCape(dt, vx, vz, vy)` **depois** de posicionar a raiz; a física usa o movimento real do mundo,
+  os argumentos de velocidade só valem com `rig.cape.useArgs = true` (a folha de contato, onde o personagem não sai do lugar, os usa como vento). Custo ≈ 30 µs por capa e quadro, sem alocações.
+  O kit precisa de `cape: { c:[a,b], trim }`. O material usa `rimify` (contorno de luz): ele lê a variável `normal` do fragment shader (existe até em material *flat-shaded*, onde `vNormal` não existe) e limita o brilho especular (joelho em 1,2) para o sol baixo não estourar os frisos dourados.
 - Frisos dourados (`t`) são **metal**; só brilham (material `glow`) em kits mágicos (`glowRunes`, `glow` ou `glowTrim`). Olhos, runas e emblemas continuam brilhando.
 - `rig.reachGrip(peso)`: IK em forma fechada do braço esquerdo para a 2ª empunhadura da arma de duas mãos (`rig.equipped.grip2 = { obj, z0, z1 }`;
   a mão desliza pelo trecho `[z0,z1]` do cabo, no ponto mais próximo do ombro). O `Animator` chama sozinho (`animator.grip`, desliga ao morrer). Sem alocação por quadro.

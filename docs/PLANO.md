@@ -19,7 +19,7 @@ gasta estamina, leva dano de teste, morre e renasce. **Ainda não existe dano ca
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
-| Personagens humanoides procedurais (22 kits, capa simulada) | 🟡 | `src/rig.js` — **cavaleiro visto na folha de contato**; os outros 21 kits ainda não foram vistos |
+| Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
 | Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
 | 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — as 6 **vistas em jogo** (troca por 1–6, golpes); **arco fino/pequeno, pose de mira fraca e sem flechas** (M2) |
 | Casca Electron (tela cheia, F11, single-instance) | ✅ | abre e captura tela; **não** testado no Windows |
@@ -102,8 +102,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - Sem espuma onde a água encontra a margem.
 - `locomotion()` (anim.js): lógica das pernas confusa; reescrever após ver a folha de contato.
 - Armas de duas mãos: a mão esquerda segue o cabo por IK (`Rig.reachGrip`); falta conferir em jogo o escudo em movimento e o arco (modelo fino, pose de mira).
-- A capa pende no eixo do tronco: ao rolar ou morrer ela fica esticada para trás como uma tábua; fazê-la pender para baixo no mundo (gravidade) em `Cape.update`.
-- `window.__dev` é o único ponto de entrada hoje; o `main.js` real (estados do jogo) ainda precisa ser escrito, **mantendo** `__dev` para os testes.
+- `window.__dev` é a API de testes por captura de tela (ver `docs/ARQUITETURA.md` §8): **mantenha-a** ao mexer em `src/main.js`.
 - Capturas de tela em GL por software são lentas e **não medem desempenho**; precisamos de medições em GPU real.
 
 ## 6. Plano de empacotamento (Windows/Linux)
@@ -134,7 +133,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 ## 9. Próximos passos imediatos (nesta ordem)
 
 1. ~~Folha de contato do cavaleiro e das armas~~ (feita); falta passar pelos outros kits e pelo arco (Trilha A).
-2. ~~Jogador + câmera em Valdoria, loop título → jogo~~ (feito, M1). Ajustes pendentes: capa com física (hoje parece uma tábua), brilho dourado exagerado contra o sol baixo.
+2. ~~Jogador + câmera em Valdoria, loop título → jogo~~ (feito, M1) e ~~capa com física~~ + ~~brilho dourado estourado~~ (feitos, vistos em captura).
 3. Dano, FX e o primeiro inimigo (soldado da Legião) — `combat.js`, `fx.js`, `enemies/` (A); `ui.js` completo no lugar do `hud.js` provisório (C).
 4. Vila de Vale-Claro com construções e NPCs (B) e a primeira cena do prólogo (C).
 5. Empacotar um primeiro `.zip` jogável, mesmo feio, para validar o caminho de entrega cedo.
