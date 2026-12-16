@@ -42,11 +42,11 @@ function rimify(mat) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uRimCol; uniform float uRimK;')
       .replace('#include <opaque_fragment>', `
-        float rimF = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.4);
+        float rimF = pow(1.0 - saturate(abs(dot(normalize(vNormal), normalize(vViewPosition)))), 2.4); // abs: faces traseiras de material dupla-face (capa) não podem ganhar contorno máximo
         outgoingLight += uRimCol * rimF * uRimK * (0.35 + 0.65 * saturate(length(outgoingLight)));
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'rim1';
+  mat.customProgramCacheKey = () => 'rim2';
   return mat;
 }
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
