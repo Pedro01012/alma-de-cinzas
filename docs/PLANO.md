@@ -14,7 +14,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Área | Estado | Observação |
 |---|---|---|
 | Renderização (WebGL2, MSAA, bloom, ACES, grade de cor) | ✅ | `src/renderer.js` |
-| Céu procedural, ciclo dia/noite, luz e sombras | ✅ | falta suavizar a troca sol→lua (ver §5) |
+| Céu procedural, ciclo dia/noite, luz e sombras | ✅ | troca suave entre sol e lua, oclusão no alto e ultra |
 | Terreno em quadtree com LOD, colisores 2D, streaming | ✅ | `src/world.js` |
 | Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
@@ -92,7 +92,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).
 - [ ] Reino **Feéria** (floresta mágica, luz própria, flora brilhante), **Subterra** (cavernas/minas, ouro, engrenagens), **Terras Cinzentas** (cinzas, ossos, catedral da Morte), **Abismo** (lava, ferro), **Elísia** (mármore, mar de nuvens, a alma de Aveline).
 - [ ] Portais e transições de reino com fade (`G.grade.uFade`), atmosfera por reino.
-- [ ] Ajustes de motor: suavizar a troca de luz sol→lua, espuma na margem da água, melhor distância de visão.
+- [x] Transição de luz entre sol e lua, sombras de contato, nuvens e ajuste da granulação. Captura de Vale-Claro conferida.
+- [ ] Ajustes de motor: espuma na margem da água, melhor distância de visão.
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
@@ -114,7 +115,6 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 ## 5. Pendências técnicas conhecidas
 
-- A luz principal troca de sol para lua perto do horizonte e a intensidade "pula" (`Lighting.apply/follow` em `src/sky.js`): fazer um fade.
 - Sem espuma onde a água encontra a margem.
 - `locomotion()` (anim.js): lógica das pernas confusa; reescrever após ver a folha de contato.
 - Armas de duas mãos: a mão esquerda segue o cabo por IK (`Rig.reachGrip`); falta conferir em jogo o escudo em movimento.

@@ -5,13 +5,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Oclusao } from './oclusao.js';
 import { G, QUALITY } from './state.js';
 
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 },
-    uSat: { value: 1.08 }, uContrast: { value: 1.06 }, uVignette: { value: 0.42 }, uGrain: { value: 0.035 },
-    uAberr: { value: 0.0011 }, uHurt: { value: 0 }, uFade: { value: 0 }, uFadeColor: { value: new THREE.Color(0, 0, 0) },
+    uSat: { value: 1.08 }, uContrast: { value: 1.06 }, uVignette: { value: 0.42 }, uGrain: { value: 0.007 },
+    uAberr: { value: 0.0002 }, uHurt: { value: 0 }, uFade: { value: 0 }, uFadeColor: { value: new THREE.Color(0, 0, 0) },
     uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) }, uGain: { value: new THREE.Color(1, 1, 1) },
     uDesat: { value: 0 }, uFlash: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) },
   },
@@ -54,12 +55,18 @@ export function createRenderer(container) {
 export function buildComposer(scene, camera) {
   const renderer = G.renderer;
   const q = QUALITY[G.settings.quality] || QUALITY.alto;
-  if (G.composer) { G.composer.dispose?.(); G.composer = null; }
+  if (G.composer) {
+    for (const pass of G.composer.passes) pass.dispose?.();
+    G.composer.dispose();
+    G.composer = null;
+  }
   const dpr = Math.min(window.devicePixelRatio || 1, 2) * q.pr * G.resScale;
   renderer.setPixelRatio(dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q.msaa });
+  const oclusao = q.msaa >= 4;
+  if (oclusao) rt.depthTexture = new THREE.DepthTexture(size.x, size.y);
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(dpr);
   composer.setSize(window.innerWidth, window.innerHeight);
@@ -68,7 +75,9 @@ export function buildComposer(scene, camera) {
   bloom.enabled = q.bloom;
   const out = new OutputPass();
   const grade = new ShaderPass(GradeShader);
-  composer.addPass(rp); composer.addPass(bloom); composer.addPass(out); composer.addPass(grade);
+  composer.addPass(rp);
+  if (oclusao) composer.addPass(new Oclusao(camera, G.settings.quality === 'ultra' ? 20 : 12));
+  composer.addPass(bloom); composer.addPass(out); composer.addPass(grade);
   G.composer = composer; G.bloom = bloom; G.grade = grade.uniforms; G.renderPass = rp;
   return composer;
 }

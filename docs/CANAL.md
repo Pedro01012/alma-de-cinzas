@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Luz de Valdoria
+
+- Oclusão de contato antes do bloom no alto e ultra. `G.grade`, `G.renderPass` e `__dev` continuam disponíveis.
+- Conferi a praça com `tools/shot.mjs`. A luz direta suaviza no horizonte e a água segue a mesma direção. Falta medir em GPU real.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Fortaleza de Cinzas e Círculo de Pedras
 
 - Exteriores em `src/realms/marcos.js`. Fortaleza em (0, −860) com grade erguida e pátio livre. Arco de Feéria em (−830, 150), alinhado à estrada.

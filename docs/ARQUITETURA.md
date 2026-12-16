@@ -27,7 +27,7 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
 `src/renderer.js`
 - `createRenderer(container)`: `WebGLRenderer` (sombras `PCFShadowMap`, tone mapping ACES controlado por `toneMappingExposure`).
 - `buildComposer(scene, camera)`: `EffectComposer` (HalfFloat, MSAA conforme qualidade) →
-  `RenderPass` → `UnrealBloomPass` (`G.bloom`) → `OutputPass` → **passe de grade** próprio (`G.grade`, uniforms:
+  `RenderPass` → oclusão de contato no alto e ultra (12 e 20 amostras de profundidade) → `UnrealBloomPass` (`G.bloom`) → `OutputPass` → **passe de grade** próprio (`G.grade`, uniforms:
   `uSat uContrast uVignette uTint uLift uGain uAberr uHurt uFade uFadeColor uDesat uFlash uTime`).
   `uHurt` = flash vermelho de dano, `uFade`/`uFadeColor` = transições entre reinos, `uFlash` = clarão (relâmpago, cura).
 - `resize()`, `adaptiveScale(dt)` (reduz a resolução interna se o FPS cair).
@@ -42,7 +42,7 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
 - `Lighting`: `apply(atmo)` empurra tudo para céu/luzes/neblina/exposição/bloom/grade; `follow(alvo)` posiciona a luz direcional com sombras
   seguindo o alvo (com *snap* de texel para não tremer). `G.light.cur` guarda a atmosfera aplicada (a água lê dela).
 - **Dia/noite**: `atmoAt(fase)` em `realms/valdoria.js` interpola 8 chaves por ângulo solar (radianos; `2.55` = fim de tarde dourado, padrão).
-  *Pendente*: suavizar a intensidade da luz no momento em que a luz principal troca do sol para a lua (`Lighting.follow`).
+  A luz direta se apaga no horizonte antes de trocar de direção. A água acompanha a cor e a direção da mesma luz.
 
 ## 4. Mundo **[pronto]**
 

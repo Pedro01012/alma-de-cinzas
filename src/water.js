@@ -74,7 +74,8 @@ export class Water {
     const u = this.mat.uniforms; u.uTime.value += dt;
     this.mesh.position.x = Math.round(cam.x / 50) * 50; this.mesh.position.z = Math.round(cam.z / 50) * 50;
     const a = G.light && G.light.cur;
-    if (a) { u.uHorizon.value.copy(a.horizon); u.uTop.value.copy(a.top); u.uSunDir.value.copy(a.sunDir.y > 0.05 ? a.sunDir : new THREE.Vector3(-a.sunDir.x, 0.5, -a.sunDir.z)); u.uSunCol.value.copy(a.sunCol); }
+    if (a) { u.uHorizon.value.copy(a.horizon); u.uTop.value.copy(a.top); u.uSunDir.value.copy(a.sunDir.y >= 0 ? a.sunDir : G.light.sky.uniforms.uMoonDir.value);
+      u.uSunCol.value.copy(G.light.sun.color).multiplyScalar(Math.min(1, G.light.sun.intensity * 0.55)); }
   }
   dispose() { if (this.mesh) { this.mesh.geometry.dispose(); this.mat.dispose(); } }
 }
