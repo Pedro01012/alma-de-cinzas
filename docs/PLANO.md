@@ -16,7 +16,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Renderização (WebGL2, MSAA, bloom, ACES, grade de cor) | ✅ | `src/renderer.js` |
 | Céu procedural, ciclo dia/noite, luz e sombras | ✅ | troca suave entre sol e lua, oclusão no alto e ultra |
 | Terreno em quadtree com LOD, colisores 2D, streaming | ✅ | `src/world.js` |
-| Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
+| Água / lava / mar de nuvens (shader) | ✅ | espuma nas margens dos rios e do mar |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Texturas PBR: 46 materiais em 1K (pedra, chão, madeira, telhados, metais, tecidos, reinos) + 8 cartões de vegetação | ✅ | `game/texturas/` + `src/texturas.js` — **vistas numa galeria com o Three.js do jogo** (navegador sem GPU); **ainda não usadas no mundo**: escolher onde é trabalho de criação (guia em `game/texturas/LEIA-ME.md`) |
 | Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Fortaleza de Cinzas e Círculo de Pedras vistos em captura. Ainda sem NPCs ou interações. |
@@ -95,7 +95,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Reino **Feéria** (floresta mágica, luz própria, flora brilhante), **Subterra** (cavernas/minas, ouro, engrenagens), **Terras Cinzentas** (cinzas, ossos, catedral da Morte), **Abismo** (lava, ferro), **Elísia** (mármore, mar de nuvens, a alma de Aveline).
 - [ ] Portais e transições de reino com fade (`G.grade.uFade`), atmosfera por reino.
 - [x] Transição de luz entre sol e lua, sombras de contato, nuvens e ajuste da granulação. Captura de Vale-Claro conferida.
-- [ ] Ajustes de motor: espuma na margem da água, melhor distância de visão.
+- [x] Espuma nas margens do mar e dos rios nos chunks de 64 e 128 m.
+- [ ] Melhorar a distância de visão.
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
@@ -117,7 +118,6 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 ## 5. Pendências técnicas conhecidas
 
-- Sem espuma onde a água encontra a margem.
 - `locomotion()` (anim.js): lógica das pernas confusa; reescrever após ver a folha de contato.
 - Armas de duas mãos: a mão esquerda segue o cabo por IK (`Rig.reachGrip`); falta conferir em jogo o escudo em movimento.
 - `window.__dev` é a API de testes por captura de tela (ver `docs/ARQUITETURA.md` §8): **mantenha-a** ao mexer em `src/main.js`.

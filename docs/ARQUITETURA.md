@@ -61,7 +61,7 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
 Espécies: `oak birch pine dead bush rock(boulder) reed willow fey shroom crystal bone ash spire marble cypress gold(goldpile) mine(stalagmite)`.
 Vento por `onBeforeCompile`; partes brilhantes (`glow`) com material emissivo.
 
-`src/water.js` — plano 5200² que segue a câmera (snap de 50 m); `style` 0 = água (fresnel, ondas, brilho), 1 = lava, 2 = mar de nuvens.
+`src/water.js` — plano 5200² que segue a câmera (snap de 50 m); `style` 0 = água (fresnel, ondas, brilho, espuma recortada na malha do terreno até o LOD 1), 1 = lava, 2 = mar de nuvens.
 
 `src/texturas.js` **[pronto; ainda não usado pelo jogo]** — materiais PBR a partir de `game/texturas/<nome>/` (geradas por `tools/texturas/gerar.py`; lista em `src/texturas_catalogo.js`, também gerado). `materialPBR(nome, { repetir, brilho, relevo })` devolve um `MeshStandardMaterial` em cache: albedo em sRGB, normal OpenGL, `orm.jpg` em ao/rugosidade/metal, alfa (`alphaTest` 0,5, frente e verso) nos cartões e emissivo quando houver. `repeticoes(nome, larg, alt)` dá a repetição na escala real; `descartaPBR()` libera a GPU; `NOMES_TEXTURAS`. Guia: `game/texturas/LEIA-ME.md`.
 
