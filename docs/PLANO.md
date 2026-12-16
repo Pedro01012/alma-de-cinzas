@@ -1,0 +1,134 @@
+# Plano do projeto — estado, tarefas e divisão de trabalho
+
+> Este é o **quadro de controle** do projeto. Quem terminar algo marca o checkbox **no mesmo commit** que entrega a tarefa.
+> Legenda: ✅ pronto e visto funcionando · 🟡 escrito e compila, **nunca visto rodando** · ⬜ não começou.
+> Última atualização do estado: 2026-12-16.
+
+## 1. Onde estamos (sem enfeite)
+
+**Hoje o jogo ainda NÃO é jogável.** Ao abrir, ele mostra o mundo de Valdoria com uma câmera de teste (`window.__dev`).
+Não existe jogador, combate, inimigo, história, interface, áudio nem save. O que existe é uma base técnica sólida:
+
+| Área | Estado | Observação |
+|---|---|---|
+| Renderização (WebGL2, MSAA, bloom, ACES, grade de cor) | ✅ | `src/renderer.js` |
+| Céu procedural, ciclo dia/noite, luz e sombras | ✅ | falta suavizar a troca sol→lua (ver §5) |
+| Terreno em quadtree com LOD, colisores 2D, streaming | ✅ | `src/world.js` |
+| Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
+| Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
+| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
+| Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` |
+| Personagens humanoides procedurais (22 kits, capa simulada) | 🟡 | `src/rig.js` — nunca renderizados |
+| Animação (locomoção, poses-chave, camadas) | 🟡 | `src/anim.js` — nunca vista; `locomotion()` precisa de revisão |
+| 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — encaixe do escudo e das mãos são palpites |
+| Casca Electron (tela cheia, F11, single-instance) | ✅ | abre e captura tela; **não** testado no Windows |
+| Jogador, câmera, combate, poderes, FX | ⬜ | |
+| Inimigos, IA, chefes | ⬜ | |
+| Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
+| História, diálogos, cutscenes, finais | ⬜ | roteiro em `docs/ROTEIRO.md` (escrito depois deste commit) |
+| Interface, menus, mapa, áudio, save | ⬜ | |
+| Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
+
+**Escopo realista**: Three.js + Electron produz um jogo 3D estilizado bom, não um AAA como *Crimson Desert*. A meta é
+chegar o mais perto possível em atmosfera, escala percebida e iluminação, com combate e chefes divertidos.
+
+## 2. Decisões já tomadas (não reabrir sem motivo forte)
+
+- **App de download** em Electron (Chromium + WebGL2); nada de depender de internet. Windows (zip portátil com `.exe`) é o alvo principal; Linux também; macOS "se der".
+- **Three.js r187** empacotado por esbuild. Texto, interface e documentação em **pt-BR**.
+- **Visual**: estilizado ("cartunesco") + iluminação realista, neblina volumétrica falsa, bloom, céu vivo. Tudo **procedural** (sem arquivos de modelo/textura) para manter o repositório leve e o estilo coeso.
+- **Gameplay**: 3ª pessoa, 6 armas, 5 poderes, estamina, bloqueio/rolagem, trava de mira. Detalhes em `docs/DESIGN.md`.
+- **Estrutura de mundo**: Valdoria é o mundo aberto central (~2,6 km) com portais para os outros 5 reinos; ordem: Feéria e Subterra desde o início → Terras Cinzentas (após os dois selos) → Abismo → Elísia.
+- **Nomes e história** (Sir Aldren, Aveline, A Morte, Gorthak, Aelindra, Grimbolt, Valerian, Belzamor…) foram **propostos por Claude** a partir do pedido do dono do projeto. Podem ser trocados — mas é uma decisão do dono, não dos agentes.
+
+## 3. Marcos (ordem sugerida)
+
+- [x] **M0 — Motor**: renderer, céu, mundo, flora, água, Valdoria (terreno).
+- [ ] **M1 — Cavaleiro andando**: ver rig/armas na tela, jogador com câmera, colisão, pulo/rolagem, HUD mínimo, loop título→jogo.
+- [ ] **M2 — Combate**: dano/defesa, 6 armas funcionando, FX (trilhas, faíscas, hit-stop), 5 poderes, inimigos da Legião, lobo, esqueleto.
+- [ ] **M3 — Valdoria jogável**: vilas e construções, NPCs, velas (checkpoints), mapa, Lanterna, Memórias de Aveline, prólogo com Gorthak e pacto com a Morte.
+- [ ] **M4 — Feéria e Subterra**: reinos, inimigos, chefes Aelindra e Grimbolt, Selos de Prata e de Ouro.
+- [ ] **M5 — Terras Cinzentas, Abismo, Elísia**: reinos, Valerian, Cérbero, Belzamor (3 fases), final.
+- [ ] **M6 — Acabamento**: menus, opções de qualidade, áudio procedural, save/continuar, Marca da Morte, finais e Grimório.
+- [ ] **M7 — Entrega**: empacotar Windows/Linux, testar, notas de versão.
+
+## 4. Quadro de tarefas
+
+### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
+- [ ] **Folha de contato**: `tools/sheet.mjs` + `__dev.sheet()` que renderiza o cavaleiro (e cada kit) com cada arma/golpe em quadros; **olhar a imagem** e corrigir rig, encaixe de mãos/escudo, sinais de pose.
+- [ ] Reescrever o trecho confuso de `locomotion()` (abdução lateral das pernas) depois de ver o resultado.
+- [ ] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig`.
+- [ ] `camera.js`: órbita em 3ª pessoa, colisão com o terreno, trava de mira (Tab/botão do meio), efeitos (tremor, FOV ao correr).
+- [ ] `combat.js`: janelas de acerto por arma (`hit`, `arc`, `reach`), pacote de dano, bloqueio/parry, quebra de poise, hit-stop.
+- [ ] `fx.js`: partículas, trilhas de lâmina, raios, luzes pontuais em pool, marcações de ataque no chão (telegraph).
+- [ ] 5 poderes: Fogo (Q), Gelo (R), Raio (F), Sombra/Passo da Morte (C), Luz (V).
+- [ ] Inimigos: soldado, arqueiro, bruto e capitão da Legião; lobo; esqueleto; espectro; fada; goblin; diabrete; golem de engrenagens.
+- [ ] Chefes: Gorthak, Aelindra, Grimbolt (sobre golem), Valerian, Cérbero, Belzamor (3 fases).
+- [ ] Suporte a controle (gamepad) em todo o jogo.
+
+### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [ ] Valdoria: vilas (Vale-Claro, Pedra-Fria), Fortaleza de Cinzas, Farol, Mina, Pico do Alvorecer, Árvore Morta, círculo de pedras (portal de Feéria), Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
+- [ ] Construções procedurais (casas, ponte, muralha, torre, farol, ruínas) com colisores e luzes.
+- [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).
+- [ ] Reino **Feéria** (floresta mágica, luz própria, flora brilhante), **Subterra** (cavernas/minas, ouro, engrenagens), **Terras Cinzentas** (cinzas, ossos, catedral da Morte), **Abismo** (lava, ferro), **Elísia** (mármore, mar de nuvens, a alma de Aveline).
+- [ ] Portais e transições de reino com fade (`G.grade.uFade`), atmosfera por reino.
+- [ ] Ajustes de motor: suavizar a troca de luz sol→lua, espuma na margem da água, melhor distância de visão.
+- [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
+
+### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
+- [ ] Fontes embutidas (offline): Cinzel e Cormorant Garamond em `game/fonts/`.
+- [ ] HUD: vida/estamina/essência, **Marca da Morte** (7 runas), bússola, barra de chefe, dica de interação, Cinzas.
+- [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, mapa, inventário/armas.
+- [ ] Sistema de diálogo e cenas (`G.director`), legendas, pular cena.
+- [ ] Prólogo (praça, Corvino, Gorthak, Aveline), Limbo e pacto com a Morte; cenas de cada reino; os 3 finais + final secreto.
+- [ ] Áudio procedural (WebAudio): música por reino, motivo da canção de ninar, efeitos de combate/ambiente.
+- [ ] Save/continuar em `localStorage` (formato em `docs/ARQUITETURA.md` §9).
+- [ ] Textos das 12 **Memórias de Aveline** e do Grimório.
+
+### Infra / entrega (arquivos: `tools/`, `electron/`, `package.json`) — de quem estiver livre, com commits pequenos
+- [ ] Ícone final e metadados do app.
+- [ ] Script de empacotamento (`tools/pack.mjs`): baixar o Electron win32-x64/linux-x64 (`@electron/get`), copiar o app para `resources/app`, renomear o executável, ajustar ícone/versão (`resedit`), zipar.
+- [ ] Testar o pacote Linux aqui (xvfb); o Windows só pode ser conferido em um Windows real — **dizer isso nas notas de versão**.
+- [ ] Aviso do SmartScreen (executável sem assinatura): documentar "Mais informações → Executar assim mesmo".
+
+## 5. Pendências técnicas conhecidas
+
+- A luz principal troca de sol para lua perto do horizonte e a intensidade "pula" (`Lighting.apply/follow` em `src/sky.js`): fazer um fade.
+- Sem espuma onde a água encontra a margem.
+- `locomotion()` (anim.js): lógica das pernas confusa; reescrever após ver a folha de contato.
+- Encaixe do escudo e das duas mãos nas armas de duas mãos: valores iniciais, ajustar visualmente.
+- `window.__dev` é o único ponto de entrada hoje; o `main.js` real (estados do jogo) ainda precisa ser escrito, **mantendo** `__dev` para os testes.
+- Capturas de tela em GL por software são lentas e **não medem desempenho**; precisamos de medições em GPU real.
+
+## 6. Plano de empacotamento (Windows/Linux)
+
+1. `npm run build:prod` → `game/game.js` minificado.
+2. `@electron/get` baixa `electron-v<versão>-win32-x64.zip` e `...-linux-x64.zip`.
+3. Copiar `electron/`, `game/` e um `package.json` mínimo para `resources/app/` (ou empacotar com `@electron/asar`).
+4. Renomear `electron.exe` → `AlmaDeCinzas.exe`; trocar ícone/versão com `resedit`.
+5. Zipar a pasta (`AlmaDeCinzas-win64.zip`). Entrega: zip portátil — descompactar e rodar. Se passar do limite de envio, publicar como *release* do GitHub.
+
+## 7. Regras de colaboração (resumo; as completas estão em `AGENTS.md`)
+
+1. `git pull --rebase` antes de começar e antes de enviar; **nunca** reescrever histórico já enviado.
+2. **Um commit por alteração lógica**, em pt-BR, `tipo(escopo): resumo`, dizendo o que foi verificado e o que **não** foi.
+3. O build (`npm run build`) tem que passar; mudou algo visual → gerar captura com `tools/shot.mjs` e **olhar**.
+4. Cada pessoa/IA trabalha preferencialmente na sua trilha (A/B/C). Arquivos compartilhados — `src/main.js`, `src/state.js`, `package.json`, este arquivo — têm edições pequenas e commits rápidos para não gerar conflito.
+5. Combinar contratos antes de depender de código alheio: use as interfaces propostas em `docs/ARQUITETURA.md` §9 (entidade, pacote de dano, FX, diretor, save). Mudou o contrato? Atualize o documento no mesmo commit.
+6. Pronto = compila + visto na tela/jogo + checkbox marcado aqui + documentação atualizada.
+7. Dúvida criativa (nome, tom, final)? Registrar aqui em "Decisões em aberto" e perguntar ao dono do projeto; não decidir sozinho.
+
+## 8. Decisões em aberto (do dono do projeto)
+
+- Nome do protagonista e da amada (hoje: Sir Aldren e Aveline).
+- Dificuldade padrão e se haverá modo "história" mais fácil.
+- Tom do final principal (hoje: "A Travessia", agridoce).
+- Se o jogo terá vozes (hoje: só texto + sons procedurais).
+
+## 9. Próximos passos imediatos (nesta ordem)
+
+1. Folha de contato e correção do cavaleiro/armas (Trilha A).
+2. Jogador + câmera em Valdoria, loop título → jogo (A + C).
+3. Dano, FX e o primeiro inimigo (soldado da Legião), HUD mínimo.
+4. Vila de Vale-Claro com construções e NPCs (B) e a primeira cena do prólogo (C).
+5. Empacotar um primeiro `.zip` jogável, mesmo feio, para validar o caminho de entrega cedo.
