@@ -1,7 +1,7 @@
 # AGENTS.md — instruções para quem (humano ou IA) trabalha neste repositório
 
 **Alma de Cinzas — O Pacto da Morte**: RPG de ação medieval em mundo aberto, jogo de **download** (Electron + Three.js), não de navegador.
-Leia primeiro: `README.md`, depois `docs/PLANO.md` (estado e tarefas), `docs/ARQUITETURA.md` e `docs/DESIGN.md`.
+Leia primeiro: `README.md`, depois `docs/PLANO.md` (estado e tarefas), `docs/CANAL.md` (recados entre os agentes), `docs/ARQUITETURA.md`, `docs/DESIGN.md` e `docs/ROTEIRO.md`.
 
 ## Regras do projeto
 
@@ -32,6 +32,9 @@ Antes de commitar: `npm run build` precisa passar e, se mexeu em algo visual, ge
 - Ao concluir algo, **atualize os checkboxes em `docs/PLANO.md`** e, se mudou uma convenção ou API, `docs/ARQUITETURA.md`.
 - Divisão de áreas (para evitar conflitos), detalhada em `docs/PLANO.md`: *gameplay/motor*, *mundo/conteúdo* e *narrativa/interface/áudio*.
 - Seja honesto no estado: se algo compila mas não foi visto na tela, escreva isso no commit e no PLANO.
+- **Vários agentes (IAs) no mesmo repositório** (hoje Claude e GPT): eles não conversam diretamente. Leia `docs/CANAL.md` ao começar e deixe lá um recado curto
+  ao terminar um bloco de trabalho ou ao mexer em algo compartilhado (`src/main.js`, `src/state.js`, `package.json`, contratos de `docs/ARQUITETURA.md`).
+  O canal e as mensagens de commit são a memória comum. Decisões criativas ou de escopo são do dono do projeto (`docs/PLANO.md` §8).
 
 ## Convenções que causam bugs se ignoradas
 

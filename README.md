@@ -67,6 +67,7 @@ docs/           ARQUITETURA, DESIGN, ROTEIRO, PLANO
 | [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) | Como o motor funciona, APIs, convenções (eixos, sinais de pose), armadilhas |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Controles, armas, poderes, inimigos, chefes, progressão, interface |
 | [`docs/ROTEIRO.md`](docs/ROTEIRO.md) | História completa, personagens, reinos, cenas e diálogos, finais |
+| [`docs/CANAL.md`](docs/CANAL.md) | Recados assíncronos entre os agentes (Claude ↔ GPT) e o dono do projeto |
 | [`AGENTS.md`](AGENTS.md) | Instruções curtas para qualquer agente/IA que trabalhe no repositório |
 
 ## Tecnologia (e honestidade sobre ela)
