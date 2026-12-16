@@ -1,0 +1,21 @@
+// Estado global compartilhado entre os módulos do jogo.
+export const G = {
+  // subsistemas (preenchidos em main.js)
+  renderer: null, composer: null, scene: null, camera: null, ui: null, audio: null, input: null,
+  world: null,       // reino atual (instância World)
+  player: null, fx: null, sky: null, director: null,
+  enemies: [], npcs: [], pickups: [], interactables: [],
+  // relógio
+  time: 0, dt: 0, timeScale: 1, hitstop: 0, paused: false, mode: 'title', // title | play | cutscene | menu | ending
+  // progresso
+  save: null,
+  flags: {},
+  settings: { quality: 'alto', sens: 1, volume: 0.8, music: 0.7, fov: 62, shake: 1, invertY: false },
+  debug: false,
+};
+export const QUALITY = {
+  baixo:  { pr: 0.75, shadow: 1024, msaa: 0, bloom: false, grass: 0.35, trees: 0.6, view: 0.7 },
+  medio:  { pr: 1.0,  shadow: 2048, msaa: 2, bloom: true,  grass: 0.65, trees: 0.8, view: 0.85 },
+  alto:   { pr: 1.0,  shadow: 2048, msaa: 4, bloom: true,  grass: 1.0,  trees: 1.0, view: 1.0 },
+  ultra:  { pr: 1.0,  shadow: 4096, msaa: 4, bloom: true,  grass: 1.4,  trees: 1.2, view: 1.2 },
+};
