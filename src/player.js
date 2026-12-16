@@ -1,6 +1,6 @@
 // Jogador — controle em 3ª pessoa do cavaleiro: andar, correr, pular, rolar, golpes (leve / pesado / corrida / escudo), guarda, troca de arma.
 // Convenções: Y para cima; o personagem olha para +Z quando yaw = 0 (frente = (sin yaw, cos yaw)); o lado DIREITO do personagem é −X.
-// A máquina de estados e o movimento ficam aqui; a regra de dano (setor de golpe, guarda, poise, hit-stop) fica em combat.js e os efeitos em fx.js.
+// A máquina de estados e o movimento ficam aqui; a regra de dano (setor de golpe, guarda, poise, hit-stop) fica em combat.js, os efeitos em fx.js e os poderes em powers.js.
 // Sem alocações por quadro: vetores temporários no módulo.
 import * as THREE from 'three';
 import { G } from './state.js';
@@ -9,6 +9,7 @@ import { Rig } from './rig.js';
 import { Animator, rollAnim, deathAnim, staggerAnim } from './anim.js';
 import { stepBody } from './body.js';
 import { getWeapon, equip } from './weapons.js';
+import { PODERES, ORDEM, castClip } from './powers.js';
 
 export const ARMAS = ['espada', 'montante', 'lanca', 'adagas', 'martelo', 'arco'];
 
@@ -24,7 +25,7 @@ export const T = {
 };
 
 // controles lidos a cada quadro (objeto reaproveitado)
-const C = { mx: 0, my: 0, sprint: false, jump: false, roll: false, block: false, atkHeld: false, lightTap: false, heavyStart: false, swap: -1, swapDir: 0, lock: false };
+const C = { mx: 0, my: 0, sprint: false, jump: false, roll: false, block: false, atkHeld: false, lightTap: false, heavyStart: false, swap: -1, swapDir: 0, lock: false, cast: '' };
 const _mv = { x: 0, y: 0 };
 
 export class Player {
@@ -49,6 +50,9 @@ export class Player {
     this.hitSet = []; this.multiT = 0; this.guardT = 0; this.graceT = 0; this.shocked = false;   // alvos já atingidos neste golpe; tempo de guarda; invulnerabilidade curta após dano
     this.atkId = 0;                                                                                // contador de golpes (os inimigos reagem a cada golpe novo)
     this.target = null;                                                                            // inimigo travado pela mira (Tab / botão do meio)
+    // poderes (powers.js): liberados, recargas (s), gesto em curso, alvo do poder, entrada guardada
+    this.powers = {}; this.cd = {}; for (const id of ORDEM) { this.powers[id] = true; this.cd[id] = 0; }      // por ora todos liberados; na história cada um vem de um chefe
+    this.cm = null; this.castId = ''; this.casted = false; this.castTarget = null; this.bufCast = ''; this.bufCastT = 0; this.essFlash = 0; this.camYaw = 0; this.shadowT = 0;
     this.weapons = ARMAS.slice(); this.weaponId = ''; this.w = null;
     this.setWeapon('espada');
     this.teleport(spawn.x, spawn.z, this.yaw);
@@ -89,13 +93,14 @@ export class Player {
   // ---------------------------------------------------------------- entrada → controles
   _read(inp, dt) {
     const c = C;
-    c.mx = c.my = 0; c.sprint = c.jump = c.roll = c.block = c.atkHeld = c.lightTap = c.heavyStart = c.lock = false; c.swap = -1; c.swapDir = 0;
+    c.mx = c.my = 0; c.sprint = c.jump = c.roll = c.block = c.atkHeld = c.lightTap = c.heavyStart = c.lock = false; c.swap = -1; c.swapDir = 0; c.cast = '';
     if (!inp || inp.uiOpen) { this.atkArm = false; return c; }
     inp.move(_mv); c.mx = _mv.x; c.my = _mv.y;
     const shift = inp.down('ShiftLeft') || inp.down('ShiftRight') || inp.gdown('LS');
     c.sprint = shift;
-    c.jump = (inp.hit('Space') && shift) || inp.ghit('A');            // Shift+Espaço = pular (parado ou correndo → salto longo)
-    c.roll = (inp.hit('Space') && !shift) || inp.ghit('B');          // Espaço = rolar
+    const lb = inp.gdown('LB');                                          // no controle, LB + botão = poder
+    c.jump = (inp.hit('Space') && shift) || (inp.ghit('A') && !lb);   // Shift+Espaço = pular (parado ou correndo → salto longo)
+    c.roll = (inp.hit('Space') && !shift) || (inp.ghit('B') && !lb);  // Espaço = rolar
     c.block = inp.mdown(2) || inp.gdown('LT');
     c.atkHeld = inp.mdown(0) || inp.gdown('RT');
     c.lock = inp.hit('Tab') || inp.mhit(1) || inp.ghit('RS');
@@ -106,8 +111,9 @@ export class Player {
       if (inp.mrel(0) && !inp.mdown(0)) { if (this.atkT < T.heavyHold) c.lightTap = true; this.atkArm = false; }
       else if (inp.mdown(0) && this.atkT >= T.heavyHold) { c.heavyStart = true; this.atkArm = false; }
     }
-    if (inp.ghit('RB')) c.lightTap = true;
+    if (inp.ghit('RB') && !lb) c.lightTap = true;
     if (inp.ghit('RT')) c.heavyStart = true;
+    for (const id of ORDEM) { const pw = PODERES[id]; if (this.powers[id] && (inp.hit(pw.tecla) || (lb && inp.ghit(pw.botao)))) c.cast = id; }
     for (let i = 0; i < 6; i++) if (inp.hit('Digit' + (i + 1))) c.swap = i;
     if (inp.wheel) c.swapDir = inp.wheel > 0 ? 1 : -1;                  // roda do mouse: próxima / anterior
     if (inp.ghit('right')) c.swapDir = 1; if (inp.ghit('left')) c.swapDir = -1;
@@ -117,7 +123,7 @@ export class Player {
   // ---------------------------------------------------------------- atualização
   // inp: Input (ou null = sem controle); camYaw: direção horizontal da câmera
   update(dt, inp, camYaw) {
-    const c = this._read(inp, dt), wd = G.world;
+    const c = this._read(inp, dt), wd = G.world; this.camYaw = camYaw;
     // direção desejada no mundo a partir da câmera: frente = (sin, cos), direita = (−cos, sin); dir é unitária, mag (0..1) é a inclinação do analógico
     const sx = Math.sin(camYaw), cz = Math.cos(camYaw), len = Math.hypot(c.mx, c.my);
     if (len > 0.001) { this.dirX = (sx * c.my - cz * c.mx) / len; this.dirZ = (cz * c.my + sx * c.mx) / len; }
@@ -130,6 +136,9 @@ export class Player {
     this.bufRoll = c.roll ? T.buffer : Math.max(0, this.bufRoll - dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.hurtT > 0) this.hurtT -= dt;
+    for (const id of ORDEM) if (this.cd[id] > 0) this.cd[id] -= dt;
+    if (this.essFlash > 0) this.essFlash -= dt;
+    this.bufCastT = c.cast ? T.buffer : Math.max(0, this.bufCastT - dt); if (c.cast) this.bufCast = c.cast; else if (this.bufCastT <= 0) this.bufCast = '';
     // trava de mira (Tab / botão do meio): primeiro o inimigo mais próximo dentro do cone da câmera, senão qualquer um bem perto
     if (c.lock) this.target = this.target ? null : this._pickTarget(camYaw);
     if (this.target && (!this.target.alive || this.state === 'dead' || (this.target.pos.x - this.pos.x) ** 2 + (this.target.pos.z - this.pos.z) ** 2 > 1000)) this.target = null;
@@ -145,6 +154,7 @@ export class Player {
       case 'free': this._free(dt, c, camYaw); break;
       case 'roll': this._roll(dt, c); break;
       case 'attack': this._attack(dt, c); break;
+      case 'cast': this._cast(dt, c); break;
       case 'hurt': this._hurt(dt, c); break;
       case 'dead': this._dead(dt); break;
     }
@@ -176,6 +186,7 @@ export class Player {
     else if (this.moving && g) this.yaw = dampAngle(this.yaw, Math.atan2(this.dirX, this.dirZ), T.turn, dt);
     // ações
     if (g && this.bufRoll > 0 && this.stam > 4) { this._startRoll(); return; }
+    if (g && this.bufCast) { const id = this.bufCast; this.bufCast = ''; this.bufCastT = 0; if (this._startCast(id)) return; }
     if (g && c.jump && this.stam >= 4) { this.stam = Math.max(0, this.stam - T.jumpCost); this.stamT = T.stamDelay * 0.6; this.vel.y = T.jumpV; this.grounded = false; this.pos.y += 0.02; return; }
     if (g && this.stam > 0) {
       if (this.bufLight > 0 && !w.ranged) { if (this._startAttack(this._lightKind())) { this.bufLight = 0; return; } }
@@ -234,6 +245,7 @@ export class Player {
     // cancela a recuperação com rolagem ou encadeia o próximo golpe leve
     if (rec && this.grounded) {
       if (this.bufRoll > 0 && this.stam > 4) { an.stopMove(); this._startRoll(); return; }
+      if (this.bufCast) { const id = this.bufCast; this.bufCast = ''; this.bufCastT = 0; if (this._startCast(id)) return; }
       if (c.heavyStart && this.w.heavyC && this.kind === 'light' && this._startAttack('heavy')) return;     // leve → pesado
       if (this.kind === 'light' && this.bufLight > 0 && this.stam > 0) { this.combo++; this.bufLight = 0; if (this._startAttack('light')) return; }
     }
@@ -263,6 +275,37 @@ export class Player {
   _endAttack() {
     this.comboT = this.kind === 'light' ? T.comboGap : 0; if (this.kind !== 'light') this.combo = 0;
     this.state = 'free'; this.m = null; this.charging = false; this.an.mspeed = 1;
+  }
+
+  // ---------------------------------------------------------------- poderes (powers.js)
+  // alvo de um poder: o inimigo travado ou, sem trava, o mais perto do centro da câmera (até 26 m)
+  _castTarget() {
+    const t = this.target; if (t && t.alive) return t;
+    const cb = G.combat; return cb ? cb.nearest(this.pos.x, this.pos.z, this.camYaw, 26, 0.5) : null;
+  }
+  // começa o gesto de um poder: gasta a Essência e dispara a recarga na hora (interromper o gesto perde os dois)
+  _startCast(id) {
+    const pw = PODERES[id]; if (!pw || !this.powers[id] || this.cd[id] > 0 || this.state === 'dead') return false;
+    if (this.ess < pw.custo) { this.essFlash = 0.5; return false; }
+    this.ess -= pw.custo; this.cd[id] = pw.recarga;
+    const cm = castClip(pw, this.w);
+    this.an.stopMove(); this.an.play(cm.c, 1); this.an.mspeed = 1;
+    this.cm = cm; this.castId = id; this.casted = false; this.castTarget = this._castTarget();
+    this.state = 'cast'; this.stT = 0; this.m = null; this.kind = ''; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false; this.combo = 0; this.comboT = 0; this.bufLight = 0;
+    return true;
+  }
+  _cast(dt, c) {
+    const an = this.an, cm = this.cm; if (!cm || (!an.move && an.finished)) { this.state = 'free'; this.cm = null; return; }
+    this.stT += dt;
+    if (!this.casted) {                                                          // vira para o alvo (ou para onde a câmera olha) e junta energia na ponta da arma
+      const t = this.castTarget;
+      this.yaw = dampAngle(this.yaw, t && t.alive ? Math.atan2(t.pos.x - this.pos.x, t.pos.z - this.pos.z) : this.camYaw, 14, dt);
+      if (G.powers) G.powers.charge(this.castId, this);
+      if (an.moveTime >= cm.rel) { this.casted = true; if (G.powers) G.powers.release(this.castId, this); }
+    }
+    const f = 0.3 * T.walk * this.w.moveMul * this.waterK;                      // anda devagar enquanto lança
+    this.wx = this.dirX * f * this.mag; this.wz = this.dirZ * f * this.mag; this.k = 9;
+    if (this.casted && this.bufRoll > 0 && this.stam > 4) { an.stopMove(); this.cm = null; this._startRoll(); return; }      // depois de soltar o poder, dá para rolar
   }
 
   // ---------------------------------------------------------------- dano recebido
@@ -326,7 +369,8 @@ export class Player {
     if (this.deadT >= T.respawnAfter) this.respawn();
   }
   respawn() {
-    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false;
+    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = '';
+    for (const id of ORDEM) this.cd[id] = 0;
     this.state = 'free'; this.stT = 0; this.m = null; this.an.clearOvr(); this.an.stopMove();
     this.teleport(this.spawn.x, this.spawn.z, this.spawn.yaw);
     if (G.camRig) G.camRig.snap(this, this.spawn.yaw);          // câmera atrás do cavaleiro (yaw da câmera = para onde ela olha)

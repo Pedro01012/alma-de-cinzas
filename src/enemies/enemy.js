@@ -1,7 +1,7 @@
 // Inimigo humanoide de combate corpo a corpo: percepção, perseguição, ficha de ataque, golpes telegrafados, guarda com escudo,
 // poise, atordoamento, morte e corpo que afunda. O comportamento vem da ficha `cfg` (veja legion.js).
 // Contrato de entidade (docs/ARQUITETURA.md §9, usado por combat.js):
-//   { pos, vel, yaw, radius, height, team:'enemy', alive, aggro, stunned, takeHit(pkt) → 0|1|2|4, stun(t), wake(), update(dt) }
+//   { pos, vel, yaw, radius, height, team:'enemy', alive, aggro, stunned, st, timeK, takeHit(pkt) → 0|1|2|4, stun(t), wake(), hurtDot(d,tipo), update(dt) }
 // Sem alocações por quadro: vetores e tabelas temporários no módulo.
 import * as THREE from 'three';
 import { G } from '../state.js';
@@ -10,6 +10,7 @@ import { Rig } from '../rig.js';
 import { Animator, deathAnim, staggerAnim } from '../anim.js';
 import { stepBody, BODY } from '../body.js';
 import { getWeapon, equip, unequip } from '../weapons.js';
+import { newStatus, tickStatus } from '../status.js';
 
 let SERIAL = 0;
 const STAG = staggerAnim(), DEATH = [deathAnim('fall'), deathAnim('collapse')];      // animações compiladas uma vez e compartilhadas
@@ -25,6 +26,7 @@ export class Enemy {
     this.maxHp = cfg.hp; this.hp = cfg.hp; this.maxPoise = cfg.poise; this.poise = cfg.poise; this.poiseT = 0;
     this.alive = true; this.aggro = false; this.state = 'idle'; this.stT = 0; this.deadT = 0; this.sink = 0; this.recT = 0;
     this.stunT = 0; this.stunned = false; this.stagDur = 0;
+    this.st = newStatus(); this.timeK = 1;                              // estados alterados (status.js) e fator de tempo (1 normal, <1 lento, 0 parado)
     this.token = false; this.tokenT = 0; this.atkCool = 0.5 + this.rnd(); this.m = null; this.mi = 0; this.next = 0; this.chain = 0; this.hitSet = []; this.shocked = false;
     this.guarding = false; this.guardT = 0; this.guardCool = 0; this.guardStam = cfg.guardStam || 0; this.seenAtk = -1;
     this.dir = this.rnd() < 0.5 ? -1 : 1; this.dirT = 2 + this.rnd() * 3; this.idleT = 2 + this.rnd() * 4;
@@ -65,6 +67,8 @@ export class Enemy {
   // ---------------------------------------------------------------- atualização
   update(dt) {
     if (!this.alive) return this._corpse(dt);
+    tickStatus(this, dt); if (!this.alive) return;
+    dt *= this.timeK; if (!(dt > 0)) return;                          // lento ou congelado: o inimigo vive em câmera lenta (ou para)
     const c = this.cfg, P = G.player, pos = this.pos;
     const tx = P.pos.x - pos.x, tz = P.pos.z - pos.z, d = Math.hypot(tx, tz), toP = Math.atan2(tx, tz);
     if (!this.aggro && d > c.dormant) { this.rig.root.visible = d < c.hide; return; }      // longe e sossegado: não gasta CPU
@@ -191,6 +195,7 @@ export class Enemy {
     if (!this.alive) return 0;
     const c = this.cfg, att = P.from, toAtt = Math.atan2(att.pos.x - this.pos.x, att.pos.z - this.pos.z);
     let dmg = P.dmg, blocked = false;
+    const rs = c.res && c.res[P.kind]; if (rs !== undefined) dmg *= rs;                 // resistências da ficha (`res: { fire: 0.5, phys: 0.2 … }`)
     if (this.guarding && !P.pierceGuard && Math.abs(angDiff(this.yaw, toAtt)) <= c.guardArc * 0.5) {
       if (P.guardBreak || this.guardStam < dmg * c.guardCost) {                  // guarda quebrada: leva o golpe e fica aberto
         this.guarding = false; this.guardStam = c.guardStam * 0.5; this.guardCool = 1.3; dmg *= 0.7;
@@ -213,6 +218,13 @@ export class Enemy {
     if (this.hp <= 0) { this.die(P); return 4; }
     if (this.state !== 'stagger' && (this.poise <= 0 || P.stagger >= 3)) { this.poise = this.maxPoise * 0.6; this._staggerFor(0.7 + 0.1 * P.stagger); }
     return 1;
+  }
+  // dano contínuo (queimadura): sem empurrão, poise nem hit-stop
+  hurtDot(dmg, kind = 'fire') {
+    if (!this.alive) return;
+    const r = this.cfg.res && this.cfg.res[kind]; this.hp = Math.max(0, this.hp - dmg * (r === undefined ? 1 : r));
+    if (!this.aggro) this.wake();
+    if (this.hp <= 0) this.die(null);
   }
   die(P) {
     this.alive = false; this.aggro = false; this.hp = 0; this.guarding = false; this._drop(); this.m = null; this.deadT = 0; this.state = 'dead';

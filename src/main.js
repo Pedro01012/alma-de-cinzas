@@ -11,6 +11,7 @@ import { CameraRig, CAM } from './camera.js';
 import { Hud } from './hud.js';
 import { Fx } from './fx.js';
 import { Combat } from './combat.js';
+import { Powers } from './powers.js';
 import { spawn as spawnEnemy } from './enemies/index.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
@@ -43,7 +44,7 @@ function boot() {
   G.light.apply(atmoAt(G.phase)); G.sky.bakeEnv();
   addEventListener('resize', resize);
   G.input = new Input(G.renderer.domElement);
-  G.fx = new Fx(G.scene); G.combat = new Combat();
+  G.fx = new Fx(G.scene); G.combat = new Combat(); G.powers = new Powers();
 
   // ponto de partida: clareira perto de Vale-Claro (busca determinística em espiral), olhando para o norte (−Z)
   const vc = PLACES.valeClaro;
@@ -95,7 +96,7 @@ function boot() {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(sdt);      // de trás para frente: um corpo que some sai da lista
-      cb.separate();
+      G.powers.update(sdt); cb.separate();
       cr.update(dt, pl, inp); fx.update(sdt);
       G.hud.foes(G.camera, cb.ents, pl.target);
     } else if (G.mode === 'title') { G.dt = dt; pl.update(dt, null, cr.yaw); cr.title(dt, pl); fx.update(dt); }
@@ -146,9 +147,9 @@ function boot() {
       const p = G.player; if (x === undefined) { x = p.pos.x + Math.sin(p.yaw) * 6; z = p.pos.z + Math.cos(p.yaw) * 6; yaw = p.yaw + Math.PI; }
       G.world.preload(x, z); return spawnEnemy(tipo, x, z, yaw);
     },
-    clear() { for (let i = G.enemies.length - 1; i >= 0; i--) G.enemies[i].dispose(); },
+    clear() { for (let i = G.enemies.length - 1; i >= 0; i--) G.enemies[i].dispose(); G.powers.clear(); },
     foes() { return G.enemies.map((e) => ({ id: e.id, x: Math.round(e.pos.x * 10) / 10, z: Math.round(e.pos.z * 10) / 10, hp: Math.round(e.hp), poise: Math.round(e.poise), state: e.state, guard: e.guarding, aggro: e.aggro, stun: e.stunned, alive: e.alive })); },
-    get enemies() { return G.enemies; }, get combat() { return G.combat; },
+    get enemies() { return G.enemies; }, get combat() { return G.combat; }, get powers() { return G.powers; },
   };
   if (params.has('dev')) devMode(); else if (params.has('start')) start(false);
 

@@ -125,11 +125,40 @@ export class Fx {
       case 'aco': this.flash(x, y, z, 0.7, 1.4, 1.2, 0.8); this.spark(x, y, z, bx, 0.25, bz, 14, 7, 3.2, 2.2, 1.0, 0.08); break;
       case 'aparar': this.flash(x, y, z, 1.25, 1.0, 1.5, 2.2); this.spark(x, y, z, bx, 0.3, bz, 22, 8.5, 2.2, 3.0, 4.0, 0.09); break;
       case 'terra': this.puff(x, y, z, 7, 0.45, 0.36, 0.26, 0.5, 1.6, 0.5); break;
+      case 'fogo': this.flash(x, y, z, 0.8, 2.4, 1.0, 0.3); this.spark(x, y, z, bx * 0.3, 0.9, bz * 0.3, 16, 5.5, 2.8, 1.0, 0.25, 0.1); this.puff(x, y, z, 3, 0.16, 0.13, 0.11, 0.5, 0.9, 0.4); break;
       default: // carne / armadura leve
         this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
         this.puff(x, y, z, 3, 0.5, 0.18, 0.14, 0.3, 1.0, 0.45);
     }
   }
+  // ---- fogo ----
+  // chamas em volta de um corpo (queimadura): chamar ~20 vezes por segundo. (x,y,z) = pés; r = raio; h = altura
+  flame(x, y, z, r, h) {
+    for (let i = 0; i < 4; i++) this.sparks.emit(x + sgn() * r, y + rnd() * h, z + sgn() * r, sgn() * 0.3, 0.8 + rnd() * 1.2, sgn() * 0.3, 0.22 + rnd() * 0.28, 0.09 + rnd() * 0.08, 0.0, 2.4, 0.6 + rnd() * 0.6, 0.1, 0.9, -2.0, 1.2);
+    this.sparks.emit(x + sgn() * r * 0.7, y + rnd() * h * 0.8, z + sgn() * r * 0.7, 0, 1.3, 0, 0.18, 0.07, 0.0, 3.0, 2.2, 0.8, 0.9, -2.0, 1.0);      // miolo amarelo, menor
+    this.sparks.emit(x + sgn() * r * 0.5, y + h * (0.25 + rnd() * 0.5), z + sgn() * r * 0.5, 0, 0.5, 0, 0.26, 0.85, 0.45, 1.5, 0.5, 0.1, 0.22, -1, 1.0);       // brilho suave: o corpo irradia fogo
+    if (rnd() < 0.35) this.dust.emit(x + sgn() * r, y + h * (0.6 + rnd() * 0.5), z + sgn() * r, sgn() * 0.2, 0.7, sgn() * 0.2, 0.9, 0.18, 0.6, 0.1, 0.09, 0.09, 0.32, -0.5, 1.5);
+  }
+  // bola de fogo em voo (chamar a cada quadro): núcleo brilhante, brasas que ficam para trás e fumaça
+  fireball(x, y, z, vx, vy, vz) {
+    this.sparks.emit(x, y, z, 0, 0, 0, 0.1, 0.95, 0.45, 3.0, 1.35, 0.4, 1, 0, 0);
+    this.sparks.emit(x, y, z, 0, 0, 0, 0.1, 0.5, 0.2, 3.6, 2.4, 1.3, 1, 0, 0);
+    for (let i = 0; i < 2; i++) this.sparks.emit(x + sgn() * 0.12, y + sgn() * 0.12, z + sgn() * 0.12, -vx * 0.1 + sgn() * 0.6, -vy * 0.1 + sgn() * 0.6 + 0.4, -vz * 0.1 + sgn() * 0.6, 0.3 + rnd() * 0.3, 0.14, 0.0, 2.4, 0.8 + rnd() * 0.4, 0.15, 1, 1.5, 1.5);
+    if (rnd() < 0.5) this.dust.emit(x, y, z, sgn() * 0.3, 0.3, sgn() * 0.3, 0.8, 0.25, 0.8, 0.14, 0.12, 0.1, 0.35, -0.2, 1.8);
+  }
+  // explosão de fogo de raio R
+  explode(x, y, z, R) {
+    this.flash(x, y, z, R * 1.1, 2.3, 0.95, 0.3); this.flash(x, y + 0.2, z, R * 0.5, 2.6, 1.7, 0.8);
+    this.spark(x, y, z, 0, 0.6, 0, 64, 9, 2.2, 0.8, 0.2, 0.05);
+    this.puff(x, y, z, 10, 0.16, 0.14, 0.12, 0.9, 2.2, 0.5);
+    for (let i = 0; i < 12; i++) this.sparks.emit(x + sgn() * R * 0.5, y + rnd() * 0.3, z + sgn() * R * 0.5, sgn() * 0.5, 1.5 + rnd() * 1.5, sgn() * 0.5, 0.5 + rnd() * 0.5, 0.35, 0.05, 2.6, 0.9, 0.2, 0.9, -1, 1);
+  }
+  // faíscas que se juntam num ponto (preparação de um poder): r,g,b = cor
+  charge(x, y, z, r, g, b) {
+    const ox = sgn() * 0.4, oy = sgn() * 0.4, oz = sgn() * 0.4;
+    this.sparks.emit(x + ox, y + oy, z + oz, -ox * 4.5, -oy * 4.5, -oz * 4.5, 0.18, 0.07, 0.02, r, g, b, 1, 0, 0);
+  }
+
   // trilha da lâmina: chamar a cada quadro, DEPOIS de posicionar o rig. `m` = golpe em curso (ou null); tA = tempo do golpe.
   swing(rig, m, tA) {
     const eq = rig.equipped; if (!eq || !eq.trails.length) return;

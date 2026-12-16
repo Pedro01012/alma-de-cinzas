@@ -3,9 +3,19 @@
 import { G } from './state.js';
 import { WEAPONS } from './weapons.js';
 import { ARMAS } from './player.js';
+import { PODERES, ORDEM } from './powers.js';
 import * as THREE from 'three';
 
 const _v = new THREE.Vector3();
+
+// ícones dos poderes (viewBox 24 × 24; usam `currentColor`)
+const ICON = {
+  fogo: '<path d="M12 2c0 4 5 6 5 12a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2.5-5 .1 2 .9 3 1.9 3C10.6 8 11 5 12 2z"/>',
+  gelo: '<g stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M12 2v20M4 7l16 10M4 17L20 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></g>',
+  raio: '<path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-5.8z"/>',
+  sombra: '<path d="M15.5 3A9 9 0 1 0 21 14.5 7.2 7.2 0 0 1 15.5 3z"/>',
+  luz: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M4.9 4.9l2.5 2.5M16.6 16.6l2.5 2.5M19.1 4.9l-2.5 2.5M7.4 16.6l-2.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
 
 const CSS = `
 #ui{font-family:Georgia,'Times New Roman',serif;color:#eadfc6;user-select:none}
@@ -20,6 +30,15 @@ const CSS = `
 #ui .bar.es i{background:linear-gradient(#9ee0ff,#2f6fd0)}
 #ui .bar.hp{height:15px}
 #ui .bar.ex i{background:linear-gradient(#a05a3a,#6a2e1c)}
+#ui .bar.es.bad{border-color:#ff5a5a;box-shadow:0 0 10px #ff5a5a,inset 0 0 6px #000c}
+#ui .pw{position:absolute;left:30px;bottom:100px;display:flex;gap:8px}
+#ui .pw .p{position:relative;width:38px;height:38px;border:1px solid rgba(216,192,138,.55);background:rgba(8,8,12,.62);box-shadow:0 2px 8px #000a,inset 0 0 8px #000c;overflow:hidden}
+#ui .pw .p svg{position:absolute;left:7px;top:4px;width:24px;height:24px;fill:currentColor}
+#ui .pw .p b{position:absolute;left:3px;top:1px;font-size:10px;font-weight:normal;color:#d8c08a;text-shadow:0 1px 2px #000}
+#ui .pw .p em{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-style:normal;font-size:10px;color:#9ee0ff;text-shadow:0 1px 2px #000}
+#ui .pw .p u{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.66)}
+#ui .pw .p.no{opacity:.5}
+#ui .pw .p.no em{color:#e86a6a}
 #ui .arm{position:absolute;right:30px;bottom:28px;text-align:right;text-shadow:0 2px 6px #000}
 #ui .arm b{display:block;font-size:20px;letter-spacing:.06em;color:#f0e2bd;font-weight:normal}
 #ui .arm span{display:block;font-size:12px;opacity:.7;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
@@ -58,8 +77,10 @@ const CSS = `
 
 const KEYS = [
   ['W A S D', 'mover'], ['Shift', 'correr'], ['Espaço', 'rolar'], ['Shift + Espaço', 'pular'],
-  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['1 – 6', 'trocar de arma'], ['Esc', 'pausa'],
+  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q', 'poder: fogo'], ['1 – 6', 'trocar de arma'], ['Esc', 'pausa'],
 ];
+
+const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class Hud {
   constructor(root) {
@@ -69,6 +90,7 @@ export class Hud {
       <div class="hud off">
         <div class="cross"></div>
         <div class="foes"></div>
+        <div class="pw">${ORDEM.map((id) => `<div class="p" style="color:${PODERES[id].css}"><svg viewBox="0 0 24 24">${ICON[id]}</svg><b>${PODERES[id].tecla.replace('Key', '')}</b><em>${PODERES[id].custo}</em><u></u></div>`).join('')}</div>
         <div class="bars">
           <div class="bar hp"><u></u><i></i></div>
           <div class="bar st"><u></u><i></i></div>
@@ -95,6 +117,7 @@ export class Hud {
     this.hpI = this.hp.querySelector('i'); this.hpU = this.hp.querySelector('u'); this.stI = this.st.querySelector('i'); this.stU = this.st.querySelector('u'); this.esI = this.es.querySelector('i');
     this.armN = q('.arm b'); this.armS = q('.arm span'); this.slots = root.querySelectorAll('.slots em');
     this.foesEl = q('.foes'); this.fb = []; this.fbN = 0;
+    this.pw = [...root.querySelectorAll('.pw .p')].map((el) => ({ el, u: el.querySelector('u') }));
     this.onStart = null; this.onResume = null;
     this.title.addEventListener('click', () => { if (this.onStart) this.onStart(); });
     this.pauseEl.addEventListener('click', () => { if (this.onResume) this.onResume(); });
@@ -145,5 +168,11 @@ export class Hud {
       this.slots.forEach((e, i) => e.classList.toggle('on', ARMAS[i] === p.weaponId));
     });
     this._set('aim', !!p.aiming, (v) => { this.cross.classList.toggle('on', v); });
+    this._set('essbad', p.essFlash > 0, (v) => { this.es.classList.toggle('bad', v); });
+    for (let i = 0; i < ORDEM.length; i++) {                                         // poderes: recarga (cortina escura que desce) e falta de Essência
+      const id = ORDEM[i], pw = PODERES[id], w = this.pw[i];
+      this._set('pc' + id, Math.round(clampN(p.cd[id] / pw.recarga) * 20), (v) => { w.u.style.height = v * 5 + '%'; });
+      this._set('pn' + id, p.ess < pw.custo, (v) => { w.el.classList.toggle('no', v); });
+    }
   }
 }
