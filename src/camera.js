@@ -1,0 +1,117 @@
+// Câmera de 3ª pessoa: órbita em volta do jogador, colisão com terreno/troncos/água, trava de mira, FOV dinâmico e tremor.
+// Convenção: `yaw` é a direção horizontal para onde a câmera OLHA (0 = +Z, π/2 = +X); `pitch` > 0 = câmera acima do alvo olhando para baixo.
+// Sem alocações por quadro (vetores temporários no módulo).
+import * as THREE from 'three';
+import { G } from './state.js';
+import { clamp, damp, dampAngle, angDiff } from './util.js';
+
+const _p = new THREE.Vector3();
+export const CAM = {
+  dist: 4.4, distMin: 2.2, distMax: 7.5, height: 1.5, shoulder: 0.32,   // m
+  pitchMin: -0.28, pitchMax: 1.28, pitchDef: 0.2,
+  sens: 0.0022,                  // rad por pixel de mouse (× G.settings.sens)
+  padSpeed: 2.6,                 // rad/s com o analógico direito inclinado ao máximo
+  lockPitch: 0.26,
+};
+
+export class CameraRig {
+  constructor(cam) {
+    this.cam = cam;
+    this.yaw = Math.PI; this.pitch = CAM.pitchDef;
+    this.dist = CAM.dist; this.want = CAM.dist;       // distância real (após colisão) e desejada (roda do mouse)
+    this.target = new THREE.Vector3(); this.look = new THREE.Vector3(); this.pos = new THREE.Vector3();
+    this.fov = G.settings.fov; this.aim = 0; this.sprintK = 0;
+    this.shakeA = 0; this.t = 0; this.lock = null;     // lock: entidade travada (tem .pos)
+    this.titleT = 0;
+  }
+  // coloca a câmera exatamente atrás do alvo, sem suavização (início do jogo, teleporte)
+  snap(p, yaw = this.yaw) {
+    this.yaw = yaw; this.pitch = CAM.pitchDef; this.dist = this.want;
+    this.target.set(p.pos.x, p.pos.y + CAM.height, p.pos.z);
+    this._place(0, p, true);
+  }
+  shake(a) { this.shakeA = Math.max(this.shakeA, a); }
+  // direção horizontal da câmera (frente)
+  forward(out) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+
+  update(dt, p, inp) {
+    this.t += dt;
+    const S = G.settings;
+    // ---- entrada: mouse (pixels) e analógico direito (por segundo) ----
+    if (inp && !this.lock) {
+      let dx = inp.dx + inp.sim.lx, dy = inp.dy + inp.sim.ly;
+      if (inp.pad) { dx += inp.pad.rx * (CAM.padSpeed / CAM.sens) * dt; dy += inp.pad.ry * (CAM.padSpeed / CAM.sens) * dt; }
+      const k = CAM.sens * S.sens;
+      this.yaw -= dx * k;                                             // mouse à direita → olha para a direita (yaw diminui)
+      this.pitch = clamp(this.pitch + dy * k * (S.invertY ? -1 : 1), CAM.pitchMin, CAM.pitchMax);
+    }
+    if (inp && inp.wheel) this.want = clamp(this.want + inp.wheel * 0.6, CAM.distMin, CAM.distMax);
+    // ---- trava de mira: a câmera acompanha o alvo ----
+    if (this.lock) {
+      const l = this.lock;
+      if (l.alive === false) this.lock = null;
+      else {
+        const dx = l.pos.x - p.pos.x, dz = l.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+        this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 7, dt);
+        this.pitch = damp(this.pitch, clamp(CAM.lockPitch + 0.05 * Math.max(0, 8 - d) * 0.3, 0.18, 0.5), 5, dt);
+      }
+    }
+    // ---- alvo suavizado (o corpo se move rápido; a câmera não treme) ----
+    const T = this.target, ty = p.pos.y + CAM.height - (p.crouchK || 0) * 0.35;
+    const kx = Math.min(1, 1 - Math.exp(-22 * dt));
+    T.x += (p.pos.x - T.x) * kx; T.z += (p.pos.z - T.z) * kx; T.y += (ty - T.y) * (1 - Math.exp(-12 * dt));
+    // ---- FOV: corrida abre, mira fecha ----
+    this.sprintK = damp(this.sprintK, p.sprinting ? 1 : 0, 5, dt);
+    this.aim = damp(this.aim, p.aiming ? 1 : 0, 9, dt);
+    const fov = S.fov + this.sprintK * 6 - this.aim * 14;
+    if (Math.abs(fov - this.fov) > 0.01) { this.fov = fov; this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
+    this._place(dt, p, false);
+  }
+
+  // modo título: órbita lenta em volta do personagem
+  title(dt, p) {
+    this.t += dt; this.titleT += dt;
+    this.yaw += dt * 0.07; this.pitch = 0.1 + Math.sin(this.titleT * 0.2) * 0.02;
+    this.want = 5.6 * (1 + Math.sin(this.titleT * 0.13) * 0.06);
+    this.target.set(p.pos.x, p.pos.y + 1.6, p.pos.z);                 // alvo alto: o cavaleiro fica na metade de baixo do quadro
+    this._place(dt, p, false, true);
+  }
+
+  // free = sem deslocamento de ombro (título, cenas)
+  _place(dt, p, instant, free) {
+    const wd = G.world, T = this.target, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    // direção do alvo para a câmera: para trás e para cima
+    const bx = -fx * cp, by = sp, bz = -fz * cp;
+    // ombro: desloca o alvo para a direita da câmera (direita = (−cos, sin)) — mais ao mirar
+    const sh = free ? 0 : CAM.shoulder * (1 - this.aim * 0.2) + this.aim * 0.35;
+    const ox = -Math.cos(this.yaw) * sh, oz = Math.sin(this.yaw) * sh;
+    const tx = T.x + ox, ty = T.y, tz = T.z + oz;
+    // ---- colisão da haste (alvo → câmera): terreno, água e troncos ----
+    const want = this.want * (1 - this.aim * 0.32);
+    let maxD = want; const wl = wd.def.waterLevel;
+    for (let i = 1; i <= 9; i++) {
+      const k = want * i / 9, x = tx + bx * k, y = ty + by * k, z = tz + bz * k;
+      const gy = wd.height(x, z) + 0.34;
+      if (y < gy || (y < gy + 5 && wd.blockedAt(x, z, 0.22))) { maxD = Math.max(0.7, k - want / 9 * 0.9); break; }
+    }
+    // encolhe na hora (para não atravessar), volta devagar
+    this.dist = (instant || maxD < this.dist) ? maxD : damp(this.dist, maxD, 2.6, dt);
+    const d = this.dist;
+    const P = this.pos; P.set(tx + bx * d, ty + by * d, tz + bz * d);
+    const gy = wd.height(P.x, P.z) + 0.3;
+    if (P.y < gy) P.y = gy;
+    if (p && p.pos.y > wl - 0.6 && P.y < wl + 0.3) P.y = wl + 0.3;      // não mergulha a câmera na água
+    // ---- tremor ----
+    let sx = 0, sy = 0, sz = 0;
+    if (this.shakeA > 0.002) {
+      const a = this.shakeA, t = this.t * 38;
+      sx = Math.sin(t * 1.3) * a * 0.06; sy = Math.sin(t * 1.7 + 1.1) * a * 0.06; sz = Math.sin(t * 1.1 + 2.3) * a * 0.04;
+      this.shakeA = damp(this.shakeA, 0, 7, dt);
+    }
+    this.cam.position.set(P.x + sx, P.y + sy, P.z + sz);
+    _p.set(tx + sx * 0.5, ty + 0.12 + sy * 0.5, tz + sz * 0.5);
+    this.look.copy(_p);
+    this.cam.lookAt(_p);
+  }
+}

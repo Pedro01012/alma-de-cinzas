@@ -1,43 +1,141 @@
+// Ponto de entrada: monta o mundo, o jogador e a câmera; laço principal (simular → desenhar); título/pausa; harness de depuração `window.__dev`.
 import * as THREE from 'three';
 import { G } from './state.js';
 import { createRenderer, buildComposer, resize } from './renderer.js';
 import { Sky, Lighting } from './sky.js';
 import { World } from './world.js';
 import valdoria, { atmoAt, PLACES } from './realms/valdoria.js';
+import { Input } from './input.js';
+import { Player, T } from './player.js';
+import { CameraRig, CAM } from './camera.js';
+import { Hud } from './hud.js';
 
+// parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
+const _f = new THREE.Vector3(), _q = new THREE.Vector3();
+
+// primeiro ponto livre (sem colisores num raio r, chão firme e seco) numa espiral em volta de (x, z); determinístico
+function findOpen(x, z, r, maxR) {
+  const wd = G.world, wl = wd.def.waterLevel, n = new THREE.Vector3();
+  for (let rad = 0; rad <= maxR; rad += 5) {
+    const steps = rad === 0 ? 1 : Math.ceil(rad * 0.45);
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2, px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
+      if (wd.height(px, pz) < wl + 0.6 || wd.normalAt(px, pz, n).y < 0.93) continue;
+      _q.set(px, 0, pz); if (wd.resolve(_q, r)) continue;
+      return { x: px, z: pz };
+    }
+  }
+  return { x, z };
+}
+
 function boot() {
   createRenderer(document.getElementById('app'));
   G.scene = new THREE.Scene();
-  G.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 6000);
+  G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.15, 6000);
   buildComposer(G.scene, G.camera);
   G.sky = new Sky(G.scene); G.light = new Lighting(G.scene, G.sky);
   G.world = new World(valdoria);
   G.phase = +(params.get('p') ?? 2.55);
   G.light.apply(atmoAt(G.phase)); G.sky.bakeEnv();
   addEventListener('resize', resize);
+  G.input = new Input(G.renderer.domElement);
+
+  // ponto de partida: clareira perto de Vale-Claro (busca determinística em espiral), olhando para o norte (−Z)
+  const vc = PLACES.valeClaro;
+  G.world.preload(vc.x, vc.z - 30);
+  const open = findOpen(vc.x, vc.z - 30, 10, 140), spawn = { x: open.x, z: open.z, yaw: Math.PI };
+  G.world.preload(spawn.x, spawn.z);
+  G.player = new Player(spawn);
+  G.camRig = new CameraRig(G.camera);
+  G.camRig.snap(G.player, 0);
+  G.hud = new Hud(document.getElementById('ui'));
+  G.mode = 'title';
+  G.hud.showTitle(true);
+  G.hud.onStart = () => start(true);
+  G.hud.onResume = () => resume();
+  G.onLockLost = () => pause();
+  addEventListener('blur', () => pause());
+
   const cam = G.camera;
   cam.position.set(PLACES.valeClaro.x, 40, PLACES.valeClaro.z + 120);
   cam.lookAt(PLACES.valeClaro.x, 12, PLACES.valeClaro.z - 200);
+
+  // ---- estados do jogo ----
+  function start(lock) {
+    G.mode = 'play'; G.paused = false; G.frozen = false;
+    G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(true);
+    G.player.rig.root.visible = true;
+    G.camRig.want = CAM.dist; G.camRig.snap(G.player, G.player.yaw);     // câmera atrás do cavaleiro, olhando para onde ele olha
+    if (lock) G.input.lock();
+  }
+  function pause() { if (G.mode !== 'play' || G.paused) return; G.paused = true; G.hud.showPause(true); }
+  function resume() { if (G.mode !== 'play') return; G.paused = false; G.hud.showPause(false); G.input.lock(); }
+  // câmera livre para testes de cenário: esconde título/HUD/jogador e para de seguir
+  function devMode() {
+    G.mode = 'dev'; G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(false); G.player.rig.root.visible = false;
+  }
+
+  // ---- um passo da lógica do jogo (sem desenhar) ----
+  function simulate(dt) {
+    if (!(dt > 0)) return;
+    const inp = G.input, cr = G.camRig, pl = G.player;
+    G.dt = dt; G.time += dt;
+    inp.poll();
+    if (G.mode === 'play' && !G.paused) { pl.update(dt, inp, cr.yaw); cr.update(dt, pl, inp); }
+    else if (G.mode === 'title') { pl.update(dt, null, cr.yaw); cr.title(dt, pl); }
+    G.hud.update(pl);
+    inp.endFrame();
+  }
+  // ---- desenhar ----
+  function render(dt, now) {
+    G.world.update(dt, cam.position);
+    G.sky.update(dt, cam.position);
+    if (G.mode === 'dev') _f.set(cam.position.x, G.world.height(cam.position.x, cam.position.z), cam.position.z); else _f.copy(G.player.pos);
+    G.light.follow(_f);
+    if (G.grade) G.grade.uTime.value = now / 1000;
+    G.composer.render(dt);
+  }
+
+  // ---- harness de depuração (usado pelos testes por captura de tela; ver docs/ARQUITETURA.md §8) ----
+  const snap = () => { const p = G.player, r = (v) => Math.round(v * 100) / 100; return { x: r(p.pos.x), y: r(p.pos.y), z: r(p.pos.z), yaw: r(p.yaw), speed: r(p.speed), state: p.state, kind: p.kind, combo: p.combo, hp: Math.round(p.hp), stam: Math.round(p.stam), weapon: p.weaponId, grounded: p.grounded, guard: p.guard, sprinting: p.sprinting, cam: { yaw: r(G.camRig.yaw), pitch: r(G.camRig.pitch), dist: r(G.camRig.dist) } }; };
   window.__dev = {
-    G, THREE,
-    cam(x, y, z, tx, ty, tz) { cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); },
-    ground(x, z, off, tx, tz, toff = 1.5) { const y = G.world.height(x, z) + off; cam.position.set(x, y, z); cam.lookAt(tx, G.world.height(tx, tz) + toff, tz); return y; },
+    G, THREE, T, CAM,
+    cam(x, y, z, tx, ty, tz) { devMode(); cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); },
+    ground(x, z, off, tx, tz, toff = 1.5) { devMode(); const y = G.world.height(x, z) + off; cam.position.set(x, y, z); cam.lookAt(tx, G.world.height(tx, tz) + toff, tz); return y; },
     time(phase) { G.phase = phase; G.light.apply(atmoAt(phase)); G.sky.bakeEnv(); },
     prep() { const t0 = performance.now(); G.world.preload(cam.position.x, cam.position.z); return Math.round(performance.now() - t0); },
     info() { return { chunks: G.world.chunks.size, calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles }; },
+    // --- jogo ---
+    start() { start(false); return snap(); },                    // entra no jogo sem travar o mouse
+    freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
+    snap,
+    // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })
+    run(seconds = 1, spec = {}) {
+      const inp = G.input, dt = spec.dt || 1 / 60, n = Math.max(1, Math.round(seconds / dt));
+      for (const k of spec.keys || []) inp.press(k);
+      for (const b of spec.mouse || []) { inp.mb.add(b); inp.mhits.add(b); }
+      for (let i = 0; i < n; i++) {
+        if (spec.look) { inp.sim.lx = spec.look[0]; inp.sim.ly = spec.look[1]; }
+        simulate(dt);
+      }
+      inp.sim.lx = inp.sim.ly = 0;
+      if (!spec.keep) { for (const k of spec.keys || []) inp.release(k); for (const b of spec.mouse || []) { inp.mb.delete(b); inp.mrels.add(b); } simulate(dt); }
+      return snap();
+    },
+    release() { const inp = G.input; for (const k of [...inp.keys]) inp.release(k); for (const b of [...inp.mb]) { inp.mb.delete(b); inp.mrels.add(b); } simulate(1 / 60); },
+    get player() { return G.player; }, get camRig() { return G.camRig; }, get input() { return G.input; },
   };
+  if (params.has('dev')) devMode(); else if (params.has('start')) start(false);
+
   let last = performance.now();
-  function tick(now) {
-    const dt = Math.min((now - last) / 1000, 0.1); last = now;
-    G.world.update(dt, cam.position);
-    G.sky.update(dt, cam.position);
-    G.light.follow(new THREE.Vector3(cam.position.x, G.world.height(cam.position.x, cam.position.z), cam.position.z));
-    if (G.grade) G.grade.uTime.value = now / 1000;
-    G.composer.render(dt);
-    requestAnimationFrame(tick);
+  function frame(now) {
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;   // o timestamp do rAF pode vir antes de performance.now(): nunca negativo
+    if (!G.frozen && dt > 0) simulate(dt);
+    render(dt, now);
+    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(tick);
+  requestAnimationFrame(frame);
   window.__ready = true;
 }
 boot();

@@ -3,10 +3,10 @@ export const G = {
   // subsistemas (preenchidos em main.js)
   renderer: null, composer: null, scene: null, camera: null, ui: null, audio: null, input: null,
   world: null,       // reino atual (instância World)
-  player: null, fx: null, sky: null, director: null,
+  player: null, camRig: null, hud: null, fx: null, sky: null, director: null,
   enemies: [], npcs: [], pickups: [], interactables: [],
   // relógio
-  time: 0, dt: 0, timeScale: 1, hitstop: 0, paused: false, mode: 'title', // title | play | cutscene | menu | ending
+  time: 0, dt: 0, timeScale: 1, hitstop: 0, paused: false, frozen: false, mode: 'title', // title | play | cutscene | menu | ending | dev (câmera livre de testes)
   // progresso
   save: null,
   flags: {},
