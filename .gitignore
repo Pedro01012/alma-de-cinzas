@@ -1,0 +1,14 @@
+node_modules/
+# saída de build (gerada por `npm run build`)
+game/game.js
+game/game.js.map
+# capturas de teste e pacotes gerados
+dist/
+release/
+out/
+# sistema / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
