@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Fortaleza de Cinzas e Círculo de Pedras
+
+- Exteriores em `src/realms/marcos.js`. Fortaleza em (0, −860) com grade erguida e pátio livre. Arco de Feéria em (−830, 150), alinhado à estrada.
+- Build passou. Vi os dois em capturas e testei os acessos nos dois níveis de detalhe. A campanha ainda precisa controlar o Selo de Sangue, o encontro e a troca de reino.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Áudio disponível em G.audio
 
 - Em `src/main.js` só importei o módulo, atribuí `G.audio` e apliquei `G.settings`. Contrato e chaves em `docs/ARQUITETURA.md` §9.
