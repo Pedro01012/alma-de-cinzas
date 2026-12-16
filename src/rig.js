@@ -175,6 +175,7 @@ const HEADS = {
 function humanoid(P, o) {
   const m = o.m, c = o.c, t = o.t || ['#8a6a20', '#e8c860'], sk = o.s || ['#d9a47f', '#e8b890'], lt = o.l || ['#3a2818', '#5a4230'];
   const bw = o.bulk || 1, lw = o.bulkLeg || bw, bone = o.torso === 'bone';
+  const TG = (o.glowRunes || o.glow || o.glowTrim) ? 'g' : 'm'; // frisos são metal; só brilham em personagens mágicos
   const T = o.torso || 'plate', A = o.arms || T, Lg = o.legs || T;
   const skin = bone ? o.bone || ['#b8b09a', '#efe8d4'] : sk;
   // --- quadril ---
@@ -193,7 +194,7 @@ function humanoid(P, o) {
   if (o.skirt === 'tabard') {
     P.hips.c.add(box(0.25 * bw, 0.5, 0.02), M4(0, -0.3, 0.13 * bw, 0.04, 0, 0), o.tab ? o.tab[0] : c[0], o.tab ? o.tab[1] : c[1]);
     P.hips.c.add(box(0.25 * bw, 0.46, 0.02), M4(0, -0.28, -0.12 * bw, -0.04, 0, 0), o.tab ? o.tab[0] : c[0], o.tab ? o.tab[1] : c[1]);
-    P.hips.g.add(box(0.25 * bw, 0.018, 0.026), M4(0, -0.545, 0.131 * bw, 0.04, 0, 0), t[0], t[1]);
+    P.hips[TG].add(box(0.25 * bw, 0.018, 0.026), M4(0, -0.545, 0.131 * bw, 0.04, 0, 0), t[0], t[1]);
     if (o.emblem) P.hips.g.add(cone(0.05, 0.14, 4), M4(0, -0.27, 0.146 * bw, 0, 0.785, 0, 1, 1, 0.3), o.emblem, o.emblem);
   }
   if (o.skirt === 'loin') {
@@ -206,8 +207,8 @@ function humanoid(P, o) {
     P.spine.c.add(cyl(0.15 * bw, 0.145 * bw, 0.2, 10), M4(0, 0.09, 0, 0, 0, 0, 1, 1, 0.8), c[0], c[1]);
     P.spine.m.add(cyl(0.215 * bw, 0.168 * bw, 0.38, 10), M4(0, 0.37, 0, 0, 0, 0, 1, 1, 0.74), m[0], m[1]);
     P.spine.m.add(sph(0.2 * bw, 12, 8), M4(0, 0.4, 0.04, 0, 0, 0, 1, 0.92, 0.6), m[0], m[1]);
-    P.spine.g.add(cyl(0.2 * bw, 0.2 * bw, 0.02, 10), M4(0, 0.2, 0, 0, 0, 0, 1, 1, 0.76), t[0], t[1]);
-    P.spine.g.add(cyl(0.178 * bw, 0.178 * bw, 0.016, 10), M4(0, 0.555, 0, 0, 0, 0, 1, 1, 0.74), t[0], t[1]);
+    P.spine[TG].add(cyl(0.2 * bw, 0.2 * bw, 0.02, 10), M4(0, 0.2, 0, 0, 0, 0, 1, 1, 0.76), t[0], t[1]);
+    P.spine[TG].add(cyl(0.178 * bw, 0.178 * bw, 0.016, 10), M4(0, 0.555, 0, 0, 0, 0, 1, 1, 0.74), t[0], t[1]);
     if (o.emblem) P.spine.g.add(cone(0.045, 0.14, 4), M4(0, 0.42, 0.125 * bw, 0, 0.785, 0, 1, 1, 0.25), o.emblem, o.emblem);
   } else if (T === 'cloth' || T === 'robe') {
     P.spine.c.add(cyl(0.15 * bw, 0.145 * bw, 0.22, 10), M4(0, 0.1, 0, 0, 0, 0, 1, 1, 0.8), c[0], c[1]);
@@ -237,7 +238,7 @@ function humanoid(P, o) {
     // ombro
     if (o.pauldron === 'round') {
       P[S].m.add(sph(0.125 * bw, 12, 8), M4(sx * 0.02, 0.03, 0, 0, 0, 0, 1, 0.72, 1.05), m[0], m[1]);
-      P[S].g.add(tor(0.118 * bw, 0.012, 4, 14), M4(sx * 0.02, 0.0, 0, Math.PI / 2, 0, 0, 1, 1, 0.8), t[0], t[1]);
+      P[S][TG].add(tor(0.118 * bw, 0.012, 4, 14), M4(sx * 0.02, 0.0, 0, Math.PI / 2, 0, 0, 1, 1, 0.8), t[0], t[1]);
     } else if (o.pauldron === 'spike') {
       P[S].m.add(sph(0.13 * bw, 10, 8), M4(sx * 0.03, 0.03, 0, 0, 0, 0, 1, 0.7, 1.05), m[0], m[1]);
       P[S].m.add(cone(0.05, 0.22, 6), M4(sx * 0.1, 0.14, 0, 0, 0, -sx * 0.7), m[0], '#9a9aa8');
@@ -377,6 +378,7 @@ class Cape {
 }
 
 // ---------- Rig ----------
+const _S = new THREE.Vector3(), _P = new THREE.Vector3(), _A = new THREE.Vector3(), _E = new THREE.Vector3(), _U = new THREE.Vector3(), _F = new THREE.Vector3(), _Q = new THREE.Vector3();
 export class Rig {
   constructor(kitName, opts = {}) {
     const kit = KITS[kitName]; if (!kit) throw new Error('kit desconhecido: ' + kitName);
@@ -442,6 +444,30 @@ export class Rig {
   }
   // movimento da capa (velocidade em espaço local do personagem)
   updateCape(dt, vxLocal, vzLocal, vy, lean) { if (this.cape) this.cape.update(dt, vxLocal, vzLocal, vy, lean); }
+  // IK do braço esquerdo: leva a mão até a 2ª empunhadura da arma de duas mãos (equipped.grip2 = {obj, z0, z1}); w = peso 0..1.
+  // Chamar depois de apply() e de qualquer ajuste de raiz. Resolve ombro (X·Z·Y) e cotovelo em forma fechada, sem alocar.
+  reachGrip(w = 1) {
+    const g = this.equipped && this.equipped.grip2; if (!g || w <= 0) return;
+    const { spine, sL, eL } = this.j, L1 = DIM.uArm, L2 = DIM.fArm + 0.02;
+    g.obj.updateWorldMatrix(true, false); sL.updateWorldMatrix(true, false);
+    _P.setFromMatrixPosition(sL.matrixWorld); g.obj.worldToLocal(_P);              // ombro esquerdo no espaço da arma
+    _P.set(0, 0, clamp(_P.z, g.z0, g.z1)).applyMatrix4(g.obj.matrixWorld);         // ponto do cabo mais próximo do ombro
+    spine.worldToLocal(_P);                                                         // alvo no espaço do tronco
+    _S.copy(sL.position); _A.subVectors(_P, _S);                                   // ombro -> alvo
+    let d = _A.length(); if (d < 1e-4) return; _A.multiplyScalar(1 / d); d = Math.min(d, (L1 + L2) * 0.998);
+    const x = (d * d + L1 * L1 - L2 * L2) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - x * x));
+    _Q.set(0.6, -1, -0.25); _Q.addScaledVector(_A, -_Q.dot(_A)).normalize();      // cotovelo aponta para baixo e para fora
+    _E.copy(_S).addScaledVector(_A, x).addScaledVector(_Q, h);                      // posição do cotovelo
+    _U.subVectors(_E, _S).normalize();                                              // braço
+    _F.copy(_S).addScaledVector(_A, d).sub(_E).normalize();                         // antebraço
+    const phi = Math.asin(clamp(_U.x, -1, 1)), th = Math.atan2(-_U.z, -_U.y);       // u = Rx(th)·Rz(phi)·(0,-1,0)
+    const cs = Math.cos(th), sn = Math.sin(th), cp = Math.cos(phi), sp = Math.sin(phi);
+    const y1 = _F.y * cs + _F.z * sn, z1 = -_F.y * sn + _F.z * cs;                  // Rx(-th)·f
+    const gx = _F.x * cp + y1 * sp, gy = -_F.x * sp + y1 * cp, r = Math.hypot(gx, z1); // Rz(-phi)·(...)
+    const tw = r > 1e-4 ? Math.atan2(gx, z1) : 0, bend = Math.atan2(r, -gy);       // torção do braço põe o antebraço no plano do cotovelo
+    sL.rotation.set(lerp(sL.rotation.x, th, w), lerp(sL.rotation.y, tw, w), lerp(sL.rotation.z, phi, w));
+    eL.rotation.set(lerp(eL.rotation.x, -bend, w), lerp(eL.rotation.y, 0, w), lerp(eL.rotation.z, 0, w));
+  }
   setVisible(v) { this.root.visible = v; }
   dispose() { for (const m of this.mats) m.dispose(); if (this.cape) { this.cape.mesh.geometry.dispose(); this.cape.mat.dispose(); } }
 }

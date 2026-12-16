@@ -86,7 +86,7 @@ export default {
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
 
-## 6. Personagens **[escrito — nunca renderizado]**
+## 6. Personagens **[escrito; o cavaleiro, as 6 armas e as animações já foram vistas na folha de contato — os outros 21 kits não]**
 
 ### 6.1 Rig (`src/rig.js`)
 - `new Rig(kit, { scale, ghost, opacity })`. Kits: `knight legion captain gorthak brute archer skeleton goblin imp demon fae aelindra valerian grimbolt death aveline hermit smith priest boy fisher spectre`.
@@ -94,6 +94,9 @@ Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` 
 - A geometria é gerada por kit (`humanoid()` + `HEADS`) com **cor por vértice** e cacheada; cada instância cria materiais próprios (metal/pano/brilho)
   para poder piscar no dano (`rig.flash(r,g,b,t)` via emissivo). `RIM` (uniform global) controla a luz de contorno — atualize `RIM.uRimCol` com a cor do céu.
 - Capa simulada por molas (`rig.updateCape(dt, vxLocal, vzLocal, vy, lean)`); o kit precisa de `cape: { c:[a,b], trim }`.
+- Frisos dourados (`t`) são **metal**; só brilham (material `glow`) em kits mágicos (`glowRunes`, `glow` ou `glowTrim`). Olhos, runas e emblemas continuam brilhando.
+- `rig.reachGrip(peso)`: IK em forma fechada do braço esquerdo para a 2ª empunhadura da arma de duas mãos (`rig.equipped.grip2 = { obj, z0, z1 }`;
+  a mão desliza pelo trecho `[z0,z1]` do cabo, no ponto mais próximo do ombro). O `Animator` chama sozinho (`animator.grip`, desliga ao morrer). Sem alocação por quadro.
 
 ### 6.2 Convenção de sinais (a parte que mais confunde)
 Personagem olha para **+Z**; o lado **direito** do personagem é **−X** (o esquerdo é +X). Ordem de Euler: ombros/quadris `XZY`, tronco/quadril-raiz/cabeça `YXZ`.
@@ -116,6 +119,8 @@ Camadas, nesta ordem: **locomoção** (ciclo de passada, respiração) → **pos
 (`rollAnim`, `deathAnim`, `staggerAnim`) → **reação a dano** (aditiva) → `extra(P, anim)` (gancho livre).
 `animator.update(dt, { speed, vF, vS, crouch, air, stride })` — `vF`/`vS` = velocidade para frente/lateral em m/s no referencial do personagem.
 `play(moveCompilado, vel)`, `setHold(h, peso)`, `playOvr(c, vel, manter)`, `hit(yawDoGolpe, força)`; `animator.finished` fica `true` quando o golpe termina.
+`compileKF(kf, dur, pronto, keepEnd)`: por padrão a última pose volta ao "pronto"; com `keepEnd=true` (morte/queda) ela **fica** na última pose.
+Uma animação de corpo inteiro pode ter `c.spin(u)` (giro do quadril, rad) e `c.lift(u)` (elevação do quadril, m) — a rolagem usa os dois para não atravessar o chão.
 
 ### 6.4 Armas (`src/weapons.js`)
 `WEAPONS[id]` são dados; `getWeapon(id)` devolve a versão compilada (`ready`, `lightC[]`, `heavyC`, `sprintC`, `bashC`, `blockH`, `drawH`).
@@ -144,6 +149,14 @@ Para testes: `press/release/tap/click` + `flushTaps/flushClicks`.
 
 `window.__dev`: `G`, `THREE`, `cam(x,y,z,tx,ty,tz)`, `ground(x,z,offset,alvoX,alvoZ,altAlvo)` (câmera relativa ao terreno), `time(fase)`, `prep()` (pré-carrega chunks;
 devolve ms), `info()`. Parâmetro de URL `?p=<fase solar>`. `window.__ready = true` quando pronto (as capturas esperam por isso).
+
+**Folha de contato** (`game/sheet.html` + `src/sheet.js`; entrada de build separada, **só em desenvolvimento** — não entra no `build:prod` e deve ficar fora do pacote final):
+`__sheet.show(células, { cols, az, el, dist, ty, fov })` desenha uma grade de quadros e devolve as medidas (altura e caixa, em m) de cada um;
+`__sheet.seq(kit, arma, anim, [t…], extra)` gera uma sequência do mesmo golpe/pose. Célula: `{ kit, weapon, anim, t, az, el, dist, ty, fov, label }`;
+`anim` ∈ `ready walk run light0..3 heavy sprint bash block draw roll death collapse stagger`; `t` ∈ 0..1 dentro da animação;
+`az` em graus (0 = de frente, −90 = lado **direito** do personagem, 90 = esquerdo, 180 = costas). No chão: cone cinza = frente (+Z), esfera vermelha = lado direito (−X).
+Exemplo (servidor em `npm run serve`):
+`node tools/shot.mjs out.png "__sheet.show(__sheet.seq('knight','espada','light0',[.1,.3,.5,.8],{az:-90,dist:5}),{cols:4})" 500 1600 560 http://localhost:8123/sheet.html`
 
 ## 9. Contratos **[proposto]** para o que falta
 

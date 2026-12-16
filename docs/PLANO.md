@@ -18,9 +18,9 @@ Não existe jogador, combate, inimigo, história, interface, áudio nem save. O 
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` |
-| Personagens humanoides procedurais (22 kits, capa simulada) | 🟡 | `src/rig.js` — nunca renderizados |
-| Animação (locomoção, poses-chave, camadas) | 🟡 | `src/anim.js` — nunca vista; `locomotion()` precisa de revisão |
-| 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — encaixe do escudo e das mãos são palpites |
+| Personagens humanoides procedurais (22 kits, capa simulada) | 🟡 | `src/rig.js` — **cavaleiro visto na folha de contato**; os outros 21 kits ainda não foram vistos |
+| Animação (locomoção, poses-chave, camadas) | 🟡 | `src/anim.js` — andar, correr, golpes, rolagem, morte e queda **vistos na folha de contato**; falta ver em jogo; `locomotion()` ainda a revisar |
+| 6 armas (modelo 3D + golpes) | 🟡 | `src/weapons.js` — vistas na folha de contato; armas de duas mãos com IK na mão esquerda; **arco fino/pequeno e pose de mira ainda a revisar** |
 | Casca Electron (tela cheia, F11, single-instance) | ✅ | abre e captura tela; **não** testado no Windows |
 | Jogador, câmera, combate, poderes, FX | ⬜ | |
 | Inimigos, IA, chefes | ⬜ | |
@@ -55,7 +55,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 ## 4. Quadro de tarefas
 
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
-- [ ] **Folha de contato**: `tools/sheet.mjs` + `__dev.sheet()` que renderiza o cavaleiro (e cada kit) com cada arma/golpe em quadros; **olhar a imagem** e corrigir rig, encaixe de mãos/escudo, sinais de pose.
+- [x] **Folha de contato** (`game/sheet.html` + `src/sheet.js`, usada com `tools/shot.mjs`; ver `docs/ARQUITETURA.md` §8): cavaleiro + 6 armas + andar/correr/golpes/rolagem/morte **vistos e corrigidos** (frisos dourados, morte que levantava, rolagem atravessando o chão, IK da mão esquerda). **Falta** passar pelos outros 21 kits e pelo arco.
 - [ ] Reescrever o trecho confuso de `locomotion()` (abdução lateral das pernas) depois de ver o resultado.
 - [ ] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig`.
 - [ ] `camera.js`: órbita em 3ª pessoa, colisão com o terreno, trava de mira (Tab/botão do meio), efeitos (tremor, FOV ao correr).
@@ -96,7 +96,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - A luz principal troca de sol para lua perto do horizonte e a intensidade "pula" (`Lighting.apply/follow` em `src/sky.js`): fazer um fade.
 - Sem espuma onde a água encontra a margem.
 - `locomotion()` (anim.js): lógica das pernas confusa; reescrever após ver a folha de contato.
-- Encaixe do escudo e das duas mãos nas armas de duas mãos: valores iniciais, ajustar visualmente.
+- Armas de duas mãos: a mão esquerda segue o cabo por IK (`Rig.reachGrip`); falta conferir em jogo o escudo em movimento e o arco (modelo fino, pose de mira).
+- A capa pende no eixo do tronco: ao rolar ou morrer ela fica esticada para trás como uma tábua; fazê-la pender para baixo no mundo (gravidade) em `Cape.update`.
 - `window.__dev` é o único ponto de entrada hoje; o `main.js` real (estados do jogo) ainda precisa ser escrito, **mantendo** `__dev` para os testes.
 - Capturas de tela em GL por software são lentas e **não medem desempenho**; precisamos de medições em GPU real.
 
@@ -127,7 +128,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 ## 9. Próximos passos imediatos (nesta ordem)
 
-1. Folha de contato e correção do cavaleiro/armas (Trilha A).
+1. ~~Folha de contato do cavaleiro e das armas~~ (feita); falta passar pelos outros kits e pelo arco (Trilha A).
 2. Jogador + câmera em Valdoria, loop título → jogo (A + C).
 3. Dano, FX e o primeiro inimigo (soldado da Legião), HUD mínimo.
 4. Vila de Vale-Claro com construções e NPCs (B) e a primeira cena do prólogo (C).

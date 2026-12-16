@@ -20,7 +20,7 @@ export { EASE };
 
 // ---- poses-chave compiladas ----
 // kf: [[t, parcial, ease?], ...] com t em segundos. Cada quadro é expandido (valores herdados) para facilitar a interpolação.
-export function compileKF(kf, dur, ready) {
+export function compileKF(kf, dur, ready, keepEnd = false) {
   const frames = []; let cur = clonePose(ready);
   const mask = new Set();
   const list = kf.slice().sort((a, b) => a[0] - b[0]);
@@ -32,8 +32,8 @@ export function compileKF(kf, dur, ready) {
     for (const k of SCALARS) if (part[k] !== undefined) mask.add(k);
     frames.push({ t: t / dur, pose: clonePose(cur), e: EASE[e || 'io'] });
   }
-  // a última pose volta ao 'pronto' nas juntas mascaradas
-  const last = frames[frames.length - 1].pose; for (const j of JOINTS) if (mask.has(j)) { last[j] = ready[j].slice(); } for (const k of SCALARS) if (mask.has(k)) last[k] = ready[k];
+  // a última pose volta ao 'pronto' nas juntas mascaradas (keepEnd: queda/morte ficam na última pose em vez de se levantar)
+  if (!keepEnd) { const last = frames[frames.length - 1].pose; for (const j of JOINTS) if (mask.has(j)) { last[j] = ready[j].slice(); } for (const k of SCALARS) if (mask.has(k)) last[k] = ready[k]; }
   return { frames, mask, dur };
 }
 const _tmp = makePose();
@@ -100,6 +100,7 @@ export class Animator {
     this.ovr = null; this.ovrT = 0; this.ovrW = 0; this.ovrDur = 0; this.ovrHold = false;
     this.flinch = makePose(); this.flinchK = 0; this.flinchRoll = 0;
     this.armSwing = 0.5; this.rootRoll = 0; this.rootPitch = 0; this.extra = null;
+    this.grip = 0; this.gripT = 0; // peso do IK da mão esquerda na arma de duas mãos (Rig.reachGrip)
     this.finished = false;
   }
   setReady(pose, mask) { this.ready = pose; this.readyMask = mask || new Set(JOINTS); }
@@ -159,6 +160,7 @@ export class Animator {
       sampleKF(this.sample, c, u);
       for (const j of JOINTS) { const b = P[j], v = this.sample[j], w = this.ovrW; b[0] = lerp(b[0], v[0], w); b[1] = lerp(b[1], v[1], w); b[2] = lerp(b[2], v[2], w); }
       for (const q of SCALARS) P[q] = lerp(P[q], this.sample[q], this.ovrW);
+      if (c.lift) P.hy += c.lift(u) * this.ovrW;
       if (c.spin) this.rootPitch = c.spin(u) * this.ovrW;
       if (this.ovrT >= 1 && !this.ovrDone) { this.ovrDone = true; if (!this.ovrHold) this.ovr = null; }
     }
@@ -172,6 +174,10 @@ export class Animator {
     // arrasto de cabeça: acompanha o olhar
     this.rig.apply(P);
     if (this.rootPitch) this.rig.j.hips.rotation.x += this.rootPitch;
+    // arma de duas mãos: a mão esquerda segue a empunhadura (some ao morrer)
+    this.gripT = this.rig.equipped && this.rig.equipped.grip2 && !(this.ovr && this.ovrHold) ? 1 : 0;
+    this.grip = damp(this.grip, this.gripT, 14, dt);
+    if (this.grip > 0.004) this.rig.reachGrip(this.grip);
     this.rig.update(dt);
   }
 }
@@ -196,6 +202,7 @@ export function rollAnim() {
     [0.62, { hy: -0.2, spine: Sp(0.5), head: Sp(0.1), hR: Hp(0.5), hL: Hp(0.2), kR: Kn(0.8), kL: Kn(0.6), sR: R(0.5, 0.2), sL: Lf(0.5, 0.2), eR: E(1.1), eL: E(1.1) }, 'out'],
   ], 0.62, ready);
   c.spin = (u) => { const k = clamp((u - 0.1) / 0.62, 0, 1); return -(k * k * (3 - 2 * k)) * Math.PI * 2; };
+  c.lift = (u) => 0.42 * Math.sin(clamp((u - 0.1) / 0.62, 0, 1) * Math.PI); // o corpo sobe no meio da cambalhota (não atravessa o chão)
   return c;
 }
 export function deathAnim(kind = 'fall') {
@@ -204,16 +211,16 @@ export function deathAnim(kind = 'fall') {
     return compileKF([
       [0, {}, 'io'],
       [0.35, { hy: -0.4, hR: Hp(0.4), hL: Hp(-0.2), kR: Kn(1.5), kL: Kn(1.8), spine: Sp(0.5), head: Sp(0.5), sR: R(0.2, 0.3), sL: Lf(0.2, 0.3), eR: E(0.4), eL: E(0.4) }, 'out'],
-      [0.9, { hy: -0.8, hz: 0.3, hR: Hp(1.0), hL: Hp(0.6), kR: Kn(2.0), kL: Kn(2.0), spine: Sp(1.2), head: Sp(0.4), hips: Sp(0.4) }, 'in2'],
-      [1.4, { hy: -0.88, hz: 0.5, spine: Sp(1.35), hips: Sp(1.0), head: Sp(0.1), sR: R(1.9, 0.5), sL: Lf(1.9, 0.5), eR: E(0.1), eL: E(0.1) }, 'out'],
-    ], 1.4, ready);
+      [0.9, { hy: -0.74, hz: 0.3, hR: Hp(1.35), hL: Hp(1.1), kR: Kn(2.0), kL: Kn(2.0), spine: Sp(1.2), head: Sp(0.4), hips: Sp(0.4) }, 'in2'],
+      [1.4, { hy: -0.76, hz: 0.5, spine: Sp(1.0), hips: Sp(0.6), head: Sp(0.1), sR: R(1.9, 0.5), sL: Lf(1.9, 0.5), eR: E(0.1), eL: E(0.1) }, 'out'],
+    ], 1.4, ready, true);
   }
   return compileKF([ // tomba para trás
     [0, {}, 'io'],
     [0.25, { hips: Sp(-0.2), spine: Sp(-0.3), head: Sp(-0.3), sR: R(0.3, 0.7), sL: Lf(0.3, 0.7), eR: E(0.5), eL: E(0.5), hR: Hp(0.3), kR: Kn(0.5) }, 'out'],
     [0.7, { hy: -0.55, hz: -0.5, hips: Sp(-1.1), spine: Sp(-0.1), head: Sp(-0.2), hR: Hp(0.7), hL: Hp(0.3), kR: Kn(1.2), kL: Kn(0.9), sR: R(0.6, 1.0), sL: Lf(0.6, 1.0), eR: E(0.4), eL: E(0.4) }, 'in2'],
     [1.1, { hy: -0.85, hz: -0.7, hips: Sp(-1.5), spine: Sp(0.0), head: Sp(0.0), hR: Hp(0.2), hL: Hp(0.0), kR: Kn(0.3), kL: Kn(0.1), sR: R(0.0, 0.9), sL: Lf(0.0, 0.9), eR: E(0.2), eL: E(0.2) }, 'out'],
-  ], 1.1, ready);
+  ], 1.1, ready, true);
 }
 export function staggerAnim() {
   const ready = makePose();

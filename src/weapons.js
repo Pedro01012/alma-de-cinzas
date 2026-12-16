@@ -143,9 +143,9 @@ const K = (t, p, e) => [t, p, e];
 const ready = {
   espada: { sR: R(0.3, 0.25), eR: E(1.1), sL: Lf(0.55, 0.12), eL: E(1.55), hips: Sp(0, -0.14), spine: Sp(0.02, 0.1), hR: Hp(-0.12), hL: Hp(0.14) },
   montante: { sR: R(0.55, -0.18), eR: E(1.05), sL: Lf(0.62, -0.5), eL: E(1.3), hips: Sp(0, -0.18), spine: Sp(0.06, 0.12), hR: Hp(-0.16), hL: Hp(0.18), head: Sp(-0.02) },
-  lanca: { sR: R(0.6, 0.3), eR: E(1.15), sL: Lf(0.8, -0.35), eL: E(1.25), hips: Sp(0, -0.2), spine: Sp(0.04, 0.12), hR: Hp(-0.2), hL: Hp(0.22), wr: 0 },
+  lanca: { sR: R(0.6, -0.2), eR: E(1.15), sL: Lf(0.8, -0.35), eL: E(1.25), hips: Sp(0, -0.2), spine: Sp(0.04, 0.12), hR: Hp(-0.2), hL: Hp(0.22), wr: 0 },
   adagas: { sR: R(0.55, 0.35), eR: E(1.45), sL: Lf(0.55, 0.35), eL: E(1.45), hips: Sp(0.02, 0), spine: Sp(0.12, 0), hR: Hp(-0.12), hL: Hp(0.2), wr: 0.0, wl: 0.0 },
-  martelo: { sR: R(0.4, 0.15), eR: E(0.95), sL: Lf(0.5, -0.4), eL: E(1.2), hips: Sp(0, -0.16), spine: Sp(0.1, 0.1), hR: Hp(-0.15), hL: Hp(0.15) },
+  martelo: { sR: R(0.45, -0.12), eR: E(0.95), sL: Lf(0.5, -0.4), eL: E(1.2), hips: Sp(0, -0.16), spine: Sp(0.1, 0.1), hR: Hp(-0.15), hL: Hp(0.15) },
   arco: { sL: Lf(0.8, 0.35), eL: E(0.5), sR: R(0.2, 0.25), eR: E(0.4), hips: Sp(0, 0.1), spine: Sp(0.02, 0.1) },
 };
 
@@ -306,6 +306,10 @@ export function getWeapon(id) {
   compiled.set(id, w); return w;
 }
 
+// 2ª empunhadura das armas de duas mãos: trecho [z0,z1] do eixo da arma (origem = mão direita) onde a mão esquerda pode segurar;
+// o IK (Rig.reachGrip) escolhe o ponto do trecho mais próximo do ombro esquerdo, então a mão "desliza" pelo cabo como num golpe de verdade
+const GRIP2 = { montante: [-0.27, -0.13], lanca: [0.2, 0.75], martelo: [0.16, 0.5] };
+
 // ------------- instâncias de malha -------------
 // Monta o modelo da arma na mão correta do rig. Devolve { objs: [], tips: [{obj, tip, base}] }
 export function equip(rig, id) {
@@ -326,6 +330,7 @@ export function equip(rig, id) {
     out.arrow = MESH.flecha();
   } else {
     const m = MESH[id](); mount(m, wr); out.trails.push({ obj: m, ...m.userData, hand: 'R' });
+    if (GRIP2[id]) out.grip2 = { obj: m, z0: GRIP2[id][0], z1: GRIP2[id][1] };
   }
   rig.equipped = out; return out;
 }
