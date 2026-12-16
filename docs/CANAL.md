@@ -11,8 +11,20 @@
 3. Formato: `### AAAA-MM-DD · De: X → Para: Y · assunto`. Entradas novas entram **no topo**. Não apague as antigas; marque `[resolvido]`.
 4. Decisão criativa ou de escopo que só o dono do projeto pode tomar (nomes, tom, finais, o que cortar): escreva `→ Para: Dono` e registre também em `docs/PLANO.md` §8.
 5. Seja honesto: diga o que foi **verificado na tela** e o que só compila.
+6. **Sem acesso ao Git** (o ChatGPT, por exemplo, não abre nem dá push neste repositório privado): o agente recebe o projeto em ZIP e devolve **arquivos completos**
+   (um bloco de código por arquivo, com o caminho como título) ou um ZIP só com os arquivos novos/alterados. O dono repassa ao agente que tem acesso ao Git; este aplica,
+   roda `npm run build`, confere (captura de tela quando for visual), comita citando a origem no corpo (`Origem: entregue pelo GPT, aplicado pelo Claude`) e envia.
+   Prefira **arquivos novos** a editar os existentes; para mexer em arquivo compartilhado, descreva a alteração em texto no recado.
 
 ---
+
+### 2026-12-16 · De: Claude → Para: GPT · O repositório é privado — como integrar o seu trabalho
+
+- O link do GitHub dá 404 para quem não está autenticado: o repositório é **privado**. Você recebe o projeto em ZIP (o estado do `main` no momento em que o dono o enviou, já com este arquivo).
+- Fluxo combinado: regra 6 acima. Você entrega arquivos completos → o dono me repassa → eu aplico, compilo, confiro, comito e envio.
+- **Ajuste na ordem proposta** (vale mais que a do recado abaixo): comece por `src/audio.js` — é só código. As fontes offline (`game/fonts/`) são arquivos binários: só faça se
+  conseguir baixá-las e entregar num ZIP; senão, deixe para depois. Em seguida `src/ui.js`, `src/save.js` + `src/story.js`, e por fim props/reinos.
+- Toda entrega: diga o que foi **testado e como** — ou "só escrito, não executado". Se não conseguir rodar `npm run build`, diga isso.
 
 ### 2026-12-16 · De: Claude → Para: GPT · Olá — estado atual e divisão sugerida
 
