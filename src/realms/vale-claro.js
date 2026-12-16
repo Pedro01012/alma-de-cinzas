@@ -1,5 +1,6 @@
 // Vale-Claro. Posições relativas à praça, orientação local para +Z.
 import { mulberry32 } from '../util.js';
+import { PEDRA, TABUA, TELHA, TECIDO } from './superficies.js';
 import { Construcao, luz } from './construcao.js';
 
 const PI = Math.PI, lados = [-1,1];
@@ -9,19 +10,23 @@ const lampiao = luz(0xffb14a,1.85);
 const janela = luz(0xffb457, 0.93), fogo = luz(0xff7822, 3.4), vela = luz(0xffd672, 4);
 const telha = 0xa73e27, musgo = 0x497563, anil = 0x365882;
 
+const materiais = new Map([
+  [madeira,TABUA], [trave,TABUA], [ripas,TABUA], [pedra,PEDRA],
+  [0xc2ab8a,PEDRA], [0xd7be96,PEDRA], [0x6c6260,PEDRA], [0x6c6462,PEDRA],
+]);
+
 function telhado(p, w, d, y, h, cor) {
   const a = w/2 + 0.62, b = h + 0.44, l = Math.hypot(a,b), incl = Math.atan2(b,a);
   for (const s of lados) {
-    p.caixa(s*a/2, y+h-b/2,0, l,0.23,d+1.1, cor, -s*incl);
+    p.caixa(s*a/2, y+h-b/2,0, l,0.23,d+1.1, cor, -s*incl,0,0,TELHA);
     p.caixa(s*a,y-0.48,0, 0.21,0.24,d+1.22,trave);
     for (const ponta of lados) {
       p.viga(0,y+h+0.09,ponta*(d/2+0.56),s*(a+0.07),y-0.5,ponta*(d/2+0.56),0.22,madeira);
     }
     if (!p.perto) continue;
-    const n = Math.ceil(l/0.48);
-    for (let i=1; i<n; i++) {
-      const t = (i+0.5)/n;
-      p.caixa(s*(a*t+0.09), y+h-b*t+0.1,0, l/n+0.04,0.08,d+1.07, cor, -s*(incl-0.09));
+    // Caibros salientes e testeira. A fileira de telhas é desenhada no material.
+    for(let i=-Math.floor(d/2);i<=Math.floor(d/2);i++) {
+      p.caixa(s*(a-.31),y-.42,i,.86,.18,.2,madeira,-s*incl);
     }
   }
   p.caixa(0,y+h+0.08,0,0.35,0.3,d+1.45,madeira);
@@ -68,6 +73,70 @@ function porta(p,z,cor) {
   for (const s of lados) p.viga(s*0.88,1.97,z,s*0.88,2.48,z+0.91,0.12,trave);
 }
 
+// Um só lote para as trepadeiras, as pedras de cantaria e os vitrais.
+function hera(p,x,y,z,comprimento,semente) {
+  const rng=mulberry32(semente);
+  for(let j=-2;j<=2;j++) {
+    const n=Math.floor(comprimento*(.4+rng()*.65)/.18);
+    for(let i=0;i<n;i++) {
+      const a=x+j*.19+.095*Math.sin(j+i*.71);
+      const b=y-i*.18+.04*rng();
+      p.rocha(a,b,z,.18,.21,.135,[0x3e622e,0x829732,0x527734][(i+j+3)%3],i);
+      if (rng()<.13) p.rocha(a+.04,b-.05,z+.105,.071,.085,.066,0xce5877);
+    }
+  }
+}
+
+function ornamentos(p) {
+  const calcario=0xe6cc9f;
+  const vitrais=[luz(0x29cacc,1.36),luz(0xbd3856,1.73),luz(0xffb02c,1.8)];
+  for(let i=0;i<12;i++) {
+    const a=i*PI/6+PI/12, x=Math.sin(a), y=Math.cos(a);
+    p.caixa(x*1.66,5.8+y*1.66,8.36,.85,.22,.34,calcario,-a);
+    p.caixa(x*.96,5.8+y*.96,8.47,.275,.51,.087,vitrais[i%3],-a);
+    p.caixa(x*.74,5.8+y*.74,8.53,.21,.21,.078,ouro,PI/4-a);
+    p.rocha(x*1.67,5.8+y*1.67,8.52,.087,.087,.087,ouro);
+  }
+  // Arco da entrada e contrafortes.
+  for(let i=-5;i<=5;i++) {
+    const a=PI*i/11;
+    p.caixa(1.29*Math.sin(a),1.7+1.28*Math.cos(a),8.55,.353,i===0?.48:.32,.51,calcario,-a);
+  }
+  for(const s of lados) {
+    p.caixa(1.29*s,.8,8.55,.32,1.72,.51,calcario);
+    for (const y of [.19,1.64]) p.caixa(1.29*s,y,8.55,.53,.31,.7,pedra);
+    for (const y of [1.04,3.52,8.54,10.07]) p.caixa(2*s,y,8,.66,.18,.74,calcario);
+    p.caixa(s*3.09,3.68,6.62,1.24,3.8,.28,trave);
+    p.caixa(s*3.09,3.68,6.8,.93,3.58,.14,anil);
+    for (const y of [2.05,5.3]) p.caixa(s*3.09,y,6.91,.92,.074,.09,ouro);
+    for(const t of lados) p.caixa(s*3.09,3.8,6.91,.096,1.54,.07,ouro,t*.44);
+    p.rocha(s*3.09,3.8,7,.19,.19,.11,ouro);
+    hera(p,s*3.94,5.88,6.72,4,43+s);
+    hera(p,s*2,8.16,8.29,s===1?2:3.4,5+s);
+    for (const t of lados) {
+      p.viga(0,13.17,6+t*1.66,s*1.66,11.77,6+t*1.66,.22,trave);
+      p.viga(s*2.72,13.46,6+t*2.72,s*1.49,15.06,6+t*1.49,.126,ouro);
+      p.viga(s*1.49,15.06,6+t*1.49,0,20.1,6,.126,ouro);
+    }
+  }
+  for(let i=0;i<3;i++) p.caixa(0,.065-i*.056,8.87+i*.32,3.42+i*.47,.16,.5,0xae9781);
+}
+
+function mansarda(p,x,y,z,cor) {
+  p.caixa(x,y,z,1.88,1.49,1.91,cal);
+  p.oitao(x,y+.74,z,1.88,1.1,1.91,cal);
+  p.caixa(x,y,z+.98,1.06,1.22,.13,trave);
+  p.caixa(x,y,z+1.06,.85,.98,.06,janela);
+  p.caixa(x,y,z+1.1,.078,1,.034,madeira);
+  p.caixa(x,y,z+1.1,.87,.09,.034,madeira);
+  for(const s of lados) {
+    p.caixa(x+s*.89,y,z+.99,.16,1.56,.16,madeira);
+    p.caixa(x+s*.59,y+1.22,z,1.8,.16,2.4,cor,-s*.82,0,0,TELHA);
+    p.caixa(x+s*.59,y+1.22,z+1.2,1.93,.19,.18,trave,-s*.82);
+  }
+  p.caixa(x,y-.61,z+1.16,2,.19,.48,madeira);
+}
+
 function casa(p,w,d,y,cor,portada,especial=false) {
   const h=w*0.5, a=w/2, b=d/2;
   p.colisor(0,0,w+0.12,d+0.12);
@@ -95,6 +164,17 @@ function casa(p,w,d,y,cor,portada,especial=false) {
   }
   p.caixa(0,y>4?2.99:0.7,b,w,0.21,0.18,madeira);
   porta(p,b,portada);
+  if(p.perto) {
+    for (const s of lados) {
+      p.viga(s*(a-.18),y-1.4,b+.06,s*(a-1.4),y,b+.06,.16,madeira);
+      p.viga(s*.95,y,b+.06,s*(a-1.48),y+h*.38,b+.06,.15,madeira);
+      p.caixa(s*1.22,y*.5,b+.055,.15,y,.14,trave);
+      if (y>4) p.viga(s*.13,3,b+.08,s*1.22,y-.02,b+.08,.136,madeira);
+      for(let i=0;i<5;i++) p.caixa(s*a,.25+i*.415,b,i%2?.51:.71,.38,i%2?.66:.44,0x988678);
+    }
+    hera(p,-a+.43,y-.15,b+.16,2.6,Math.floor(w*63+y));
+    if (w>=8 || h>3.65) p.local(0,0,0,PI/2,()=>mansarda(p,0,y+h*.44,w*.23,cor));
+  }
   p.local(0,0,-b,PI,()=>{
     p.caixa(0,y/2,0,0.19,y,0.19,madeira);
     p.caixa(0,y>4?2.99:0.7,0,w,0.21,0.18,madeira);
@@ -148,6 +228,7 @@ function capela(p) {
   p.caixa(0,20.84,6,0.14,1.62,0.14,ouro);
   p.caixa(0,21.02,6,1.06,0.14,0.14,ouro);
   porta(p,8.16,madeira);
+  if (p.perto) ornamentos(p);
   p.cilindro(0,5.8,8.19,1.54,0.22,trave,1.54,PI/2,16);
   p.cilindro(0,5.8,8.33,1.33,0.13,janela,1.33,PI/2,16);
   for(let i=0;i<6;i++) p.caixa(0,5.8,8.44,0.1,2.8,0.1,madeira,i*PI/6);
@@ -165,6 +246,13 @@ function barril(p,x,z) {
 function banca(p,cor) {
   p.colisor(0,0,4.2,2.2);
   p.caixa(0,0.49,0.49,4,0.98,1.1,madeira);
+  if (p.perto) {
+    for(let i=-6;i<=6;i++) p.caixa(i*.305,.51,1.07,.29,.94,.084,ripas);
+    for(const s of lados) {
+      p.caixa(0,.46+s*.34,1.14,4.1,.116,.1,trave);
+      barril(p,s*1.62,-.37);
+    }
+  }
   p.caixa(0,0.95,0.49,4.25,0.16,1.28,ripas);
   for(const s of lados) {
     for(const t of lados) p.caixa(s*1.94,1.52,t*0.91,0.12,3.2,0.12,trave);
@@ -172,7 +260,7 @@ function banca(p,cor) {
   }
   for(let i=-4; i<=4; i++) {
     const tecido = i%2 ? 0xf7db9b : cor;
-    for(const s of lados) p.caixa(i*0.51,3.04,s*0.69,0.51,0.095,1.55,tecido,0,s*0.45);
+    for(const s of lados) p.caixa(i*0.51,3.04,s*0.69,0.51,0.095,1.55,tecido,0,s*0.45,0,TECIDO);
     p.caixa(i*0.51,2.58,1.39,0.51,0.29,0.068,tecido);
     p.rocha(i*0.51,2.44,1.39,0.29,0.16,0.06,tecido);
   }
@@ -284,30 +372,50 @@ function haste(p) {
   p.cilindro(0.81,3.35,0,0.33,0.24,ferro,0,0,4);
 }
 
+// Bordas baixas, ramos e grupos de folhas quebram o contorno das copas.
 function arvore(p,altura,semente) {
-  const rng=mulberry32(semente);
+  const rng=mulberry32(semente), folhas=mulberry32(semente+38);
   p.colisor(0,0,0.68,0.68);
-  p.cilindro(0,altura*0.32,0,0.49,altura*0.72,madeira,0.2);
-  for(let i=0;i<9;i++) {
-    const a=i*2.4, r=1.5+rng()*1.25;
-    const x=r*Math.cos(a), z=r*Math.sin(a), y=altura*(0.66+0.29*rng());
-    p.viga(0,altura*0.42,0,x,y,z,0.25,madeira);
-    p.rocha(x,y,z,2.3,1.5+rng(),2.34,[0x799339,0x607f38,0x9aa840][i%3],a);
+  p.cilindro(0,altura*.3,0,.51,altura*.68,madeira,.18);
+  const verde=[0x507138,0x6d913d,0x89a53e,0xa3b843];
+  for(let i=0;i<12;i++) {
+    const a=i*2.4, r=i>8?rng():1.45+rng()*1.5;
+    const x=r*Math.cos(a), z=r*Math.sin(a), y=altura*((i>8?.96:.65)+.2*rng());
+    p.viga(0,altura*.38,0,x,y,z,.217,madeira);
+    p.rocha(x,y,z,2,1.43+rng()*.53,2,verde[i>8?2:1],a);
+    if(!p.perto) continue;
+    for(let k=0;k<14;k++) {
+      const b=k*2.4+a, h=folhas()*2.7-1.25;
+      const d=(1.85+folhas()*.44)*Math.sqrt(1-h*h/2.42);
+      const u=x+Math.sin(b)*d, v=z+Math.cos(b)*d;
+      const cor=verde[Math.floor((h+1.25)*.97+folhas())];
+      p.rocha(u,y+h,v,.74+folhas()*.43,.53+folhas()*.37,.81,cor,b);
+      for(let t=0;t<3;t++) p.rocha(u+folhas()*1.6-.8,y+h+folhas()-.55,v+folhas()*1.6-.8,
+        .4,.25,.36,cor,b+t);
+    }
   }
-  if(p.perto) for(let i=0;i<18;i++){
-    const a=i*2.4,r=0.55+rng()*0.76;
-    p.rocha(r*Math.cos(a),0.24,r*Math.sin(a),0.48,0.4,0.44,i%2?0x657e35:0x597031,a);
+  if(p.perto) for(let i=0;i<11;i++){
+    const a=i*2.4, r=.98+rng()*.82;
+    p.viga(0,.86,0,Math.cos(a)*r,-.12,Math.sin(a)*r,.29,madeira);
+    p.rocha(r*Math.cos(a),.22,r*Math.sin(a),.55,.43,.52,verde[i%3],a);
   }
 }
 
 function jardim(p,n) {
   if (!p.perto) return;
   const rng = mulberry32(n*73);
+  const cores=[0xffcf4a,0xffead3,0xb78cdb,0xf24d52];
   for (let i=0;i<n;i++) {
-    const x=(i-n/2)*0.44, z=rng()-0.5;
-    p.rocha(x,0.21,z,0.66,0.24+0.51*rng(),0.46,i%2?0x617729:0x738940,rng()*PI);
-    for(let j=0;j<3;j++) {
-      p.rocha(x+rng()*0.51,0.43+0.18*rng(),z+0.21,0.087,0.14,0.09,j===0?0xffbc31:0xbd91ba);
+    const x=(i-n/2)*.44, z=rng()-.5;
+    p.rocha(x,.13,z,.61,.27+rng()*.17,.52,i%2?0x426225:0x608039,rng()*PI);
+    p.rocha(x,.04,.59,.32,.15,.25,i%2?0x897767:0x72614e,rng()*PI);
+    for(let j=0;j<7;j++) {
+      const u=x+rng()*.64-.32, v=z+.55*rng(),h=.29+rng()*.37;
+      p.rocha(u,h*.46,v,.127,h*.61,.14,j%2?0x5d8b35:0x97ac3e);
+      if(j%3===0) continue;
+      const cor=cores[(i+Math.floor(j/3))%4];
+      p.rocha(u,h,v,.091,.088,.096,cor);
+      p.rocha(u,h+.079,v,.052,.046,.053,0xffce54);
     }
   }
 }
@@ -325,8 +433,13 @@ function bandeiras(p,largura) {
     p.viga(x,altura(i),0,x+d,altura(i+1),0,0.041,trave);
     const cor=[anil,0xb85c2d,0xd5a540,musgo][i%4];
     const y=(altura(i)+altura(i+1))/2;
-    p.caixa(x+d/2,y-0.16,0,d*0.73,0.38,0.032,cor);
-    p.caixa(x+d/2,y-0.34,0,d*0.51,d*0.51,0.034,cor,PI/4);
+    p.caixa(x+d/2,y-0.16,0,d*0.73,0.38,0.032,cor,0,0,0,TECIDO);
+    p.caixa(x+d/2,y-0.34,0,d*0.51,d*0.51,0.022,cor,PI/4,0,0,TECIDO);
+    if (p.perto) for (const t of lados) {
+      p.caixa(x+d/2,y-.05,.021*t,d*.71,.023,.009,cal);
+      p.caixa(x+d/2,y-.257,.022*t,.156,.156,.012,cal,PI/4);
+      p.caixa(x+d/2,y-.257,.03*t,.093,.093,.01,cor,PI/4);
+    }
   }
 }
 
@@ -372,7 +485,7 @@ export function valeClaro(mundo, chunk, grupo, lod, centro) {
   const { x, z } = centro;
   if (chunk.x0 > x+45 || chunk.x0+chunk.size <= x-45 ||
       chunk.z0 > z+45 || chunk.z0+chunk.size <= z-60) return;
-  const p = new Construcao(mundo,chunk,grupo,lod);
+  const p = new Construcao(mundo,chunk,grupo,lod,materiais);
   const em = (dx,dz,rot,fn) => p.colocar(x+dx,z+dz,rot,fn);
   em(-6.4,-23,0.32,capela);
   casas.forEach(([dx,dz,rot,w,d,y,cor,porta],i)=>{
@@ -385,7 +498,7 @@ export function valeClaro(mundo, chunk, grupo, lod, centro) {
   em(13,-57,-0.23,moinho);
   em(-0.8,15.3,0.06,p=>bandeiras(p,13.7));
   em(-14.6,-11.1,-0.85,p=>bandeiras(p,9.4));
-  for(const [x,z,a,n] of [[-10.4,5.3,1.7,6],[-8.6,14.1,1.85,9],[8,14.3,1.22,8],
+  for(const [x,z,a,n] of [[-5.1,13.4,1.03,10],[5.6,12.77,-1.36,9],[-10.4,5.3,1.7,6],[-8.6,14.1,1.85,9],[8,14.3,1.22,8],
     [-8,22.4,1.8,9],[8.1,24,1.34,8],[14.5,9,0.2,11],[-14,7.8,0.66,8],
     [-7.9,-15,0.36,5],[-1.2,-17,0.3,6],[7.3,-8.3,-0.35,5],[-17,-2.1,0,10]]) {
     em(x,z,a,p=>jardim(p,n));

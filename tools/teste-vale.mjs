@@ -20,7 +20,8 @@ function montar(size) {
       for (const malha of lotes) {
         const g = malha.geometry;
         assert(malha.userData.ownGeo);
-        for (const a of [g.attributes.position, g.attributes.color, g.index]) {
+        if (malha.castShadow) assert.equal(g.attributes.superficie.count,g.attributes.position.count);
+        for (const a of [...Object.values(g.attributes), g.index]) {
           assert(a.array.every(Number.isFinite));
           hash.update(a.array);
         }

@@ -1,8 +1,10 @@
 // Peças locais com frente em +Z. Cada chunk reúne as peças em até duas malhas,
 // uma opaca e outra para vidros iluminados, brasas e chamas.
 import * as T from 'three';
+import { acabamento, TABUA, TELHA, CAL } from './superficies.js';
 
 const opaco = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.91, flatShading: true });
+opaco.onBeforeCompile = acabamento;
 const aceso = new T.MeshBasicMaterial({ vertexColors: true });
 const cubo = new T.BoxGeometry();
 const pedra = new T.IcosahedronGeometry(1, 0);
@@ -13,11 +15,12 @@ prisma.setAttribute('position', new T.Float32BufferAttribute([
 prisma.setIndex([0,1,2, 3,5,4, 0,2,5, 0,5,3, 2,1,4, 2,4,5, 0,3,4, 0,4,1]);
 const cilindros = new Map();
 const vertical = new T.Vector3(0, 1, 0);
-const lote = () => ({ pos: [], cor: [], idx: [] });
+const lote = () => ({ pos: [], cor: [], sup: [], idx: [] });
 export const luz = (hex, intensidade = 1.4) => new T.Color(hex).multiplyScalar(intensidade);
 
 export class Construcao {
-  constructor(mundo, chunk, grupo, lod) {
+  constructor(mundo, chunk, grupo, lod, materiais) {
+    this.materiais = materiais;
     this.mundo = mundo;
     this.chunk = chunk;
     this.grupo = grupo;
@@ -59,12 +62,30 @@ export class Construcao {
     lampada.position.set(x,y,z).applyMatrix4(this.origem);
     this.grupo.add(lampada);
   }
-  peca(geo, x,y,z, w,h,d, cor) {
+  peca(geo, x,y,z, w,h,d, cor, tipo = this.materiais?.get(cor) ?? CAL) {
     const lote = cor.isColor ? this.brilho : this.opaco;
     const tinta = this.cor.set(cor);
     const m = this.matriz.compose(this.p.set(x,y,z), this.giro, this.escala.set(w,h,d)).premultiply(this.origem);
     const pos = geo.attributes.position, base = lote.pos.length / 3;
+    const normal = geo.attributes.normal;
+    const dx = m.elements[12] % 13, dy = m.elements[14] % 17;
     for (let i=0; i<pos.count; i++) {
+      if (lote === this.opaco) {
+        const px = pos.getX(i)*w, py = pos.getY(i)*h, pz = pos.getZ(i)*d;
+        const topo = normal && Math.abs(normal.getY(i)) > .8;
+        const lado = normal && Math.abs(normal.getX(i)) > .8;
+        let u = lado ? pz : px, v = topo ? pz : py;
+        if (geo !== cubo && geo.attributes.uv && !topo) {
+          u = geo.attributes.uv.getX(i)*Math.PI*2*w;
+          v = py;
+        } else if (geo === cubo && tipo === TELHA && topo) {
+          u = pz;
+          v = px;
+        } else if (tipo === TABUA && (topo ? d : h) > (lado ? d : w)) {
+          [u,v] = [v,u];
+        }
+        lote.sup.push(u+dx,v+dy,tipo);
+      }
       const v = this.p.fromBufferAttribute(pos,i).applyMatrix4(m);
       lote.pos.push(v.x,v.y,v.z);
       lote.cor.push(tinta.r,tinta.g,tinta.b);
@@ -76,9 +97,9 @@ export class Construcao {
       for (let i=0; i<pos.count; i++) lote.idx.push(base+i);
     }
   }
-  caixa(x,y,z, w,h,d, cor, rz=0, rx=0, ry=0) {
+  caixa(x,y,z, w,h,d, cor, rz=0, rx=0, ry=0, tipo) {
     this.giro.setFromEuler(this.euler.set(rx, ry, rz, 'YXZ'));
-    this.peca(cubo, x,y,z, w,h,d, cor);
+    this.peca(cubo, x,y,z, w,h,d, cor, tipo);
   }
   oitao(x,y,z, w,h,d, cor) {
     this.giro.identity();
@@ -86,7 +107,7 @@ export class Construcao {
   }
   rocha(x,y,z, rx,ry,rz, cor, giro=0) {
     this.giro.setFromEuler(this.euler.set(0,giro,0));
-    this.peca(pedra, x,y,z, rx,ry,rz, cor);
+    this.peca(pedra, x,y,z, rx,ry,rz, cor, 0);
   }
   cilindro(x,y,z, r,h, cor, topo=r, rx=0, lados=12) {
     const razao = topo / r, chave = lados + ':' + razao;
@@ -107,6 +128,7 @@ export class Construcao {
       geo.setAttribute('color', new T.Float32BufferAttribute(dados.cor,3));
       geo.setIndex(dados.idx);
       const solido = dados === this.opaco;
+      if (solido) geo.setAttribute('superficie', new T.Float32BufferAttribute(dados.sup,3));
       const malha = new T.Mesh(geo, solido ? opaco : aceso);
       malha.name = solido ? 'Construções' : 'Luzes da vila';
       malha.castShadow = solido && this.perto;

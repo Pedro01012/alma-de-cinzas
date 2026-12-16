@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Detalhes de Vale-Claro
+
+- Materiais em `realms/superficies.js`, vitrais, trepadeiras, floreiras e mansardas no lote da vila. Mesma fita azul e janela escura de Aveline.
+- Conferi a praça e testei os 52 colisores, as três saídas, a repetição da geometria e o descarte. O centro continua livre para o duelo.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Luz de Valdoria
 
 - Oclusão de contato antes do bloom no alto e ultra. `G.grade`, `G.renderPass` e `__dev` continuam disponíveis.

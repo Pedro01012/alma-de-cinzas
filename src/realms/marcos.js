@@ -1,10 +1,12 @@
 // Marcos de Valdoria. Cada conjunto pertence ao chunk da sua origem.
 import { Construcao, luz } from './construcao.js';
+import { PEDRA } from './superficies.js';
 import { mulberry32 } from '../util.js';
 
 const PI = Math.PI;
 const cinza = 0x655d60, basalto = 0x3c3944, aco = 0x262736, ferro = 0x221f27;
 const cobre = 0xa56742, brasa = luz(0xff8126, 2.6), chama = luz(0xffc264, 3.1);
+const materiais = new Map([[cinza,PEDRA], [basalto,PEDRA]]);
 const lados = [-1,1];
 
 function estandarte(p,x,y,z,escala) {
@@ -161,7 +163,7 @@ export function marcos(mundo,chunk,grupo,lod,locais) {
   for(const [local,rotacao,fn] of [[locais.fortaleza,0,fortaleza],[locais.circulo,Math.atan2(130,60),circulo]]) {
     const {x,z}=local;
     if(x<chunk.x0 || x>=chunk.x0+chunk.size || z<chunk.z0 || z>=chunk.z0+chunk.size) continue;
-    const p=new Construcao(mundo,chunk,grupo,lod);
+    const p=new Construcao(mundo,chunk,grupo,lod,materiais);
     p.colocar(x,z,rotacao,fn);
     p.concluir();
   }
