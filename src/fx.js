@@ -98,6 +98,57 @@ class Trail {
   dispose() { G.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
+// ---------------------------------------------------------------- cristais de gelo (InstancedMesh): crescem do chão, ficam um tempo e encolhem
+const _d = new THREE.Object3D(); _d.rotation.order = 'YXZ';
+const _m0 = new THREE.Matrix4().makeScale(0, 0, 0);
+class Crystals {
+  constructor(scene, n = 96) {
+    const geo = new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0.5, 0.6), new THREE.Vector2(0.001, 1)], 6);      // prisma hexagonal com ponta de pirâmide (cristal)
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0.0, emissive: 0x2a7ad8, emissiveIntensity: 0.7, transparent: true, opacity: 0.88, flatShading: true });
+    this.n = n; this.cur = 0; this.live = 0; this.st = [];
+    this.mesh = new THREE.InstancedMesh(geo, mat, n); this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const c = new THREE.Color();
+    for (let i = 0; i < n; i++) { this.mesh.setMatrixAt(i, _m0); this.mesh.setColorAt(i, c.setRGB(0.2 + rnd() * 0.16, 0.56 + rnd() * 0.16, 1)); this.st.push({ on: false, x: 0, y: 0, z: 0, h: 1, w: 0.3, tx: 0, tz: 0, ry: 0, age: 0, delay: 0, hold: 1 }); }
+    scene.add(this.mesh);
+  }
+  // cristal de altura h e largura w em (x,y,z); inclinado (tx,tz), girado ry; nasce depois de `delay` s e fica `hold` s
+  add(x, y, z, h, w, tx, tz, ry, delay, hold) {
+    const c = this.st[this.cur]; this.cur = (this.cur + 1) % this.n;          // se o pool estiver cheio, reaproveita o mais antigo
+    if (!c.on) this.live++;
+    c.on = true; c.x = x; c.y = y; c.z = z; c.h = h; c.w = w; c.tx = tx; c.tz = tz; c.ry = ry; c.age = 0; c.delay = delay; c.hold = hold;
+  }
+  update(dt) {
+    if (this.live <= 0) return;
+    for (let i = 0; i < this.n; i++) {
+      const c = this.st[i]; if (!c.on) continue;
+      c.age += dt; const u = c.age - c.delay;
+      if (u >= c.hold + 0.4) { c.on = false; this.live--; this.mesh.setMatrixAt(i, _m0); continue; }
+      let s = 0;
+      if (u > 0) { const g = Math.min(1, u / 0.14) - 1, k = Math.max(0, (u - c.hold) / 0.4); s = (1 + 2.6 * g * g * g + 1.6 * g * g) * (1 - k * k); }      // surge com um pequeno excesso e encolhe no fim
+      _d.position.set(c.x, c.y, c.z); _d.rotation.set(c.tx, c.ry, c.tz); _d.scale.set(c.w * s, c.h * s, c.w * s); _d.updateMatrix(); this.mesh.setMatrixAt(i, _d.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// casca de gelo em volta de um corpo congelado
+class Shells {
+  constructor(scene, n = 8) {
+    const geo = new THREE.IcosahedronGeometry(1, 1), mat = new THREE.MeshStandardMaterial({ color: 0x7ec0ff, roughness: 0.15, metalness: 0, emissive: 0x2a7ad8, emissiveIntensity: 0.55, transparent: true, opacity: 0.5, flatShading: true, depthWrite: false });
+    this.items = []; for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, mat); m.visible = false; m.renderOrder = 8; scene.add(m); this.items.push({ mesh: m, e: null, t: 0 }); }
+  }
+  acquire(e) { for (const it of this.items) if (!it.e) { it.e = e; it.t = 0; it.mesh.visible = true; return it; } return null; }
+  release(it) { if (it) { it.e = null; it.mesh.visible = false; } }
+  update(dt) {
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i], e = it.e; if (!e) continue;
+      if (!e.alive || e.st.freeze <= 0) { this.release(it); continue; }
+      it.t += dt; const g = Math.min(1, it.t / 0.18) - 1, k = 1 + 2.6 * g * g * g + 1.6 * g * g;
+      it.mesh.position.set(e.pos.x, e.pos.y + e.height * 0.5, e.pos.z); it.mesh.scale.set(e.radius * 1.75 * k, e.height * 0.58 * k, e.radius * 1.75 * k);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- gerente
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _s = new THREE.Vector2();
 export class Fx {
@@ -105,6 +156,7 @@ export class Fx {
     this.sparks = new Pool(640, true); this.dust = new Pool(320, false);
     scene.add(this.sparks.pts); scene.add(this.dust.pts);
     this.trails = [];
+    this.crystals = new Crystals(scene); this.shells = new Shells(scene);
   }
   // faíscas em cone ao redor da direção (dx,dy,dz) (unitária); cor HDR (>1 faz o bloom brilhar)
   spark(x, y, z, dx, dy, dz, n, speed, r, g, b, size = 0.07) {
@@ -126,6 +178,7 @@ export class Fx {
       case 'aparar': this.flash(x, y, z, 1.25, 1.0, 1.5, 2.2); this.spark(x, y, z, bx, 0.3, bz, 22, 8.5, 2.2, 3.0, 4.0, 0.09); break;
       case 'terra': this.puff(x, y, z, 7, 0.45, 0.36, 0.26, 0.5, 1.6, 0.5); break;
       case 'fogo': this.flash(x, y, z, 0.8, 2.4, 1.0, 0.3); this.spark(x, y, z, bx * 0.3, 0.9, bz * 0.3, 16, 5.5, 2.8, 1.0, 0.25, 0.1); this.puff(x, y, z, 3, 0.16, 0.13, 0.11, 0.5, 0.9, 0.4); break;
+      case 'gelo': this.flash(x, y, z, 0.8, 1.0, 1.8, 2.6); this.spark(x, y, z, bx * 0.3, 0.8, bz * 0.3, 14, 5, 1.2, 2.0, 3.0, 0.06); this.puff(x, y, z, 3, 0.75, 0.9, 1.0, 0.4, 0.8, 0.4); break;
       default: // carne / armadura leve
         this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
         this.puff(x, y, z, 3, 0.5, 0.18, 0.14, 0.3, 1.0, 0.45);
@@ -153,6 +206,24 @@ export class Fx {
     this.puff(x, y, z, 10, 0.16, 0.14, 0.12, 0.9, 2.2, 0.5);
     for (let i = 0; i < 12; i++) this.sparks.emit(x + sgn() * R * 0.5, y + rnd() * 0.3, z + sgn() * R * 0.5, sgn() * 0.5, 1.5 + rnd() * 1.5, sgn() * 0.5, 0.5 + rnd() * 0.5, 0.35, 0.05, 2.6, 0.9, 0.2, 0.9, -1, 1);
   }
+  // ---- gelo ----
+  // brilho de geada em volta de um corpo (frio): (x,y,z) = pés
+  frost(x, y, z, r, h) { this.sparks.emit(x + sgn() * r, y + rnd() * h, z + sgn() * r, sgn() * 0.15, 0.3, sgn() * 0.15, 0.6, 0.05, 0.02, 1.4, 2.0, 2.8, 0.9, -0.2, 1); }
+  // o gelo se parte (golpe pesado) ou derrete: estilhaços, neblina e um clarão
+  shatter(x, y, z, r, h, burst = true) {
+    for (let i = 0; i < (burst ? 34 : 10); i++) this.sparks.emit(x + sgn() * r, y + rnd() * h, z + sgn() * r, sgn() * 5, 1 + rnd() * 4, sgn() * 5, 0.4 + rnd() * 0.4, 0.07 + rnd() * 0.05, 0.0, 1.3, 2.1, 3.0, 1, 9, 1.4);
+    this.puff(x, y + h * 0.5, z, burst ? 8 : 4, 0.8, 0.92, 1.0, 0.7, 1.4, 0.45);
+    if (burst) this.flash(x, y + h * 0.5, z, 1.6, 1.2, 1.9, 2.8);
+  }
+  // neblina fria e brilho de geada rente ao chão num ponto da frente da onda de gelo
+  iceMist(x, y, z) {
+    this.dust.emit(x + sgn() * 0.3, y + 0.15, z + sgn() * 0.3, sgn() * 0.5, 0.4 + rnd() * 0.6, sgn() * 0.5, 0.7 + rnd() * 0.5, 0.5, 1.5 + rnd() * 1.2, 0.78, 0.9, 1.0, 0.34, -0.3, 1.5);
+    this.sparks.emit(x + sgn() * 0.4, y + 0.2 + rnd() * 0.5, z + sgn() * 0.4, sgn() * 0.5, 0.6 + rnd() * 1.2, sgn() * 0.5, 0.5 + rnd() * 0.4, 0.06, 0.0, 1.5, 2.2, 3.0, 1, 0.5, 1.2);
+  }
+  // casca de gelo seguindo `e` enquanto e.st.freeze > 0 (devolve o identificador para releaseShell)
+  iceShell(e) { return this.shells.acquire(e); }
+  releaseShell(it) { this.shells.release(it); }
+
   // faíscas que se juntam num ponto (preparação de um poder): r,g,b = cor
   charge(x, y, z, r, g, b) {
     const ox = sgn() * 0.4, oy = sgn() * 0.4, oz = sgn() * 0.4;
@@ -179,7 +250,7 @@ export class Fx {
   }
   update(dt) {
     if (G.renderer && G.camera) { G.renderer.getDrawingBufferSize(_s); const sc = _s.y / (2 * Math.tan(THREE.MathUtils.degToRad(G.camera.fov) / 2)); this.sparks.u.uScale.value = this.dust.u.uScale.value = sc; }
-    this.sparks.update(dt); this.dust.update(dt);
+    this.sparks.update(dt); this.dust.update(dt); this.crystals.update(dt); this.shells.update(dt);
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const T = this.trails[i];
       if (T.owner !== T.rig.equipped) T.live = false;               // arma trocada ou personagem removido

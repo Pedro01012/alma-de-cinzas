@@ -69,6 +69,8 @@ const CSS = `
 #ui .fb b{display:block;height:5px;background:rgba(8,8,12,.72);border:1px solid rgba(216,192,138,.55);box-shadow:0 1px 4px #000a}
 #ui .fb b i{display:block;height:100%;background:linear-gradient(#e85a5e,#a3181f)}
 #ui .fb.stun b i{background:linear-gradient(#cdeaff,#5aa0e0)}
+#ui .fb.ice b{border-color:rgba(160,220,255,.9);box-shadow:0 0 7px #8fd8ffcc}
+#ui .fb.ice b i{background:linear-gradient(#f2fbff,#74bdf5)}
 #ui .fb em{display:none;margin-top:3px;font-style:normal;font-size:10px;letter-spacing:.14em;text-align:center;text-transform:uppercase;text-shadow:0 1px 3px #000;white-space:nowrap}
 #ui .fb.lock em{display:block}
 #ui .fb.lock::before{content:'';position:absolute;left:50%;top:-17px;width:8px;height:8px;margin-left:-6px;border:2px solid #f0d78a;transform:rotate(45deg);box-shadow:0 0 8px #f0d78a99}
@@ -77,7 +79,7 @@ const CSS = `
 
 const KEYS = [
   ['W A S D', 'mover'], ['Shift', 'correr'], ['Espaço', 'rolar'], ['Shift + Espaço', 'pular'],
-  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q', 'poder: fogo'], ['1 – 6', 'trocar de arma'], ['Esc', 'pausa'],
+  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q  R', 'poderes: fogo · gelo'], ['1 – 6', 'trocar de arma'], ['Esc', 'pausa'],
 ];
 
 const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -137,11 +139,12 @@ export class Hud {
       _v.set(e.pos.x, e.pos.y + e.height + 0.32, e.pos.z).project(cam);
       if (_v.z > 1 || Math.abs(_v.x) > 1.08 || Math.abs(_v.y) > 1.08) continue;
       let f = this.fb[n];
-      if (!f) { const el = document.createElement('div'); el.className = 'fb off'; el.innerHTML = '<b><i></i></b><em></em>'; this.foesEl.appendChild(el); f = this.fb[n] = { el, i: el.firstChild.firstChild, em: el.lastChild, x: 0, y: 0, hp: -1, stun: null, lock: null, nome: '', on: false }; }
+      if (!f) { const el = document.createElement('div'); el.className = 'fb off'; el.innerHTML = '<b><i></i></b><em></em>'; this.foesEl.appendChild(el); f = this.fb[n] = { el, i: el.firstChild.firstChild, em: el.lastChild, x: 0, y: 0, hp: -1, stun: null, ice: null, lock: null, nome: '', on: false }; }
       const x = Math.round((_v.x * 0.5 + 0.5) * w), y = Math.round((-_v.y * 0.5 + 0.5) * h);
       if (x !== f.x || y !== f.y) { f.x = x; f.y = y; f.el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
       const hp = Math.round(e.hp / e.maxHp * 100); if (hp !== f.hp) { f.hp = hp; f.i.style.width = hp + '%'; }
       if (f.stun !== e.stunned) { f.stun = e.stunned; f.el.classList.toggle('stun', e.stunned); }
+      const ice = e.st.freeze > 0; if (f.ice !== ice) { f.ice = ice; f.el.classList.toggle('ice', ice); }
       const lk = e === lock; if (f.lock !== lk) { f.lock = lk; f.el.classList.toggle('lock', lk); }
       if (lk && f.nome !== e.nome) { f.nome = e.nome; f.em.textContent = e.nome; }
       if (!f.on) { f.on = true; f.el.classList.remove('off'); }

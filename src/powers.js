@@ -5,7 +5,7 @@
 // Dano: sempre por G.combat.power(...) (pacote com `kind`); estados alterados por status.js. Sem alocação por quadro.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { clamp } from './util.js';
+import { clamp, angDiff, mulberry32 } from './util.js';
 import { compileKF, R, Lf, E, Hp, Sp } from './anim.js';
 import { Projectiles } from './proj.js';
 import { afflict } from './status.js';
@@ -21,8 +21,15 @@ export const PODERES = {
       K(0.25, { sR: R(1.5, 0.05), eR: E(0.1), sL: Lf(1.4, -0.3), eL: E(0.3), spine: Sp(0.3, 0.3), hips: Sp(0, 0.2), hz: 0.3, hR: Hp(0.55), hL: Hp(-0.35) }, 'in2'),
       K(0.4, {}, 'out2')],
   },
+  gelo: {
+    id: 'gelo', nome: 'Geada de Aelindra', desc: 'Uma onda de cristais: congela quem está perto e deixa os distantes lentos.', tecla: 'KeyR', botao: 'B', custo: 30, recarga: 2.5, cor: [1.3, 2.1, 3.2], css: '#8fd8ff', dur: 0.86, rel: 0.32,
+    kf: [                                                                      // ergue a arma com as duas mãos e crava no chão
+      K(0.2, { sR: R(3.0, 0.2), eR: E(1.2), sL: Lf(2.6, -0.2), eL: E(1.2), spine: Sp(-0.45), hips: Sp(-0.1), hz: -0.1, hR: Hp(-0.35), hL: Hp(0.35) }, 'io'),
+      K(0.32, { sR: R(0.8, 0.1), eR: E(0.25), sL: Lf(0.9, 0.1), eL: E(0.3), spine: Sp(0.75), hips: Sp(0.3), hz: 0.35, hy: -0.22, hR: Hp(0.7), hL: Hp(-0.5) }, 'in2'),
+      K(0.52, { spine: Sp(0.8) }, 'out2')],
+  },
 };
-export const ORDEM = ['fogo'];                                    // ordem na interface (Q R F C V)
+export const ORDEM = ['fogo', 'gelo'];                                    // ordem na interface (Q R F C V)
 
 // gesto compilado para cada arma (a pose "pronto" muda de arma para arma)
 const clips = new Map();
@@ -32,6 +39,8 @@ export function castClip(p, w) {
   return c;
 }
 
+const rnd = mulberry32(4242);                                    // só para efeitos e enfeites (a posição dos cristais não afeta o jogo)
+const ICE = { reach: 9.5, half: 0.55, speed: 18, dmg: 20, freezeR: 6.5, freezeT: 2.2, chillT: 3.5 };      // onda de gelo: alcance (m), meio ângulo (rad), velocidade (m/s)
 const _o = new THREE.Vector3(), _a = new THREE.Vector3();
 // ponta da arma (ou a mão, se não houver) em coordenadas de mundo
 function tipOf(rig, out) {
@@ -43,9 +52,10 @@ function tipOf(rig, out) {
 export class Powers {
   constructor() {
     this.proj = new Projectiles((p, t, x, y, z) => this._impact(p, t, x, y, z), (p, dt) => this._fly(p, dt));
+    this.waves = []; for (let i = 0; i < 3; i++) this.waves.push({ on: false, att: null, ox: 0, oy: 0, oz: 0, a: 0, t: 0, f: 0, hit: [] });      // ondas de gelo em curso (reaproveitadas)
   }
-  update(dt) { this.proj.update(dt); }
-  clear() { this.proj.clear(); }
+  update(dt) { this.proj.update(dt); this._waves(dt); }
+  clear() { this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } }
 
   // faíscas na ponta da arma enquanto o gesto se prepara
   charge(id, c) {
@@ -56,6 +66,7 @@ export class Powers {
   release(id, c) {
     switch (id) {
       case 'fogo': return this._fogo(c);
+      case 'gelo': return this._gelo(c);
     }
   }
 
@@ -84,6 +95,58 @@ export class Powers {
       const il = 1 / (d || 1), k = 1 - 0.45 * clamp(d / R_, 0, 1);
       const res = G.combat.power(att, t, p.o.dmg * k, 'fire', 1.2, t.pos.x, t.pos.y + t.height * 0.55, t.pos.z, dx * il, dz * il);
       if (res && t.alive) afflict(t, 'burn', 4, 6 * k);
+    }
+  }
+
+  // ---------------------------------------------------------------- Geada de Aelindra
+  // onda em leque à frente do cavaleiro: cristais brotam do chão acompanhando a frente; quem ela alcança leva dano de gelo e
+  // fica congelado (perto) ou lento (longe). A onda fica em `waves` e avança em `_waves`.
+  _gelo(c) {
+    const t = c.castTarget; let a = c.yaw;
+    if (t && t.alive) a = Math.atan2(t.pos.x - c.pos.x, t.pos.z - c.pos.z);
+    let w = null; for (const q of this.waves) if (!q.on) { w = q; break; }
+    if (!w) w = this.waves[0];
+    w.on = true; w.att = c; w.ox = c.pos.x; w.oy = c.pos.y; w.oz = c.pos.z; w.a = a; w.t = 0; w.f = 0; w.hit.length = 0;
+    const fx = G.fx, cr = fx && fx.crystals;
+    if (cr) for (let d = 1.4; d < ICE.reach + 0.6; d += 1.25) {                                      // fileiras de cristais, cada vez maiores e mais abertas
+      const n = clamp(Math.round(2 * ICE.half * d / 1.35), 1, 9);
+      for (let i = 0; i < n; i++) {
+        const dd = d + (rnd() - 0.5) * 0.7, off = n > 1 ? ((i + 0.5) / n * 2 - 1) * ICE.half + (rnd() - 0.5) * 0.12 : 0, an = a + off;
+        const x = w.ox + Math.sin(an) * dd, z = w.oz + Math.cos(an) * dd;
+        cr.add(x, G.world.height(x, z) - 0.06, z, 0.8 + 0.12 * dd + rnd() * 0.75, 0.32 + rnd() * 0.26, 0.12 + rnd() * 0.3, (rnd() - 0.5) * 0.5, an + (rnd() - 0.5) * 0.7, dd / ICE.speed, 1.2 + rnd() * 0.5);
+      }
+    }
+    if (fx) {
+      tipOf(c.rig, _o);
+      fx.flash(_o.x, _o.y, _o.z, 1.2, 1.4, 2.4, 3.4);
+      fx.spark(c.pos.x + Math.sin(a) * 0.9, c.pos.y + 0.15, c.pos.z + Math.cos(a) * 0.9, Math.sin(a), 0.5, Math.cos(a), 16, 5, 1.3, 2.2, 3.2, 0.07);
+      fx.puff(c.pos.x + Math.sin(a) * 1.2, c.pos.y + 0.2, c.pos.z + Math.cos(a) * 1.2, 8, 0.78, 0.9, 1.0, 0.8, 1.8, 0.4);
+    }
+    if (G.camRig) G.camRig.shake(0.3);
+  }
+  _waves(dt) {
+    const fx = G.fx;
+    for (let k = 0; k < this.waves.length; k++) {
+      const w = this.waves[k]; if (!w.on) continue;
+      const f0 = w.f; w.t += dt; w.f = Math.min(ICE.reach, ICE.speed * w.t);
+      if (fx) {                                                                                      // neblina e brilho na frente da onda
+        const n = Math.min(6, Math.ceil((w.f - f0) * (0.35 + 0.5 * w.f)));
+        for (let i = 0; i < n; i++) {
+          const d = f0 + rnd() * (w.f - f0 + 0.2), an = w.a + (rnd() * 2 - 1) * ICE.half, x = w.ox + Math.sin(an) * d, z = w.oz + Math.cos(an) * d;
+          fx.iceMist(x, G.world.height(x, z), z);
+        }
+      }
+      const list = G.combat.foes(w.att);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i]; if (!e || !e.alive || w.hit.indexOf(e) >= 0) continue;
+        const dx = e.pos.x - w.ox, dz = e.pos.z - w.oz, d = Math.hypot(dx, dz);
+        if (d - e.radius > w.f || Math.abs(e.pos.y - w.oy) > 3) continue;
+        if (Math.abs(angDiff(w.a, Math.atan2(dx, dz))) > ICE.half + Math.atan2(e.radius, Math.max(d, 0.6))) continue;
+        w.hit.push(e);
+        const il = 1 / (d || 1), res = G.combat.power(w.att, e, ICE.dmg, 'ice', 1.5, e.pos.x, e.pos.y + e.height * 0.5, e.pos.z, dx * il, dz * il);
+        if (res && e.alive) { if (d < ICE.freezeR) afflict(e, 'freeze', ICE.freezeT); else afflict(e, 'chill', ICE.chillT); }
+      }
+      if (w.f >= ICE.reach) w.on = false;
     }
   }
 

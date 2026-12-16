@@ -1,7 +1,7 @@
 // Inimigo humanoide de combate corpo a corpo: percepção, perseguição, ficha de ataque, golpes telegrafados, guarda com escudo,
 // poise, atordoamento, morte e corpo que afunda. O comportamento vem da ficha `cfg` (veja legion.js).
 // Contrato de entidade (docs/ARQUITETURA.md §9, usado por combat.js):
-//   { pos, vel, yaw, radius, height, team:'enemy', alive, aggro, stunned, st, timeK, takeHit(pkt) → 0|1|2|4, stun(t), wake(), hurtDot(d,tipo), update(dt) }
+//   { pos, vel, yaw, radius, height, team:'enemy', alive, aggro, stunned, st, timeK, takeHit(pkt) → 0|1|2|4, stun(t), stagger(t), wake(), hurtDot(d,tipo), update(dt) }
 // Sem alocações por quadro: vetores e tabelas temporários no módulo.
 import * as THREE from 'three';
 import { G } from '../state.js';
@@ -10,7 +10,7 @@ import { Rig } from '../rig.js';
 import { Animator, deathAnim, staggerAnim } from '../anim.js';
 import { stepBody, BODY } from '../body.js';
 import { getWeapon, equip, unequip } from '../weapons.js';
-import { newStatus, tickStatus } from '../status.js';
+import { newStatus, tickStatus, clearStatus, thaw } from '../status.js';
 
 let SERIAL = 0;
 const STAG = staggerAnim(), DEATH = [deathAnim('fall'), deathAnim('collapse')];      // animações compiladas uma vez e compartilhadas
@@ -58,6 +58,8 @@ export class Enemy {
     this._staggerFor(t);
     this.rig.flash(0.3, 0.5, 0.8, 0.25);
   }
+  // interrompe o que faz (golpe, guarda, ficha de ataque) e cambaleia por t s, sem ficar aberto a golpe crítico (≠ stun)
+  stagger(t) { if (this.alive) this._staggerFor(t); }
   _staggerFor(t) {
     this.guarding = false; this._drop(); this.m = null;
     if (this.state !== 'stagger') { this.an.stopMove(); this.an.mspeed = 1; this.an.playOvr(STAG, 1, true); this._go('stagger'); this.stagDur = t; }
@@ -196,6 +198,10 @@ export class Enemy {
     const c = this.cfg, att = P.from, toAtt = Math.atan2(att.pos.x - this.pos.x, att.pos.z - this.pos.z);
     let dmg = P.dmg, blocked = false;
     const rs = c.res && c.res[P.kind]; if (rs !== undefined) dmg *= rs;                 // resistências da ficha (`res: { fire: 0.5, phys: 0.2 … }`)
+    if (this.st.freeze > 0 && P.kind === 'phys') {                                    // congelado: golpe leve vale ×1,5; golpe pesado (stagger ≥ 3) estilhaça o gelo (×2,4 no total)
+      dmg *= 1.5;
+      if (P.stagger >= 3) { dmg *= 1.6; thaw(this, true); }
+    }
     if (this.guarding && !P.pierceGuard && Math.abs(angDiff(this.yaw, toAtt)) <= c.guardArc * 0.5) {
       if (P.guardBreak || this.guardStam < dmg * c.guardCost) {                  // guarda quebrada: leva o golpe e fica aberto
         this.guarding = false; this.guardStam = c.guardStam * 0.5; this.guardCool = 1.3; dmg *= 0.7;
@@ -227,6 +233,7 @@ export class Enemy {
     if (this.hp <= 0) this.die(null);
   }
   die(P) {
+    clearStatus(this);
     this.alive = false; this.aggro = false; this.hp = 0; this.guarding = false; this._drop(); this.m = null; this.deadT = 0; this.state = 'dead';
     this.an.stopMove(); this.an.mspeed = 1; this.an.playOvr(DEATH[this.rnd() < 0.5 ? 0 : 1], 1, true);
     if (P) { this.vel.x += P.nx * 2.4; this.vel.z += P.nz * 2.4; }
@@ -244,7 +251,7 @@ export class Enemy {
     }
   }
   dispose() {
-    G.scene.remove(this.rig.root); unequip(this.rig); this.rig.dispose();
+    clearStatus(this); G.scene.remove(this.rig.root); unequip(this.rig); this.rig.dispose();
     if (G.combat) G.combat.remove(this);
   }
 
