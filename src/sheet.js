@@ -78,7 +78,7 @@ function show(cells, opts = {}) {
   limpar(); layout = opts;
   for (const c0 of cells) {
     const c = { ...opts, ...c0 }; const kit = c.kit || 'knight';
-    const rig = new Rig(kit); rig.root.visible = false; scene.add(rig.root);
+    const rig = new Rig(kit); rig.root.visible = false; scene.add(rig.root); if (rig.cape) rig.cape.useArgs = true;   // personagem parado: a corrida vira vento virtual na capa
     const an = new Animator(rig); an.t = 0;
     let w = null; if (c.weapon) { w = getWeapon(c.weapon); equip(rig, c.weapon); an.setReady(w.ready, w.readyMask); if (rig.equipped.grip2) an.grip = 1; }
     const r = { rig, an, w, c, texto: '' }; rigs.push(r);

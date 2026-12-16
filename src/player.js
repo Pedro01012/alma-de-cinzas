@@ -31,6 +31,7 @@ export class Player {
     this.spawn = { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0 };
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = this.spawn.yaw;
     this.rig = new Rig('knight'); this.rig.root.name = 'jogador'; G.scene.add(this.rig.root);
+    if (this.rig.cape) this.rig.cape.ground = (x, z) => G.world.height(x, z);        // a capa repousa no chão quando o cavaleiro cai
     this.an = new Animator(this.rig);
     this.rollC = rollAnim(); this.deathC = deathAnim('fall');
     // recursos

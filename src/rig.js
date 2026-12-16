@@ -335,46 +335,130 @@ function kitGeo(name) {
   geoCache.set(name, g); return g;
 }
 
-// ---------- capa ----------
+// ---------- capa: tecido simulado em espaço de mundo ----------
+// Verlet com passo variável + restrições de distância (estrutura, largura e dobra) + arrasto do ar na normal do tecido (a capa abre ao correr) +
+// colisão com esferas do corpo e com o chão. A fileira de cima é presa aos ombros; sem alocação por quadro.
+const _cm = new THREE.Matrix4(), _cv = new THREE.Vector3();
+// esferas do corpo: [articulação, x, y, z, raio] no espaço local da articulação (m, antes da escala do rig)
+const CAPE_BODY = [['spine', 0, 0.40, -0.02, 0.15], ['spine', 0, 0.18, -0.02, 0.17], ['hips', 0, 0.02, -0.01, 0.19],
+  ['hR', 0, -0.20, -0.01, 0.13], ['hL', 0, -0.20, -0.01, 0.13], ['hR', 0, -0.38, -0.01, 0.115], ['hL', 0, -0.38, -0.01, 0.115],
+  ['kR', 0, -0.20, 0, 0.095], ['kL', 0, -0.20, 0, 0.095]];
+let capeSeed = 1;
 class Cape {
-  constructor(spec, parent, width = 0.5, len = 0.95) {
-    this.rows = 7; this.cols = 4; this.width = width; this.len = len; this.spec = spec;
-    const geo = new THREE.BufferGeometry(); const n = this.rows * this.cols;
-    this.pos = new Float32Array(n * 3); const colA = new Float32Array(n * 3), idx = [];
+  constructor(spec, rig, width = 0.5, len = 0.95) {
+    this.rig = rig; this.rows = 9; this.cols = 5; this.width = width; this.len = len; this.spec = spec;
+    const R = this.rows, C = this.cols, n = R * C;
+    this.pos = new Float32Array(n * 3);                          // posição no espaço local da raiz (é o que vai para a malha)
+    this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3);   // mundo: atual e anterior
+    this.anc = new Float32Array(C * 3);                          // âncoras nos ombros (mundo)
+    this.sph = new Float32Array(CAPE_BODY.length * 4);           // esferas do corpo (mundo): x, y, z, raio
+    this.cen = new THREE.Vector3(); this.ready = false; this.dtPrev = 1 / 60;
+    this.t = (capeSeed++ * 3.7) % 10;                            // fase do vento: determinística
+    this.useArgs = false;                                        // true = usa a velocidade passada em update() como vento (folha de contato, onde o personagem não sai do lugar)
+    this.ground = null;                                          // (x, z) => altura do chão; o dono (jogador) define
+    const geo = new THREE.BufferGeometry(); const colA = new Float32Array(n * 3), idx = [];
     const c0 = col(spec.c[1]), c1 = col(spec.c[0]), ct = col(spec.trim || '#fff'), tmp = new THREE.Color();
-    for (let r = 0; r < this.rows; r++) for (let q = 0; q < this.cols; q++) {
-      const i = r * this.cols + q, t = r / (this.rows - 1);
-      tmp.copy(c0).lerp(c1, t); if (spec.trim && r >= this.rows - 1) tmp.copy(ct);
-      const edge = (q === 0 || q === this.cols - 1) ? 0.9 : 1.0;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = r * C + c, t = r / (R - 1);
+      tmp.copy(c0).lerp(c1, t); if (spec.trim && r >= R - 1) tmp.copy(ct);
+      const edge = (c === 0 || c === C - 1) ? 0.9 : 1.0;
       colA[i * 3] = tmp.r * edge; colA[i * 3 + 1] = tmp.g * edge; colA[i * 3 + 2] = tmp.b * edge;
     }
-    for (let r = 0; r < this.rows - 1; r++) for (let q = 0; q < this.cols - 1; q++) { const a = r * this.cols + q, b = a + 1, c = a + this.cols, d = c + 1; idx.push(a, c, b, b, c, d); }
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.setIndex(idx);
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -0.4), 1.6);
+    for (let r = 0; r < R - 1; r++) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, d, b, b, d, e); }
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.setIndex(idx);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, -0.4), 2.2);
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
     rimify(this.mat);
-    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.castShadow = true; this.mesh.frustumCulled = false; parent.add(this.mesh);
-    this.lag = []; for (let r = 0; r < this.rows; r++) this.lag.push([0, 0, 0]);
-    this.t = Math.random() * 10;
+    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.castShadow = true; this.mesh.frustumCulled = false; rig.root.add(this.mesh);
   }
-  update(dt, vx, vz, vy, lean) {
-    // vx, vz: velocidade local (x direita do mundo local, z frente); acompanha o tronco
-    this.t += dt;
-    const n = this.rows, W = this.width, Ln = this.len;
-    for (let r = 0; r < n; r++) {
-      const k = r / (n - 1), f = k * k;
-      const tx = -vx * 0.06 * f, tz = -vz * 0.12 * f - 0.05 * f - lean * 0.2 * k, ty = vy * 0.03 * f;
-      const L = this.lag[r], a = 1 - Math.exp(-(9 - 5 * k) * dt);
-      L[0] += (tx - L[0]) * a; L[1] += (ty - L[1]) * a; L[2] += (tz - L[2]) * a;
-      for (let q = 0; q < this.cols; q++) {
-        const u = q / (this.cols - 1) - 0.5, i = r * this.cols + q;
-        const flutter = Math.sin(this.t * 3.1 + k * 4 + u * 5) * 0.025 * f * (1 + Math.min(1, Math.abs(vz) * 0.15));
-        const spread = 1 + k * 0.28;
-        this.pos[i * 3] = u * W * spread + L[0] + flutter * 0.5;
-        this.pos[i * 3 + 1] = 0.5 - k * Ln + L[1];
-        this.pos[i * 3 + 2] = -0.13 - k * 0.07 + L[2] - Math.abs(u) * 0.02 * k + flutter;
+  // âncoras (ombros) e esferas do corpo em coordenadas de mundo, a partir das articulações já posicionadas
+  _frame(S) {
+    const j = this.rig.j, C = this.cols, W = this.width, sm = j.spine.matrixWorld;
+    for (let c = 0; c < C; c++) {
+      _cv.set((c / (C - 1) - 0.5) * W, 0.5, -0.13).applyMatrix4(sm);
+      this.anc[c * 3] = _cv.x; this.anc[c * 3 + 1] = _cv.y; this.anc[c * 3 + 2] = _cv.z;
+    }
+    for (let k = 0; k < CAPE_BODY.length; k++) {
+      const b = CAPE_BODY[k]; _cv.set(b[1], b[2], b[3]).applyMatrix4(j[b[0]].matrixWorld);
+      this.sph[k * 4] = _cv.x; this.sph[k * 4 + 1] = _cv.y; this.sph[k * 4 + 2] = _cv.z; this.sph[k * 4 + 3] = (b[4] + 0.02) * S;
+    }
+  }
+  // pendura a capa reta atrás do corpo e a assenta
+  _reset(S) {
+    const R = this.rows, C = this.cols, p = this.p, q = this.q, e = this.rig.root.matrixWorld.elements;
+    const bx = -e[8], bz = -e[10], bl = Math.hypot(bx, bz) || 1;       // "para trás" do personagem (eixo Z local negativo), no plano do chão
+    const seg = this.len / (R - 1) * S;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = (r * C + c) * 3, u = c / (C - 1) - 0.5, k = r / (R - 1), sp = 1 + k * 0.28;
+      const lat = u * this.width * (sp - 1) * S;                          // a capa alarga para baixo: desloca ao longo do eixo X local
+      p[i] = this.anc[c * 3] + bx / bl * 0.05 * r * S + lat * e[0];
+      p[i + 1] = this.anc[c * 3 + 1] - r * seg;
+      p[i + 2] = this.anc[c * 3 + 2] + bz / bl * 0.05 * r * S + lat * e[2];
+      q[i] = p[i]; q[i + 1] = p[i + 1]; q[i + 2] = p[i + 2];
+    }
+    for (let it = 0; it < 24; it++) this._solve(S, it >= 20);
+    for (let i = 0; i < p.length; i++) this.q[i] = p[i];
+    this.ready = true;
+  }
+  _link(a, b, rest, wa, wb) {
+    const p = this.p, ia = a * 3, ib = b * 3, dx = p[ib] - p[ia], dy = p[ib + 1] - p[ia + 1], dz = p[ib + 2] - p[ia + 2];
+    const l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-6) return;
+    const f = (l - rest) / l; p[ia] += dx * f * wa; p[ia + 1] += dy * f * wa; p[ia + 2] += dz * f * wa; p[ib] -= dx * f * wb; p[ib + 1] -= dy * f * wb; p[ib + 2] -= dz * f * wb;
+  }
+  // uma passada de restrições + colisões (a fileira 0 é fixa nas âncoras)
+  _solve(S, collide) {
+    const R = this.rows, C = this.cols, p = this.p, seg = this.len / (R - 1) * S;
+    for (let c = 0; c < C; c++) { const i = c * 3; p[i] = this.anc[i]; p[i + 1] = this.anc[i + 1]; p[i + 2] = this.anc[i + 2]; }
+    for (let r = 0; r < R - 1; r++) for (let c = 0; c < C; c++) this._link(r * C + c, (r + 1) * C + c, seg, r === 0 ? 0 : 0.5, r === 0 ? 1 : 0.5);                 // estrutura (comprimento)
+    for (let r = 1; r < R; r++) { const rest = this.width * (1 + 0.28 * r / (R - 1)) / (C - 1) * S; for (let c = 0; c < C - 1; c++) this._link(r * C + c, r * C + c + 1, rest, 0.5, 0.5); }  // largura
+    for (let r = 0; r < R - 2; r++) for (let c = 0; c < C; c++) this._link(r * C + c, (r + 2) * C + c, seg * 2 * 0.985, r === 0 ? 0 : 0.15, r === 0 ? 0.3 : 0.15); // dobra (evita quinas)
+    if (!collide) return;
+    const sph = this.sph, ns = CAPE_BODY.length, gy0 = this.rig.root.position.y + 0.55 * S;
+    for (let r = 1; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = (r * C + c) * 3;
+      for (let k = 0; k < ns; k++) {
+        const dx = p[i] - sph[k * 4], dy = p[i + 1] - sph[k * 4 + 1], dz = p[i + 2] - sph[k * 4 + 2], rr = sph[k * 4 + 3], d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1e-4, f = rr / d; p[i] = sph[k * 4] + dx * f; p[i + 1] = sph[k * 4 + 1] + dy * f; p[i + 2] = sph[k * 4 + 2] + dz * f; }
+      }
+      if (this.ground && p[i + 1] < gy0) { const gy = this.ground(p[i], p[i + 2]) + 0.03; if (p[i + 1] < gy) { p[i + 1] = gy; this.q[i] += (p[i] - this.q[i]) * 0.5; this.q[i + 2] += (p[i + 2] - this.q[i + 2]) * 0.5; } }  // chão com atrito
+    }
+  }
+  update(dt, vx, vz, vy) {
+    // vx, vz, vy: velocidade no espaço local do personagem (x esquerda, z frente) — só usadas com useArgs (a física real usa o movimento de mundo)
+    if (!(dt > 0)) return;
+    const rig = this.rig, root = rig.root;
+    const S = rig.scale, R = this.rows, C = this.cols, p = this.p, q = this.q;
+    dt = Math.min(dt, 1 / 30); this.t += dt;
+    root.updateWorldMatrix(true, true);
+    this._frame(S);
+    const ox = this.cen.x, oy = this.cen.y, oz = this.cen.z;
+    this.cen.set(this.anc[6], this.anc[7], this.anc[8]);                 // âncora central
+    if (!this.ready || Math.hypot(this.cen.x - ox, this.cen.y - oy, this.cen.z - oz) > 2 * S) this._reset(S);
+    // ar: vento suave + (opcional) vento virtual de uma corrida em que o personagem não sai do lugar
+    const t = this.t, e = root.matrixWorld.elements;
+    let wx = Math.sin(t * 0.9) * 0.45 + Math.sin(t * 2.3) * 0.2, wy = 0, wz = Math.cos(t * 0.7) * 0.35;
+    if (this.useArgs) { wx -= vx * e[0] + vy * e[4] + vz * e[8]; wy -= vx * e[1] + vy * e[5] + vz * e[9]; wz -= vx * e[2] + vy * e[6] + vz * e[10]; }
+    const g = 9.8 * S, kn = 3.2, kt = 0.3, damp = Math.pow(0.994, dt * 60), ratio = dt / this.dtPrev, idt = 1 / this.dtPrev;
+    for (let r = 1; r < R; r++) {
+      const rU = (r - 1) * C, rD = Math.min(R - 1, r + 1) * C;
+      for (let c = 0; c < C; c++) {
+        const i = (r * C + c) * 3, a = (rU + c) * 3, b = (rD + c) * 3, cl = (r * C + Math.max(0, c - 1)) * 3, cr = (r * C + Math.min(C - 1, c + 1)) * 3;
+        const lx = p[b] - p[a], ly = p[b + 1] - p[a + 1], lz = p[b + 2] - p[a + 2], hx = p[cr] - p[cl], hy = p[cr + 1] - p[cl + 1], hz = p[cr + 2] - p[cl + 2];
+        let nx = hy * lz - hz * ly, ny = hz * lx - hx * lz, nz = hx * ly - hy * lx; const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        const fl = Math.sin(t * 3.1 + r * 0.9 + c * 1.7) * 0.3 * (r / (R - 1));
+        const vxp = (p[i] - q[i]) * idt, vyp = (p[i + 1] - q[i + 1]) * idt, vzp = (p[i + 2] - q[i + 2]) * idt;
+        const rx = clamp(wx + fl - vxp, -9, 9), ry = clamp(wy - vyp, -3.5, 3.5), rz = clamp(wz + fl * 0.5 - vzp, -9, 9), dn = rx * nx + ry * ny + rz * nz;   // ar relativo limitado: em queda livre a capa não vira paraquedas
+        const ax = kn * dn * nx + kt * (rx - dn * nx), ay = -g + kn * dn * ny + kt * (ry - dn * ny), az = kn * dn * nz + kt * (rz - dn * nz);
+        const nxp = p[i] + (p[i] - q[i]) * damp * ratio + ax * dt * dt, nyp = p[i + 1] + (p[i + 1] - q[i + 1]) * damp * ratio + ay * dt * dt, nzp = p[i + 2] + (p[i + 2] - q[i + 2]) * damp * ratio + az * dt * dt;
+        q[i] = p[i]; q[i + 1] = p[i + 1]; q[i + 2] = p[i + 2]; p[i] = nxp; p[i + 1] = nyp; p[i + 2] = nzp;
       }
     }
+    for (let it = 0; it < 5; it++) this._solve(S, it >= 2);
+    this.dtPrev = dt;
+    // mundo -> espaço local da raiz (a malha é filha da raiz)
+    _cm.copy(root.matrixWorld).invert();
+    const pos = this.pos;
+    for (let i = 0; i < R * C * 3; i += 3) { _cv.set(p[i], p[i + 1], p[i + 2]).applyMatrix4(_cm); pos[i] = _cv.x; pos[i + 1] = _cv.y; pos[i + 2] = _cv.z; }
     this.mesh.geometry.attributes.position.needsUpdate = true;
     this.mesh.geometry.computeVertexNormals();
   }
@@ -418,7 +502,7 @@ export class Rig {
         const mesh = new THREE.Mesh(gg[mk2], mat); mesh.castShadow = mk2 !== 'g'; mesh.receiveShadow = false; target.add(mesh); this.parts.push(mesh);
       }
     }
-    if (kit.cape) { this.cape = new Cape(kit.cape, this.j.spine, 0.46 * (kit.bulk || 1), kit.cape.torn ? 1.05 : 0.95); }
+    if (kit.cape) { this.cape = new Cape(kit.cape, this, 0.46 * (kit.bulk || 1), kit.cape.torn ? 1.05 : 0.95); }
     this.pose = makePose();
     this.vel = new THREE.Vector3(); this.flashT = 0; this.flashCol = new THREE.Color(1, 1, 1);
     this.ghost = !!opts.ghost; this.opacity = 1;
@@ -446,7 +530,7 @@ export class Rig {
     }
   }
   // movimento da capa (velocidade em espaço local do personagem)
-  updateCape(dt, vxLocal, vzLocal, vy, lean) { if (this.cape) this.cape.update(dt, vxLocal, vzLocal, vy, lean); }
+  updateCape(dt, vxLocal, vzLocal, vy) { if (this.cape) this.cape.update(dt, vxLocal, vzLocal, vy); }
   // IK do braço esquerdo: leva a mão até a 2ª empunhadura da arma de duas mãos (equipped.grip2 = {obj, z0, z1}); w = peso 0..1.
   // Chamar depois de apply() e de qualquer ajuste de raiz. Resolve ombro (X·Z·Y) e cotovelo em forma fechada, sem alocar.
   reachGrip(w = 1) {
