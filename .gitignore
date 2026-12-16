@@ -2,6 +2,8 @@ node_modules/
 # saída de build (gerada por `npm run build`)
 game/game.js
 game/game.js.map
+game/sheet.js
+game/sheet.js.map
 # capturas de teste e pacotes gerados
 dist/
 release/
