@@ -1,0 +1,164 @@
+// Efeitos visuais: partículas (faíscas, clarões, poeira) em pools fixos e trilhas de lâmina.
+// Sem alocação por quadro. Os números aleatórios usam uma semente fixa para as capturas de tela serem reproduzíveis.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { mulberry32 } from './util.js';
+
+const rnd = mulberry32(90210);
+const sgn = () => rnd() * 2 - 1;
+
+// ---------------------------------------------------------------- partículas (Points com tamanho em metros)
+const VS = `
+attribute float aSize; attribute vec4 aCol; varying vec4 vCol; uniform float uScale;
+void main() { vCol = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / max(0.1, -mv.z); }`;
+const FS = `
+varying vec4 vCol;
+void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = 1.0 - smoothstep(0.3, 1.0, d); if (a < 0.01) discard; gl_FragColor = vec4(vCol.rgb, vCol.a * a); }`;
+
+class Pool {
+  constructor(n, additive) {
+    this.n = n; this.i = 0; this.live = 0;
+    this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3);
+    this.life = new Float32Array(n); this.max = new Float32Array(n); this.s0 = new Float32Array(n); this.s1 = new Float32Array(n);
+    this.g = new Float32Array(n); this.drag = new Float32Array(n); this.c = new Float32Array(n * 4);
+    this.aCol = new Float32Array(n * 4); this.aSize = new Float32Array(n);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aCol', new THREE.BufferAttribute(this.aCol, 4).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(this.aSize, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    this.u = { uScale: { value: 800 } };
+    this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.u, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    this.pts = new THREE.Points(geo, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 10;
+  }
+  emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag) {
+    const k = this.i; this.i = (this.i + 1) % this.n;
+    this.p[k * 3] = x; this.p[k * 3 + 1] = y; this.p[k * 3 + 2] = z; this.v[k * 3] = vx; this.v[k * 3 + 1] = vy; this.v[k * 3 + 2] = vz;
+    this.life[k] = this.max[k] = life; this.s0[k] = s0; this.s1[k] = s1; this.g[k] = grav; this.drag[k] = drag;
+    this.c[k * 4] = r; this.c[k * 4 + 1] = g; this.c[k * 4 + 2] = b; this.c[k * 4 + 3] = a;
+    this.live++;
+  }
+  update(dt) {
+    if (this.live <= 0) return;
+    let act = 0; const n = this.n, p = this.p, v = this.v, c = this.c;
+    for (let k = 0; k < n; k++) {
+      let l = this.life[k]; if (l <= 0) continue;
+      l -= dt; this.life[k] = l;
+      if (l <= 0) { this.aSize[k] = 0; this.aCol[k * 4 + 3] = 0; continue; }
+      act++;
+      const u = 1 - l / this.max[k], d = Math.exp(-this.drag[k] * dt), i3 = k * 3, i4 = k * 4;
+      v[i3] *= d; v[i3 + 1] = v[i3 + 1] * d - this.g[k] * dt; v[i3 + 2] *= d;
+      p[i3] += v[i3] * dt; p[i3 + 1] += v[i3 + 1] * dt; p[i3 + 2] += v[i3 + 2] * dt;
+      this.aSize[k] = this.s0[k] + (this.s1[k] - this.s0[k]) * u;
+      const f = (1 - u) * (1 - u) * c[i4 + 3];
+      this.aCol[i4] = c[i4]; this.aCol[i4 + 1] = c[i4 + 1]; this.aCol[i4 + 2] = c[i4 + 2]; this.aCol[i4 + 3] = f;
+    }
+    this.live = act;
+    const g = this.pts.geometry.attributes; g.position.needsUpdate = g.aCol.needsUpdate = g.aSize.needsUpdate = true;
+  }
+}
+
+// ---------------------------------------------------------------- trilha de lâmina (fita entre a base e a ponta, desbotando com o tempo)
+const TRAIL_N = 20, TRAIL_LIFE = 0.2;
+const TRAIL_COLOR = { espada: [0.8, 0.92, 1.0], montante: [0.85, 0.9, 1.0], lanca: [0.85, 0.95, 1.0], adagas: [0.9, 0.95, 1.0], martelo: [1.0, 0.8, 0.5] };
+class Trail {
+  constructor(rig, owner, color) {
+    this.rig = rig; this.owner = owner; this.color = color; this.count = 0; this.live = false; this.quiet = 0;
+    this.s = new Float32Array(TRAIL_N * 6); this.age = new Float32Array(TRAIL_N);   // amostras: base xyz + ponta xyz; 0 = a mais nova
+    const pos = new Float32Array(TRAIL_N * 6), col = new Float32Array(TRAIL_N * 8), idx = [];
+    for (let i = 0; i < TRAIL_N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
+    geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); geo.setDrawRange(0, 0);
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; G.scene.add(this.mesh);
+  }
+  push(bx, by, bz, tx, ty, tz) {
+    if (this.quiet > 0.06) this.count = 0;                       // parou de desenhar há um tempo: começa uma fita nova, sem ligar à antiga
+    this.s.copyWithin(6, 0, (TRAIL_N - 1) * 6); this.age.copyWithin(1, 0, TRAIL_N - 1);
+    this.s[0] = bx; this.s[1] = by; this.s[2] = bz; this.s[3] = tx; this.s[4] = ty; this.s[5] = tz; this.age[0] = 0;
+    if (this.count < TRAIL_N) this.count++;
+    this.quiet = 0;
+  }
+  update(dt) {
+    if (!this.live) this.quiet += dt;
+    for (let i = 0; i < this.count; i++) this.age[i] += dt;
+    while (this.count > 0 && this.age[this.count - 1] > TRAIL_LIFE) this.count--;
+    const g = this.mesh.geometry, pos = g.attributes.position.array, col = g.attributes.color.array, c = this.color;
+    for (let i = 0; i < this.count; i++) {
+      const a = Math.pow(Math.max(0, 1 - this.age[i] / TRAIL_LIFE), 1.5), o = i * 6, q = i * 8;
+      pos[o] = this.s[o]; pos[o + 1] = this.s[o + 1]; pos[o + 2] = this.s[o + 2]; pos[o + 3] = this.s[o + 3]; pos[o + 4] = this.s[o + 4]; pos[o + 5] = this.s[o + 5];
+      col[q] = c[0]; col[q + 1] = c[1]; col[q + 2] = c[2]; col[q + 3] = a * 0.08;                           // base: quase transparente
+      col[q + 4] = c[0] * 1.15; col[q + 5] = c[1] * 1.15; col[q + 6] = c[2] * 1.15; col[q + 7] = a * 0.5;   // ponta: mais forte
+    }
+    g.setDrawRange(0, this.count >= 2 ? (this.count - 1) * 6 : 0);
+    g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true;
+  }
+  dispose() { G.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
+// ---------------------------------------------------------------- gerente
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _s = new THREE.Vector2();
+export class Fx {
+  constructor(scene) {
+    this.sparks = new Pool(640, true); this.dust = new Pool(320, false);
+    scene.add(this.sparks.pts); scene.add(this.dust.pts);
+    this.trails = [];
+  }
+  // faíscas em cone ao redor da direção (dx,dy,dz) (unitária); cor HDR (>1 faz o bloom brilhar)
+  spark(x, y, z, dx, dy, dz, n, speed, r, g, b, size = 0.07) {
+    for (let i = 0; i < n; i++) {
+      const s = speed * (0.45 + rnd() * 0.75), sp = 0.9;
+      this.sparks.emit(x, y, z, (dx + sgn() * sp) * s, (dy + sgn() * sp * 0.7) * s, (dz + sgn() * sp) * s, 0.22 + rnd() * 0.3, size * (0.7 + rnd() * 0.6), 0.0, r, g, b, 1, 9, 1.4);
+    }
+  }
+  // clarão do impacto (um ponto grande e curto)
+  flash(x, y, z, size, r, g, b) { this.sparks.emit(x, y, z, 0, 0, 0, 0.09, size, size * 0.25, r, g, b, 1, 0, 0); }
+  puff(x, y, z, n, r, g, b, size = 0.35, speed = 1.2, a = 0.4) {
+    for (let i = 0; i < n; i++) this.dust.emit(x + sgn() * 0.1, y + sgn() * 0.1, z + sgn() * 0.1, sgn() * speed, rnd() * speed * 0.8, sgn() * speed, 0.5 + rnd() * 0.5, size * 0.5, size * (1 + rnd()), r, g, b, a, -0.4, 2.5);
+  }
+  // pontos de impacto prontos. (dx,dz) = direção do golpe (do atacante para o alvo), unitária no plano.
+  hit(kind, x, y, z, dx, dz, power = 1) {
+    const bx = -dx * 0.7, bz = -dz * 0.7;                           // as faíscas voltam na direção do atacante
+    switch (kind) {
+      case 'aco': this.flash(x, y, z, 0.7, 1.4, 1.2, 0.8); this.spark(x, y, z, bx, 0.25, bz, 14, 7, 3.2, 2.2, 1.0, 0.08); break;
+      case 'aparar': this.flash(x, y, z, 1.25, 1.0, 1.5, 2.2); this.spark(x, y, z, bx, 0.3, bz, 22, 8.5, 2.2, 3.0, 4.0, 0.09); break;
+      case 'terra': this.puff(x, y, z, 7, 0.45, 0.36, 0.26, 0.5, 1.6, 0.5); break;
+      default: // carne / armadura leve
+        this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
+        this.puff(x, y, z, 3, 0.5, 0.18, 0.14, 0.3, 1.0, 0.45);
+    }
+  }
+  // trilha da lâmina: chamar a cada quadro, DEPOIS de posicionar o rig. `m` = golpe em curso (ou null); tA = tempo do golpe.
+  swing(rig, m, tA) {
+    const eq = rig.equipped; if (!eq || !eq.trails.length) return;
+    if (!eq.fx) eq.fx = eq.trails.map(() => null);
+    const on = !!(m && m.trail && tA >= m.trail[0] && tA <= m.trail[1]), side = (m && m.side) || 'R';
+    for (let i = 0; i < eq.trails.length; i++) {
+      const tr = eq.trails[i], act = on && side.indexOf(tr.hand) >= 0; let T = eq.fx[i];
+      if (act && !T) { T = eq.fx[i] = new Trail(rig, eq, eq.trailColor || TRAIL_COLOR[eq.id] || TRAIL_COLOR.espada); this.trails.push(T); }
+      if (!T) continue;
+      T.live = act;
+      if (act) {
+        tr.obj.updateWorldMatrix(true, false);
+        const b0 = tr.base ?? 0, t0 = tr.tip ?? tr.len ?? 0.8;                   // a fita cobre só o terço de fora da lâmina (parece um risco de luz, não uma folha)
+        _v.set(0, 0, b0 + (t0 - b0) * 0.3).applyMatrix4(tr.obj.matrixWorld); _w.set(0, 0, t0).applyMatrix4(tr.obj.matrixWorld);
+        T.push(_v.x, _v.y, _v.z, _w.x, _w.y, _w.z);
+      }
+    }
+  }
+  update(dt) {
+    if (G.renderer && G.camera) { G.renderer.getDrawingBufferSize(_s); const sc = _s.y / (2 * Math.tan(THREE.MathUtils.degToRad(G.camera.fov) / 2)); this.sparks.u.uScale.value = this.dust.u.uScale.value = sc; }
+    this.sparks.update(dt); this.dust.update(dt);
+    for (let i = this.trails.length - 1; i >= 0; i--) {
+      const T = this.trails[i];
+      if (T.owner !== T.rig.equipped) T.live = false;               // arma trocada ou personagem removido
+      T.update(dt);
+      if (!T.live && T.count === 0 && (T.owner !== T.rig.equipped || T.quiet > 1.5)) {
+        if (T.owner.fx) { const k = T.owner.fx.indexOf(T); if (k >= 0) T.owner.fx[k] = null; }
+        T.dispose(); this.trails.splice(i, 1);
+      }
+    }
+  }
+}

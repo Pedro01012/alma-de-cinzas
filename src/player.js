@@ -1,12 +1,13 @@
 // Jogador — controle em 3ª pessoa do cavaleiro: andar, correr, pular, rolar, golpes (leve / pesado / corrida / escudo), guarda, troca de arma.
 // Convenções: Y para cima; o personagem olha para +Z quando yaw = 0 (frente = (sin yaw, cos yaw)); o lado DIREITO do personagem é −X.
-// Aqui só existe o movimento e a máquina de estados; dano causado/recebido e efeitos ficam em combat.js/fx.js (marco M2).
+// A máquina de estados e o movimento ficam aqui; a regra de dano (setor de golpe, guarda, poise, hit-stop) fica em combat.js e os efeitos em fx.js.
 // Sem alocações por quadro: vetores temporários no módulo.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { clamp, damp, dampAngle } from './util.js';
+import { clamp, damp, dampAngle, angDiff } from './util.js';
 import { Rig } from './rig.js';
-import { Animator, rollAnim, deathAnim } from './anim.js';
+import { Animator, rollAnim, deathAnim, staggerAnim } from './anim.js';
+import { stepBody } from './body.js';
 import { getWeapon, equip } from './weapons.js';
 
 export const ARMAS = ['espada', 'montante', 'lanca', 'adagas', 'martelo', 'arco'];
@@ -19,9 +20,9 @@ export const T = {
   stamMax: 100, stamRegen: 26, stamDelay: 0.75, sprintCost: 9, jumpCost: 10, exhaustAt: 30,
   heavyHold: 0.18, comboGap: 0.55, buffer: 0.4, chargeMax: 1.2,
   hpMax: 100, essMax: 100, respawnAfter: 3.6,
+  parryWindow: 0.2, grace: 0.3, hurtDur: 0.5, essPerHit: 4,
 };
 
-const _n = new THREE.Vector3();
 // controles lidos a cada quadro (objeto reaproveitado)
 const C = { mx: 0, my: 0, sprint: false, jump: false, roll: false, block: false, atkHeld: false, lightTap: false, heavyStart: false, swap: -1, swapDir: 0, lock: false };
 const _mv = { x: 0, y: 0 };
@@ -31,9 +32,10 @@ export class Player {
     this.spawn = { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0 };
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = this.spawn.yaw;
     this.rig = new Rig('knight'); this.rig.root.name = 'jogador'; G.scene.add(this.rig.root);
+    this.team = 'player'; this.radius = T.radius; this.height = 1.85;      // contrato de entidade (docs/ARQUITETURA.md §9)
     if (this.rig.cape) this.rig.cape.ground = (x, z) => G.world.height(x, z);        // a capa repousa no chão quando o cavaleiro cai
     this.an = new Animator(this.rig);
-    this.rollC = rollAnim(); this.deathC = deathAnim('fall');
+    this.rollC = rollAnim(); this.deathC = deathAnim('fall'); this.staggerC = staggerAnim();
     // recursos
     this.maxHp = T.hpMax; this.hp = this.maxHp; this.maxStam = T.stamMax; this.stam = this.maxStam; this.maxEss = T.essMax; this.ess = this.maxEss;
     this.stamT = 0; this.exhausted = false; this.hurtT = 0; this.deadT = 0; this.invuln = false;
@@ -44,6 +46,9 @@ export class Player {
     // combate
     this.m = null; this.kind = ''; this.mspd = 1; this.combo = 0; this.comboT = 0; this.bufLight = 0; this.bufRoll = 0;
     this.atkArm = false; this.atkT = 0; this.chargeT = 0; this.charging = false; this.hitDone = false;
+    this.hitSet = []; this.multiT = 0; this.guardT = 0; this.graceT = 0; this.shocked = false;   // alvos já atingidos neste golpe; tempo de guarda; invulnerabilidade curta após dano
+    this.atkId = 0;                                                                                // contador de golpes (os inimigos reagem a cada golpe novo)
+    this.target = null;                                                                            // inimigo travado pela mira (Tab / botão do meio)
     this.weapons = ARMAS.slice(); this.weaponId = ''; this.w = null;
     this.setWeapon('espada');
     this.teleport(spawn.x, spawn.z, this.yaw);
@@ -62,6 +67,18 @@ export class Player {
     this.an.stopMove(); this.an.setHold(null, 0); this.an.holdW = 0;
     this.m = null; this.kind = ''; this.combo = 0; this.comboT = 0; this.charging = false;
     if (this.state === 'attack') this.state = 'free';
+  }
+  _pickTarget(camYaw) {
+    const cb = G.combat; if (!cb) return null;
+    return cb.nearest(this.pos.x, this.pos.z, camYaw, 28, 1.2) || cb.nearest(this.pos.x, this.pos.z, camYaw, 9, Math.PI);
+  }
+  // direção para onde o golpe deve sair: o alvo travado, ou (sem trava) um empurrãozinho para o inimigo mais próximo à frente
+  _aimYaw() {
+    const t = this.target, cb = G.combat;
+    if (t && t.alive) return Math.atan2(t.pos.x - this.pos.x, t.pos.z - this.pos.z);
+    if (!cb) return null;
+    const e = cb.nearest(this.pos.x, this.pos.z, this.moving ? Math.atan2(this.dirX, this.dirZ) : this.yaw, 4.2, 0.9);
+    return e ? Math.atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z) : null;
   }
   nextWeapon(d) { const i = this.weapons.indexOf(this.weaponId); this.setWeapon(this.weapons[(i + d + this.weapons.length) % this.weapons.length]); }
   get dead() { return this.state === 'dead'; }
@@ -113,6 +130,10 @@ export class Player {
     this.bufRoll = c.roll ? T.buffer : Math.max(0, this.bufRoll - dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.hurtT > 0) this.hurtT -= dt;
+    // trava de mira (Tab / botão do meio): primeiro o inimigo mais próximo dentro do cone da câmera, senão qualquer um bem perto
+    if (c.lock) this.target = this.target ? null : this._pickTarget(camYaw);
+    if (this.target && (!this.target.alive || this.state === 'dead' || (this.target.pos.x - this.pos.x) ** 2 + (this.target.pos.z - this.pos.z) ** 2 > 1000)) this.target = null;
+    if (G.camRig) G.camRig.lock = this.target;
     // troca de arma
     if ((c.swap >= 0 || c.swapDir) && this.state === 'free') {
       if (c.swap >= 0) { if (this.weapons[c.swap] && this.weapons[c.swap] !== this.weaponId) this.setWeapon(this.weapons[c.swap]); }
@@ -124,13 +145,15 @@ export class Player {
       case 'free': this._free(dt, c, camYaw); break;
       case 'roll': this._roll(dt, c); break;
       case 'attack': this._attack(dt, c); break;
+      case 'hurt': this._hurt(dt, c); break;
       case 'dead': this._dead(dt); break;
     }
     // suaviza a velocidade horizontal
     if (!this.direct) { this.vel.x = damp(this.vel.x, this.wx, this.k, dt); this.vel.z = damp(this.vel.z, this.wz, this.k, dt); }
     this._physics(dt);
     this._resources(dt);
-    this.invuln = this.state === 'roll' && this.stT >= T.inv[0] && this.stT <= T.inv[1];
+    if (this.graceT > 0) this.graceT -= dt;
+    this.invuln = (this.state === 'roll' && this.stT >= T.inv[0] && this.stT <= T.inv[1]) || this.graceT > 0;
     this.sync(dt);
   }
 
@@ -138,7 +161,9 @@ export class Player {
   _free(dt, c, camYaw) {
     const w = this.w, g = this.grounded;
     const hold = w.blockH || w.drawH;
+    const guardWas = this.guard;
     this.guard = !!hold && c.block && g && !this.exhausted && !w.ranged;
+    if (this.guard) this.guardT = guardWas ? this.guardT + dt : 0; else this.guardT = 99;
     this.aiming = !!w.ranged && c.block && g;
     this.sprinting = c.sprint && this.moving && g && !this.guard && !this.aiming && this.stam > 0 && !this.exhausted;
     let sp = (this.sprinting ? T.sprint : T.walk) * w.moveMul * this.waterK;
@@ -147,6 +172,7 @@ export class Player {
     this.k = g ? (this.moving ? T.accel : T.decel) : T.air;
     // para onde o corpo olha: guarda/mira → para onde a câmera olha; senão → para onde anda
     if (this.guard || this.aiming) this.yaw = dampAngle(this.yaw, camYaw, T.turn, dt);
+    else if (this.target && !this.sprinting) this.yaw = dampAngle(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z), T.turn, dt);
     else if (this.moving && g) this.yaw = dampAngle(this.yaw, Math.atan2(this.dirX, this.dirZ), T.turn, dt);
     // ações
     if (g && this.bufRoll > 0 && this.stam > 4) { this._startRoll(); return; }
@@ -190,6 +216,7 @@ export class Player {
     this.mspd = w.speedMul * (this.exhausted ? 0.8 : 1);
     this.an.play(m.c, this.mspd);
     this.m = m; this.kind = kind; this.state = 'attack'; this.chargeT = 0; this.charging = false; this.hitDone = false; this.stT = 0;
+    this.hitSet.length = 0; this.multiT = m.hit[0]; this.shocked = false; this.atkId++;
     this.sprinting = false; this.guard = false; this.comboT = 0;
     return true;
   }
@@ -210,8 +237,18 @@ export class Player {
       if (c.heavyStart && this.w.heavyC && this.kind === 'light' && this._startAttack('heavy')) return;     // leve → pesado
       if (this.kind === 'light' && this.bufLight > 0 && this.stam > 0) { this.combo++; this.bufLight = 0; if (this._startAttack('light')) return; }
     }
-    // virar para onde o jogador aponta (só antes do golpe sair)
-    if (tA < m.hit[0] - 0.08 && this.moving) this.yaw = dampAngle(this.yaw, Math.atan2(this.dirX, this.dirZ), 10, dt);
+    // janela de acerto: a regra de dano está em combat.js; golpes com `multi` (ciclone, redemoinho) limpam os alvos a cada intervalo
+    if (tA >= m.hit[0] && tA <= m.hit[1] && !this.charging && G.combat) {
+      if (m.multi && tA - this.multiT >= m.multi) { this.hitSet.length = 0; this.multiT = tA; }
+      const bonus = this.kind === 'heavy' ? 1 + 0.6 * Math.min(1, this.chargeT / T.chargeMax) : 1;      // segurar o pesado aumenta o dano
+      G.combat.melee(this, m, this.w.dano * bonus, this.hitSet);
+    }
+    // virar antes do golpe sair: para o alvo (travado ou à frente) ou, sem alvo, para onde o jogador aponta
+    if (tA < m.hit[0] - 0.08) {
+      const ay = this._aimYaw();
+      if (ay !== null) this.yaw = dampAngle(this.yaw, ay, 12, dt);
+      else if (this.moving) this.yaw = dampAngle(this.yaw, Math.atan2(this.dirX, this.dirZ), 10, dt);
+    }
     // avanço (lunge) logo antes da janela de acerto; fora disso, dá só um deslize de passos
     const a0 = Math.max(0, m.hit[0] - 0.2), a1 = m.hit[0] + 0.06;
     if (m.lunge && tA >= a0 && tA <= a1 && !this.charging) {
@@ -228,7 +265,48 @@ export class Player {
     this.state = 'free'; this.m = null; this.charging = false; this.an.mspeed = 1;
   }
 
-  // ---------------------------------------------------------------- dano e morte (versão mínima; o combate completo vem no M2)
+  // ---------------------------------------------------------------- dano recebido
+  // Pacote de dano vindo de combat.js. Devolve: 0 ignorado (morto ou invulnerável), 1 sofreu o golpe, 2 bloqueou, 3 aparou, 4 morreu.
+  takeHit(P) {
+    if (this.state === 'dead' || this.invuln) return 0;
+    const att = P.from, toAtt = Math.atan2(att.pos.x - this.pos.x, att.pos.z - this.pos.z), blk = this.w.block;
+    let dmg = P.dmg, strong = P.stagger >= 2;
+    // guarda: de frente para o atacante, dentro do arco da arma
+    if (this.guard && blk && blk.arc > 0 && !P.pierceGuard && Math.abs(angDiff(this.yaw, toAtt)) <= blk.arc / 2) {
+      if (this.guardT <= T.parryWindow) {                                       // aparar: sem dano, o atacante fica aberto
+        this.stam = Math.min(this.maxStam, this.stam + 6); this.graceT = 0.25;
+        if (att.stun) att.stun(1.3 + 0.2 * P.stagger);
+        this.an.hit(angDiff(this.yaw, toAtt), 0.25); this.vel.x -= Math.sin(toAtt) * 2.2; this.vel.z -= Math.cos(toAtt) * 2.2;
+        return 3;
+      }
+      const cost = dmg * blk.stam;
+      if (this.stam >= cost) {                                                  // bloqueio: absorve parte do dano e custa estamina
+        this.stam -= cost; this.stamT = T.stamDelay + 0.4;
+        this.hp = Math.max(1, this.hp - dmg * (1 - blk.absorb));
+        this.an.hit(angDiff(this.yaw, toAtt), 0.5); this.vel.x -= Math.sin(toAtt) * (1.8 + P.stagger * 0.7); this.vel.z -= Math.cos(toAtt) * (1.8 + P.stagger * 0.7);
+        this.graceT = 0.12; if (G.camRig) G.camRig.shake(0.18 + dmg / 80);
+        return 2;
+      }
+      this.stam = 0; this.exhausted = true; this.stamT = 1.4; strong = true;     // guarda quebrada: leva o golpe inteiro e cambaleia
+    }
+    const applied = this.damage(dmg, toAtt, strong ? 1.4 : 1);
+    if (!applied) return 0;
+    if (this.state === 'dead') return 4;
+    if (strong) this._stagger();
+    this.vel.x -= Math.sin(toAtt) * (1.5 + P.stagger * 0.8); this.vel.z -= Math.cos(toAtt) * (1.5 + P.stagger * 0.8); this.graceT = T.grace;
+    return 1;
+  }
+  // golpe forte sem guarda: interrompe tudo por um instante (dá para cancelar com rolagem no fim)
+  _stagger() {
+    this.state = 'hurt'; this.stT = 0; this.m = null; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false;
+    this.an.stopMove(); this.an.mspeed = 1; this.an.playOvr(this.staggerC, 1, false);
+  }
+  _hurt(dt) {
+    this.stT += dt; this.wx = this.wz = 0; this.k = 8;
+    if (this.stT > T.hurtDur * 0.55 && this.bufRoll > 0 && this.stam > 4) { this.an.clearOvr(); this._startRoll(); return; }
+    if (this.stT >= T.hurtDur) { this.state = 'free'; this.stT = 0; this.an.clearOvr(); }
+  }
+  // dano direto (queda, testes). Devolve true se o dano foi aplicado.
   damage(amount, fromYaw = 0, power = 1) {
     if (this.state === 'dead' || this.invuln || amount <= 0) return false;
     this.hp = Math.max(0, this.hp - amount); this.hurtT = 0.35;
@@ -239,7 +317,7 @@ export class Player {
     return true;
   }
   die() {
-    this.state = 'dead'; this.deadT = 0; this.guard = false; this.aiming = false; this.charging = false;
+    this.state = 'dead'; this.deadT = 0; this.target = null; this.guard = false; this.aiming = false; this.charging = false; this.m = null; this.graceT = 0;
     this.an.stopMove(); this.an.playOvr(this.deathC, 1, true);
     this.vel.x *= 0.4; this.vel.z *= 0.4;
   }
@@ -255,51 +333,15 @@ export class Player {
     this.rig.root.visible = true;
   }
 
-  // ---------------------------------------------------------------- física: gravidade, inclinação, água, colisores, limites do mundo
+  // ---------------------------------------------------------------- física (compartilhada com os inimigos: src/body.js)
   _physics(dt) {
-    const wd = G.world, p = this.pos, v = this.vel;
-    // inclinação: em terreno íngreme demais não sobe; desliza pela curva de nível
-    if (this.grounded) {
-      wd.normalAt(p.x, p.z, _n);
-      const tan = Math.hypot(_n.x, _n.z) / Math.max(_n.y, 1e-3);
-      if (tan > T.maxSlope) {
-        const l = Math.hypot(_n.x, _n.z) || 1, ux = -_n.x / l, uz = -_n.z / l;          // direção morro acima
-        const up = v.x * ux + v.z * uz; if (up > 0) { v.x -= ux * up; v.z -= uz * up; }
-      }
+    const impact = stepBody(this, dt, T);
+    if (impact > 0) {
+      this.landK = Math.max(this.landK, clamp((impact - 4) / 10, 0, 1));
+      if (impact > 11 && G.camRig) G.camRig.shake(0.3 + (impact - 11) * 0.05);
+      if (impact > 19) this.damage((impact - 19) * 6, this.yaw);
     }
-    // horizontal (com tentativa por eixo quando a água funda ou o limite do mundo bloqueia)
-    let nx = p.x + v.x * dt, nz = p.z + v.z * dt;
-    const d0 = wd.def.waterLevel - wd.height(p.x, p.z);
-    if (this._blocked(nx, nz, d0)) {
-      if (!this._blocked(nx, p.z, d0)) nz = p.z; else if (!this._blocked(p.x, nz, d0)) nx = p.x; else { nx = p.x; nz = p.z; }
-      if (nx === p.x) v.x = 0;
-      if (nz === p.z) v.z = 0;
-    }
-    p.x = nx; p.z = nz;
-    wd.resolve(p, T.radius);
-    // vertical
-    const gy = wd.height(p.x, p.z);
-    if (this.grounded) {
-      if (p.y - gy > T.dropFall) { this.grounded = false; v.y = 0; } else { p.y = gy; v.y = 0; }
-    }
-    if (!this.grounded) {
-      v.y -= T.grav * dt; p.y += v.y * dt;
-      if (p.y <= gy && v.y <= 0) {
-        const impact = -v.y; p.y = gy; v.y = 0; this.grounded = true;
-        this.landK = Math.max(this.landK, clamp((impact - 4) / 10, 0, 1));
-        if (impact > 11 && G.camRig) G.camRig.shake(0.3 + (impact - 11) * 0.05);
-        if (impact > 19) this.damage((impact - 19) * 6, this.yaw);
-      }
-    }
-    this.speed = Math.hypot(v.x, v.z);
-  }
-
-  // limite do mundo ou água funda demais (só bloqueia quando a nova posição é mais funda que a atual)
-  _blocked(x, z, d0) {
-    const wd = G.world, lim = wd.def.size - 8;
-    if (x > lim || x < -lim || z > lim || z < -lim) return true;
-    const d = wd.def.waterLevel - wd.height(x, z);
-    return d > T.deepWater && d > d0;
+    this.speed = Math.hypot(this.vel.x, this.vel.z);
   }
 
   // ---------------------------------------------------------------- estamina
@@ -323,5 +365,6 @@ export class Player {
     an.update(dt, { speed: Math.hypot(v.x, v.z), vF, vS, crouch: this.landK * 0.8, air: this.grounded ? 0 : 1, stride: 1 });
     this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw;
     this.rig.updateCape(dt, -vS, vF, v.y, an.pose.spine[0]);
+    if (G.fx) G.fx.swing(this.rig, this.state === 'attack' ? this.m : null, an.moveTime);
   }
 }

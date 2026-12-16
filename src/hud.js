@@ -3,6 +3,9 @@
 import { G } from './state.js';
 import { WEAPONS } from './weapons.js';
 import { ARMAS } from './player.js';
+import * as THREE from 'three';
+
+const _v = new THREE.Vector3();
 
 const CSS = `
 #ui{font-family:Georgia,'Times New Roman',serif;color:#eadfc6;user-select:none}
@@ -41,6 +44,15 @@ const CSS = `
 #ui .dead{background:radial-gradient(ellipse at 50% 50%,rgba(40,0,4,.15),rgba(10,0,2,.85));pointer-events:none}
 #ui .dead h2{color:#b31d26;letter-spacing:.42em;font-size:clamp(30px,5.4vw,78px)}
 #ui .dead p{opacity:.65;letter-spacing:.3em;text-transform:uppercase;margin-top:2vh;font-size:clamp(11px,1.2vw,16px)}
+#ui .foes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#ui .fb{position:absolute;left:0;top:0;width:70px;margin:-8px 0 0 -35px;will-change:transform}
+#ui .fb.off{display:none}
+#ui .fb b{display:block;height:5px;background:rgba(8,8,12,.72);border:1px solid rgba(216,192,138,.55);box-shadow:0 1px 4px #000a}
+#ui .fb b i{display:block;height:100%;background:linear-gradient(#e85a5e,#a3181f)}
+#ui .fb.stun b i{background:linear-gradient(#cdeaff,#5aa0e0)}
+#ui .fb em{display:none;margin-top:3px;font-style:normal;font-size:10px;letter-spacing:.14em;text-align:center;text-transform:uppercase;text-shadow:0 1px 3px #000;white-space:nowrap}
+#ui .fb.lock em{display:block}
+#ui .fb.lock::before{content:'';position:absolute;left:50%;top:-17px;width:8px;height:8px;margin-left:-6px;border:2px solid #f0d78a;transform:rotate(45deg);box-shadow:0 0 8px #f0d78a99}
 @keyframes pulso{0%,100%{opacity:.35}50%{opacity:1}}
 `;
 
@@ -56,6 +68,7 @@ export class Hud {
     root.innerHTML = `
       <div class="hud off">
         <div class="cross"></div>
+        <div class="foes"></div>
         <div class="bars">
           <div class="bar hp"><u></u><i></i></div>
           <div class="bar st"><u></u><i></i></div>
@@ -81,6 +94,7 @@ export class Hud {
     this.hp = q('.bar.hp'); this.st = q('.bar.st'); this.es = q('.bar.es');
     this.hpI = this.hp.querySelector('i'); this.hpU = this.hp.querySelector('u'); this.stI = this.st.querySelector('i'); this.stU = this.st.querySelector('u'); this.esI = this.es.querySelector('i');
     this.armN = q('.arm b'); this.armS = q('.arm span'); this.slots = root.querySelectorAll('.slots em');
+    this.foesEl = q('.foes'); this.fb = []; this.fbN = 0;
     this.onStart = null; this.onResume = null;
     this.title.addEventListener('click', () => { if (this.onStart) this.onStart(); });
     this.pauseEl.addEventListener('click', () => { if (this.onResume) this.onResume(); });
@@ -90,6 +104,29 @@ export class Hud {
   showPause(on) { this.show(this.pauseEl, on); }
   showHud(on) { this.show(this.hud, on); }
   _set(k, v, fn) { if (this.last[k] !== v) { this.last[k] = v; fn(v); } }
+  // barras de vida flutuantes dos inimigos em combate (até 8, a 30 m) e marca do alvo travado; chamar depois de a câmera se mover
+  foes(cam, list, lock) {
+    const p = G.player, w = this.root.clientWidth || innerWidth, h = this.root.clientHeight || innerHeight; let n = 0;
+    cam.updateMatrixWorld();
+    for (let i = 0; i < list.length && n < 8; i++) {
+      const e = list[i]; if (!e.alive || !(e.aggro || e === lock)) continue;
+      const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z; if (dx * dx + dz * dz > 900) continue;
+      _v.set(e.pos.x, e.pos.y + e.height + 0.32, e.pos.z).project(cam);
+      if (_v.z > 1 || Math.abs(_v.x) > 1.08 || Math.abs(_v.y) > 1.08) continue;
+      let f = this.fb[n];
+      if (!f) { const el = document.createElement('div'); el.className = 'fb off'; el.innerHTML = '<b><i></i></b><em></em>'; this.foesEl.appendChild(el); f = this.fb[n] = { el, i: el.firstChild.firstChild, em: el.lastChild, x: 0, y: 0, hp: -1, stun: null, lock: null, nome: '', on: false }; }
+      const x = Math.round((_v.x * 0.5 + 0.5) * w), y = Math.round((-_v.y * 0.5 + 0.5) * h);
+      if (x !== f.x || y !== f.y) { f.x = x; f.y = y; f.el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+      const hp = Math.round(e.hp / e.maxHp * 100); if (hp !== f.hp) { f.hp = hp; f.i.style.width = hp + '%'; }
+      if (f.stun !== e.stunned) { f.stun = e.stunned; f.el.classList.toggle('stun', e.stunned); }
+      const lk = e === lock; if (f.lock !== lk) { f.lock = lk; f.el.classList.toggle('lock', lk); }
+      if (lk && f.nome !== e.nome) { f.nome = e.nome; f.em.textContent = e.nome; }
+      if (!f.on) { f.on = true; f.el.classList.remove('off'); }
+      n++;
+    }
+    for (let i = n; i < this.fbN; i++) { const f = this.fb[i]; if (f.on) { f.on = false; f.el.classList.add('off'); } }
+    this.fbN = Math.max(n, this.fbN);
+  }
   // chamado a cada quadro com o jogador
   update(p) {
     if (!p) return;
