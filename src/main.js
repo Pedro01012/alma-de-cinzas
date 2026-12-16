@@ -11,6 +11,7 @@ import { CameraRig, CAM } from './camera.js';
 import { Hud } from './hud.js';
 import { Fx } from './fx.js';
 import { Combat } from './combat.js';
+import { spawn as spawnEnemy } from './enemies/index.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -52,6 +53,11 @@ function boot() {
   G.player = new Player(spawn);
   G.camRig = new CameraRig(G.camera);
   G.camRig.snap(G.player, 0);
+  // grupo da Legião perto do ponto de partida, virado para o sul (PROVISÓRIO, para testar o combate: a colocação real de acampamentos e patrulhas é do mundo — Trilha B)
+  [[0, 0], [3.4, 2.2], [-3.0, 3.1]].forEach(([dx, dz], i) => {
+    const cx = spawn.x + 6 + dx, cz = spawn.z - 34 + dz; G.world.preload(cx, cz);
+    const o = findOpen(cx, cz, 0.9, 20); spawnEnemy('soldado', o.x, o.z, 0.15 * i, 100 + i);
+  });
   G.hud = new Hud(document.getElementById('ui'));
   G.mode = 'title';
   G.hud.showTitle(true);
@@ -135,6 +141,11 @@ function boot() {
     release() { const inp = G.input; for (const k of [...inp.keys]) inp.release(k); for (const b of [...inp.mb]) { inp.mb.delete(b); inp.mrels.add(b); } simulate(1 / 60); },
     get player() { return G.player; }, get camRig() { return G.camRig; }, get input() { return G.input; },
     // --- combate ---
+    // spawn('soldado') cria um inimigo 6 m à frente do jogador, virado para ele; spawn('soldado', x, z, yaw) põe onde quiser
+    spawn(tipo = 'soldado', x, z, yaw = 0) {
+      const p = G.player; if (x === undefined) { x = p.pos.x + Math.sin(p.yaw) * 6; z = p.pos.z + Math.cos(p.yaw) * 6; yaw = p.yaw + Math.PI; }
+      G.world.preload(x, z); return spawnEnemy(tipo, x, z, yaw);
+    },
     clear() { for (let i = G.enemies.length - 1; i >= 0; i--) G.enemies[i].dispose(); },
     foes() { return G.enemies.map((e) => ({ id: e.id, x: Math.round(e.pos.x * 10) / 10, z: Math.round(e.pos.z * 10) / 10, hp: Math.round(e.hp), poise: Math.round(e.poise), state: e.state, guard: e.guarding, aggro: e.aggro, stun: e.stunned, alive: e.alive })); },
     get enemies() { return G.enemies; }, get combat() { return G.combat; },

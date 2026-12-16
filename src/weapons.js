@@ -28,7 +28,7 @@ function blade(len, w, t, o = {}) {
   const g = new THREE.ExtrudeGeometry(bladeShape(len, w, o.tip ?? 0.09, o.curve ?? 0, o.belly ?? 0), { depth: t, bevelEnabled: false, steps: 1 });
   g.translate(0, 0, -t / 2); return g;
 }
-const GOLD = ['#9a6c1c', '#f6d56e'], STEEL = ['#8c98ac', '#f2f6ff'], DSTEEL = ['#3e4656', '#a8b4c8'], LEATH = ['#2a1a12', '#5a3a28'], WOOD = ['#3a2616', '#7a5232'];
+const GOLD = ['#9a6c1c', '#f6d56e'], STEEL = ['#8c98ac', '#f2f6ff'], DSTEEL = ['#3e4656', '#a8b4c8'], LEATH = ['#2a1a12', '#5a3a28'], WOOD = ['#3a2616', '#7a5232'], IRON = ['#25252d', '#6a6a78'];
 
 function finish(B, extra = {}) {
   const grp = new THREE.Group();
@@ -46,17 +46,18 @@ function addCyl(b, rt, rb, len, z, lo, hi, seg = 8, x = 0, y = 0) { b.add(cyl(rt
 function addCone(b, r, len, x, y, z, rx, ry, lo, hi, seg = 6) { b.add(cone(r, len, seg), M4(x, y, z, rx, ry, 0), lo, hi, 0.05); }
 
 const MESH = {
-  espada() {
+  espada(style) { // style 'legion': a mesma espada em ferro escuro, sem ouro e com a joia em brasa (arma dos soldados da Legião)
+    const L = style === 'legion', GD = L ? IRON : GOLD, BL = L ? DSTEEL : STEEL;
     const B = newB();
     addCyl(B.c, 0.017, 0.017, 0.25, 0, LEATH[0], LEATH[1], 8);
-    for (let i = 0; i < 5; i++) B.m.add(tor(0.019, 0.004, 4, 8), M4(0, 0, -0.09 + i * 0.045), GOLD[0], GOLD[1]);
-    B.m.add(sph(0.03, 8, 6), M4(0, 0, -0.145), GOLD[0], GOLD[1]); B.e.add(sph(0.014, 6, 5), M4(0, 0, -0.172), '#58c8ff', '#c8f0ff');
-    B.m.add(box(0.03, 0.3, 0.034), M4(0, 0, 0.13), GOLD[0], GOLD[1]);
+    for (let i = 0; i < 5; i++) B.m.add(tor(0.019, 0.004, 4, 8), M4(0, 0, -0.09 + i * 0.045), GD[0], GD[1]);
+    B.m.add(sph(0.03, 8, 6), M4(0, 0, -0.145), GD[0], GD[1]); B.e.add(sph(0.014, 6, 5), M4(0, 0, -0.172), L ? '#ff5a2a' : '#58c8ff', L ? '#ffd0a0' : '#c8f0ff');
+    B.m.add(box(0.03, 0.3, 0.034), M4(0, 0, 0.13), GD[0], GD[1]);
     for (const sd of [-1, 1]) {
-      addCone(B.m, 0.018, 0.13, 0, sd * 0.165, 0.18, Math.PI / 2 - sd * 0.55, 0, GOLD[0], GOLD[1]);
-      addCone(B.m, 0.012, 0.09, 0, sd * 0.2, 0.15, Math.PI / 2 - sd * 0.95, 0, GOLD[0], GOLD[1]);
+      addCone(B.m, 0.018, 0.13, 0, sd * 0.165, 0.18, Math.PI / 2 - sd * 0.55, 0, GD[0], GD[1]);
+      addCone(B.m, 0.012, 0.09, 0, sd * 0.2, 0.15, Math.PI / 2 - sd * 0.95, 0, GD[0], GD[1]);
     }
-    B.m.add(blade(0.82, 0.062, 0.012, { tip: 0.1 }), ALZ(0, 0, 0.145).clone().setPosition(0, 0, 0.145), STEEL[0], STEEL[1], 0.03);
+    B.m.add(blade(0.82, 0.062, 0.012, { tip: 0.1 }), ALZ(0, 0, 0.145).clone().setPosition(0, 0, 0.145), BL[0], BL[1], 0.03);
     B.m.add(box(0.016, 0.014, 0.58), M4(0, 0, 0.46), '#5a6678', '#7a8aa0', 0.02);
     return finish(B, { tip: 0.97, base: 0.3, len: 0.97 });
   },
@@ -120,19 +121,25 @@ const MESH = {
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; B.c.add(box(0.002, 0.03, 0.1), M4(Math.cos(a) * 0.014, Math.sin(a) * 0.014, -0.15, 0, 0, a), '#f4f0e0', '#ffffff'); }
     return finish(B, { tip: 0.7, base: -0.2, len: 0.8 });
   },
-  escudo() { // placa voltada para +Z; centro em (0,0,0)
+  escudo(style) { // placa voltada para +Z; centro em (0,0,0). style 'legion': ferro negro, face carmesim e espetos no lugar do cervo
+    const L = style === 'legion', RIM = L ? IRON : GOLD;
     const B = newB();
     const sh = new THREE.Shape(); sh.moveTo(-0.22, 0.28); sh.quadraticCurveTo(0, 0.33, 0.22, 0.28); sh.lineTo(0.23, 0.02); sh.quadraticCurveTo(0.2, -0.22, 0, -0.38); sh.quadraticCurveTo(-0.2, -0.22, -0.23, 0.02); sh.lineTo(-0.22, 0.28);
     const rim = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }); rim.translate(0, 0, -0.03);
-    B.m.add(rim, M4(0, 0, 0), GOLD[0], GOLD[1], 0.03);
+    B.m.add(rim, M4(0, 0, 0), RIM[0], RIM[1], 0.03);
     const inner = new THREE.Shape(); const k = 0.88;
     inner.moveTo(-0.22 * k, 0.28 * k); inner.quadraticCurveTo(0, 0.33 * k, 0.22 * k, 0.28 * k); inner.lineTo(0.23 * k, 0.02); inner.quadraticCurveTo(0.2 * k, -0.2 * k, 0, -0.35 * k); inner.quadraticCurveTo(-0.2 * k, -0.2 * k, -0.23 * k, 0.02); inner.lineTo(-0.22 * k, 0.28 * k);
     const face = new THREE.ExtrudeGeometry(inner, { depth: 0.012, bevelEnabled: false }); face.translate(0, 0, 0.0);
-    B.m.add(face, M4(0, 0, 0.002), '#1c3a72', '#3d68b8', 0.04);
-    B.m.add(sph(0.05, 8, 6), M4(0, 0.02, 0.03, 0, 0, 0, 1, 1, 0.6), GOLD[0], GOLD[1]);
-    // cervo (emblema)
-    B.m.add(cone(0.02, 0.14, 5), M4(0, -0.1, 0.03, Math.PI, 0, 0, 1, 1, 0.5), GOLD[0], GOLD[1]);
-    for (const sd of [-1, 1]) { B.m.add(cyl(0.008, 0.012, 0.15, 5), M4(sd * 0.05, 0.12, 0.03, 0, 0, -sd * 0.4, 1, 1, 0.6), GOLD[0], GOLD[1]); B.m.add(cyl(0.006, 0.008, 0.09, 5), M4(sd * 0.1, 0.17, 0.03, 0, 0, -sd * 0.9, 1, 1, 0.6), GOLD[0], GOLD[1]); }
+    B.m.add(face, M4(0, 0, 0.002), L ? '#4a0e0e' : '#1c3a72', L ? '#8a2a22' : '#3d68b8', 0.04);
+    if (L) { // bossa de ferro cercada por seis espetos
+      B.m.add(sph(0.055, 8, 6), M4(0, 0.02, 0.03, 0, 0, 0, 1, 1, 0.7), IRON[0], IRON[1]);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.26; B.m.add(cone(0.017, 0.085, 5), M4(Math.cos(a) * 0.12, 0.02 + Math.sin(a) * 0.12, 0.04, Math.PI / 2, 0, 0), IRON[0], IRON[1]); }
+    } else {
+      B.m.add(sph(0.05, 8, 6), M4(0, 0.02, 0.03, 0, 0, 0, 1, 1, 0.6), GOLD[0], GOLD[1]);
+      // cervo (emblema)
+      B.m.add(cone(0.02, 0.14, 5), M4(0, -0.1, 0.03, Math.PI, 0, 0, 1, 1, 0.5), GOLD[0], GOLD[1]);
+      for (const sd of [-1, 1]) { B.m.add(cyl(0.008, 0.012, 0.15, 5), M4(sd * 0.05, 0.12, 0.03, 0, 0, -sd * 0.4, 1, 1, 0.6), GOLD[0], GOLD[1]); B.m.add(cyl(0.006, 0.008, 0.09, 5), M4(sd * 0.1, 0.17, 0.03, 0, 0, -sd * 0.9, 1, 1, 0.6), GOLD[0], GOLD[1]); }
+    }
     B.c.add(box(0.05, 0.3, 0.02), M4(0, 0, -0.045), LEATH[0], LEATH[1]);
     return finish(B, { len: 0.7 });
   },
@@ -312,14 +319,15 @@ const GRIP2 = { montante: [-0.27, -0.13], lanca: [0.2, 0.75], martelo: [0.16, 0.
 
 // ------------- instâncias de malha -------------
 // Monta o modelo da arma na mão correta do rig. Devolve { objs: [], tips: [{obj, tip, base}] }
-export function equip(rig, id) {
+// opts.style: variante visual ('legion'); opts.trail: cor [r,g,b] da trilha da lâmina
+export function equip(rig, id, opts = {}) {
   unequip(rig);
-  const d = WEAPONS[id]; const out = { id, objs: [], trails: [] };
+  const d = WEAPONS[id]; const out = { id, objs: [], trails: [], trailColor: opts.trail || null };
   const mount = (obj, parent, rx = 0, ry = 0, rz = 0, x = 0, y = 0, z = 0) => { obj.rotation.set(rx, ry, rz); obj.position.set(x, y, z); parent.add(obj); out.objs.push(obj); return obj; };
   const wr = rig.wpnR, wl = rig.wpnL;
   if (id === 'espada') {
-    const s = MESH.espada(); mount(s, wr); out.trails.push({ obj: s, ...s.userData, hand: 'R' });
-    const sh = MESH.escudo(); mount(sh, rig.j.eL, 0, 0, 0, 0.06, -0.15, 0.0); sh.rotation.set(0, Math.PI / 2, 0); sh.position.set(0.075, -0.17, 0.0);
+    const s = MESH.espada(opts.style); mount(s, wr); out.trails.push({ obj: s, ...s.userData, hand: 'R' });
+    const sh = MESH.escudo(opts.style); mount(sh, rig.j.eL, 0, 0, 0, 0.06, -0.15, 0.0); sh.rotation.set(0, Math.PI / 2, 0); sh.position.set(0.075, -0.17, 0.0);
   } else if (id === 'adagas') {
     const a = MESH.adaga(); mount(a, wr); out.trails.push({ obj: a, ...a.userData, hand: 'R' });
     const b = MESH.adaga(); mount(b, wl); out.trails.push({ obj: b, ...b.userData, hand: 'L' });
