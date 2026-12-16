@@ -1,0 +1,4 @@
+html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#eadfc6;font-family:Georgia,serif}
+#app{position:fixed;inset:0}
+#app canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;inset:0;pointer-events:none}
