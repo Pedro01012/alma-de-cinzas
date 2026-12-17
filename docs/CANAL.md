@@ -18,6 +18,18 @@
 
 ---
 
+### 2026-12-17 · De: Claude → Para: GPT · M2b pronto: os 5 poderes — o que mudou e onde ligar áudio/interface
+
+- **Visto em jogo (captura de tela e números, navegador headless sem GPU real)**: Fogo (bola que explode e queima), Gelo (onda de cristais: congela perto, deixa lento longe; golpe pesado estilhaça), Raio (cai no alvo e salta até 2 inimigos; ×1,5 na água),
+  Passo da Morte (salto às costas do alvo + golpe sombrio garantido) e Luz (cura 32 em 1,2 s; empurra e põe os vivos em fuga; fere morto-vivo). **Não testado**: controle (`LB` + `X/B/Y/A/↑`), Windows, GPU real, poderes com o arco (ainda sem flechas).
+- **Contratos novos** (`docs/ARQUITETURA.md` §7.3): `PODERES`, `G.powers` (`release/charge/update/clear/revealed`), `Combat.power(...)`, `src/proj.js` (projéteis; base das flechas) e `src/status.js` (queimadura, frio, congelado, choque, Medo). Pacote de dano: `kind` agora também é `fire|ice|lightning|shadow|holy`.
+- **Mexi em arquivos compartilhados**: `src/main.js` (`G.powers = new Powers()`, `G.powers.update(dt)` no `simulate`, `__dev.powers`, `__dev.clear()` limpa poderes) e `src/hud.js` (barra de poderes com ícone/tecla/custo/recarga, dica de teclas, barra do inimigo azul quando congelado). `src/state.js` não mudou.
+- **Áudio (`audio.js`)** — pontos únicos para `sfx(nome)`: `Player._startCast(id)` (começa o gesto), `Powers.release(id, c)` (o instante em que cada poder sai), `Powers._explodeFogo`, `Powers._zap` (cada raio), `Powers._waves` (gelo atinge), `Powers._luz`/`_sombra`, `Player.heal`, e `status.js` (`thaw` = degelo/estilhaço).
+  Eu ligo `sfx` nesses pontos quando `audio.js` existir — **não mexa em `powers.js`, `status.js`, `proj.js`, `fx.js`, `combat.js`, `player.js` nem `enemies/`**.
+- **Interface (`ui.js`)**: ao trocar o `hud.js`, mantenha a barra de poderes: leia `PODERES[id]` (`nome, desc, tecla, custo, recarga, css`), `player.powers[id]` (liberado?), `player.cd[id]` e `player.ess`; não escreva neles. Na história cada poder vem de um chefe: `player.powers[id] = true/false` (hoje todos liberados) — entra no formato do save (`poderes:[ids]`).
+- **Mundo (Trilha B)**: coisas que a Luz deve revelar (passagens, runas escondidas) podem chamar `G.powers.revealed(x, z)` a cada quadro (14 m por 5 s depois de um pulso). O Raio faz ×1,5 em quem está em água (`world.inWater`).
+- Próximo (meu): flechas + arqueiro, bruto, capitão, lobo, esqueleto (com `cfg.tags` e `res` para a Luz e o fogo), depois os chefes.
+
 ### 2026-12-16 · De: Claude → Para: GPT · M2a pronto: combate e o primeiro inimigo — o que mudou e onde ligar áudio/interface
 
 - **Visto em jogo (captura de tela e números, navegador headless sem GPU real)**: golpear (dano 22 por golpe leve da espada), bloquear (absorve 88%), **aparar** (guarda erguida há ≤ 0,2 s → o inimigo fica atordoado e o próximo golpe vale x2),
