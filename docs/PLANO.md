@@ -6,20 +6,21 @@
 
 ## 1. Onde estamos (sem enfeite)
 
-**Hoje o jogo é uma luta de teste, ainda não um jogo completo.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
+**Já há uma luta de teste e uma travessia entre dois reinos.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
 você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas, golpeia (leves em combo, pesados com carga, golpe de corrida, pancada de escudo), bloqueia, **apara**, trava a mira, usa **cinco poderes** (`Q` fogo, `R` gelo, `F` raio, `C` Passo da Morte, `V` Luz) e atira **flechas** com o Arco de Luar (botão direito mira, esquerdo segurado puxa a corda);
 a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no máximo 2 atacam por vez), erguem o escudo, cambaleiam, morrem — e matam você: o jogador renasce e eles voltam para casa.
-**Ainda não existem o arqueiro e os outros inimigos, os chefes, a história, a interface completa, o áudio nem o save.** A base técnica:
+Com M você abre a carta e pode escolher **Guiar até o portal**. No Círculo de Pedras, use E para entrar em Feéria. Siga os cristais até o salgueiro-catedral ou volte pelo arco.
+**Ainda faltam a IA dos novos inimigos, o duelo com Gorthak, a história, a interface completa, a ligação do áudio aos eventos e o save.** Os sete modelos da entrega 02 já podem ser ligados à lógica. Consulte [o repasse](Repasse-Claude-02.md).
 
 | Área | Estado | Observação |
 |---|---|---|
 | Renderização (WebGL2, MSAA, bloom, ACES, grade de cor) | ✅ | `src/renderer.js` |
-| Céu procedural, ciclo dia/noite, luz e sombras | ✅ | falta suavizar a troca sol→lua (ver §5) |
+| Céu procedural, ciclo dia/noite, luz e sombras | ✅ | troca suave entre sol e lua, oclusão no alto e ultra |
 | Terreno em quadtree com LOD, colisores 2D, streaming | ✅ | `src/world.js` |
-| Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
+| Água / lava / mar de nuvens (shader) | ✅ | espuma nas margens dos rios e do mar |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
-| Texturas PBR: 46 materiais em 1K (pedra, chão, madeira, telhados, metais, tecidos, reinos) + 8 cartões de vegetação | ✅ | `game/texturas/` + `src/texturas.js` — **vistas numa galeria com o Three.js do jogo** (navegador sem GPU); **ainda não usadas no mundo**: escolher onde é trabalho de criação (guia em `game/texturas/LEIA-ME.md`) |
-| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
+| Texturas PBR em 1K | ✅ | 38 superfícies e 8 cartões em `game/texturas/`. Valdoria usa até 15 materiais do médio ao ultra e 11 no baixo. |
+| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Pedra-Fria, Fortaleza de Cinzas, Círculo de Pedras e Farol vistos em captura. O Círculo de Pedras já leva a Feéria. Ainda sem NPCs de história. |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
 | Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
@@ -30,10 +31,15 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Combate: dano, guarda/aparar, poise, hit-stop, FX de impacto e trilhas | ✅ | `src/combat.js`, `src/fx.js`, `src/body.js` — **vistos em jogo** contra o Soldado da Legião (números e capturas); **faltam marcações de ataque de chefe (telegraph), luzes pontuais e flechas** |
 | Poderes (fogo, gelo, raio, sombra, luz) e estados alterados | ✅ | `src/powers.js`, `src/proj.js`, `src/status.js` — **os 5 vistos em jogo** contra o Soldado da Legião (números e capturas: dano, congelar/estilhaçar, raio em cadeia e na água, salto às costas, cura e Medo); **gamepad (`LB` + botões) nunca testado**; sem inimigo morto-vivo para a Luz ferir (testado com `cfg.tags` injetado) |
 | Arco e flechas (mira, tensão, disparo, perfuração, flechas cravadas) | ✅ | `src/arrows.js`, `Combat.arrow`, `weapons.js` — **visto em jogo** (mirar, meia tensão e tensão total com o anel dourado, soltar, rastro, impacto, flecha cravada) e por números (26 no peito, ×1,5 na cabeça, perfura 26 → 19,5, a guarda bloqueia); **gamepad (`LT`/`RT`/`RB`) nunca testado**; ainda **nenhum inimigo atira** |
+| Modelos do prólogo e da Legião | ✅ | Lobo, arqueiro, bruto, capitão, esqueleto, Gorthak e Silêncio vistos na vitrine. O catálogo ainda depende da integração com os encontros. |
+| Objetos do prólogo | ✅ | Estaca, Lanterna, mesa e duas cadeiras vistas em estúdio. Carregamento por marcador e descarte testados. |
 | Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
-| Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
+| Feéria — cenário inicial e portal | ✅ | Círculo de Pedras, lagos, floresta violeta e Trono de Prata vistos no jogo. Faltam a Névoa do Esquecimento, os encontros e a história. |
+| Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | ainda sem cenários |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
-| Interface, menus, mapa, áudio, save | ⬜ | |
+| Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Música no primeiro clique. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium. Falta ligar os efeitos ao combate. |
+| Mapa e bússola | ✅ | Tecla M. Sete lugares em Valdoria e dois em Feéria. Descoberta por proximidade e guia opcional para o portal, durante a sessão. |
+| Menus completos e save | ⬜ | |
 | Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
 
 **Escopo realista**: Three.js + Electron produz um jogo 3D estilizado bom, não um AAA como *Crimson Desert*. A meta é
@@ -66,6 +72,10 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 > Desde 2026-12-17 (§2): a **lógica** de todas as trilhas é do Claude; o **visual** (modelos, construções, reinos, texturas, visual da interface) é do GPT. As trilhas abaixo continuam valendo como lista do que falta.
 
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
+- [x] Modelo de Silêncio com asas, pés, bico e olhar articulados no catálogo.
+- [x] Gorthak com machado, máscara e pele de lobo. Esqueleto articulado com reconstrução. Falta o duelo na lógica.
+- [x] Kits da Legião e poses do arco, do malho e da espada com escudo no catálogo. IA pendente.
+- [x] Lobo cinzento articulado no catálogo de modelos, com mordida, uivo e apoio das patas. Falta ligá-lo à IA.
 - [x] **Folha de contato** (`game/sheet.html` + `src/sheet.js`, usada com `tools/shot.mjs`; ver `docs/ARQUITETURA.md` §8): cavaleiro + 6 armas + andar/correr/golpes/rolagem/morte **vistos e corrigidos** (frisos dourados, morte que levantava, rolagem atravessando o chão, IK da mão esquerda). **Falta** passar pelos outros 21 kits e pelo arco.
 - [ ] Reescrever o trecho confuso de `locomotion()` (abdução lateral das pernas) depois de ver o resultado.
 - [x] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig` (visto em jogo, 2026-12-16; contrato em `docs/ARQUITETURA.md` §7.1). **Falta** golpe de arco/flechas (M2), essência e poderes, interação (`E`).
@@ -84,21 +94,52 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
-- [ ] Valdoria: vilas (Vale-Claro, Pedra-Fria), Fortaleza de Cinzas, Farol, Mina, Pico do Alvorecer, Árvore Morta, círculo de pedras (portal de Feéria), Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
-- [ ] Construções procedurais (casas, ponte, muralha, torre, farol, ruínas) com colisores e luzes.
+- [x] Repasse acumulado com módulos prontos, pontos de interação testados e limites da integração em docs/Repasse-Claude-02.md.
+- [x] Montagem e descarte de estaca e mesa via LUGARES, duas cadeiras, Lanterna com chama e apoio para Silêncio.
+- [x] Ferramenta de captura offline sem HUD, com enquadramentos verticais e horizontais.
+- [x] Entrega do trabalho anterior à nova divisão, conciliada com o plano do prólogo e as texturas da main em cad7dab.
+- [x] Salgueiro-catedral, rosácea, trono com joias e arena circular de Feéria. Verificados o piso e os obstáculos.
+- [x] Véu animado nos arcos, raízes, pingentes, vaga-lumes e pulsação das flores de Feéria. Caminho de 206 m nos dois sentidos.
+- [x] Primeira área de Feéria e travessia nos dois sentidos, com troca de música, atmosfera, texturas e renascimento por reino.
+- [x] Tufos e flores PBR com vento nas trilhas e nos prados. Carga offline, modo baixo e descarte cobertos por teste.
+- [x] Cartões PBR nas árvores de folhas largas e nos pinheiros próximos. Conferidos no moinho e nas encostas.
+- [x] Reboco, pedra, vigas, paralelepípedos e coberturas de telha, ardósia e palha com PBR nas vilas.
+- [x] Terreno de Valdoria com grama, terra, rocha e cascalho em escala de mundo. Estrada de Pedra-Fria conferida em captura offline.
+- [x] Lavouras, carroça, feno, cercas e galeria do Moinho Parado. Posições das espigas conferidas na troca de nível de detalhe.
+- [x] Exterior de Pedra-Fria com muralhas, poço, pátio e dois acessos. Colisões verificadas nos dois níveis de detalhe.
+- [x] Lampiões de proximidade, iluminação da forja e do cais, fumaça de chaminés e fagulhas animadas.
+- [x] Casco curvo, velas costuradas, cabos de amarração, rede de pesca e estacas do cais apoiadas no leito.
+- [x] Reflexos da cena no rio e no mar nos presets alto e ultra, com ondulação e recorte na linha da água.
+- [x] Copas, arbustos, jardins e relva com folhas geradas localmente e vento. Lote por trecho, com versão leve no baixo.
+- [x] Estrada de Vale-Claro até o Farol, costão elevado, calçamento, trilhas de cascalho, copas, relva e flores do campo.
+- [x] Revestimentos de pedra, cal, tecido, telhas e madeira, vitrais, hera, mansardas e jardins. Mantidos os dois lotes de geometria de Vale-Claro por chunk.
+- [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
+- [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Falta o evento do Selo de Sangue.
+- [x] Exterior do Farol com lanterna, enseada, casa, barco e cais caminhável. Faltam Joaquim, interior e Memória.
+- [ ] Valdoria: Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
+- [x] Ponte na estrada ao norte de Vale-Claro. Seis travessias com a física do jogador, em ambas as direções.
+- [ ] Ruínas com colisores e luzes.
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).
 - [ ] Reino **Feéria** (floresta mágica, luz própria, flora brilhante), **Subterra** (cavernas/minas, ouro, engrenagens), **Terras Cinzentas** (cinzas, ossos, catedral da Morte), **Abismo** (lava, ferro), **Elísia** (mármore, mar de nuvens, a alma de Aveline).
 - [ ] Portais e transições de reino com fade (`G.grade.uFade`), atmosfera por reino.
-- [ ] Ajustes de motor: suavizar a troca de luz sol→lua, espuma na margem da água, melhor distância de visão.
+- [x] Transição de luz entre sol e lua, sombras de contato, nuvens e ajuste da granulação. Captura de Vale-Claro conferida.
+- [x] Espuma nas margens do mar e dos rios nos chunks de 64 e 128 m.
+- [ ] Melhorar a distância de visão.
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
-- [ ] Fontes embutidas (offline): Cinzel e Cormorant Garamond em `game/fonts/`.
+- [x] Bússola no HUD, guia opcional para os portais e mapa de Feéria com trilha, relevo, lagos e descobertas separadas.
+- [x] Mapa de Valdoria com descoberta gradual, sete locais, zoom, arraste e distâncias durante a partida. Teclado e mouse verificados offline.
+- [x] Contrato dos efeitos de áudio alinhado ao recado M2b. Os disparos de combate ficam com a Trilha A.
+- [x] Fontes embutidas (offline) em `game/fonts/` com licenças OFL. Cinzel nos títulos e Cormorant Garamond no texto, conferidas em captura local com `tools/shot.mjs` (texto de teste, sem HUD).
 - [ ] HUD: vida/estamina/essência, **Marca da Morte** (7 runas), bússola, barra de chefe, dica de interação, Cinzas.
-- [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, mapa, inventário/armas.
+- [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, inventário/armas.
+- [ ] Persistir o mapa e integrar Velas, viagem rápida, NPCs e Memórias quando disponíveis.
 - [ ] Sistema de diálogo e cenas (`G.director`), legendas, pular cena.
 - [ ] Implementar o prólogo (praça, Corvino, Gorthak, Aveline), o Limbo e o pacto com a Morte, as cenas de cada reino e os 3 finais + final secreto (**diálogos em rascunho**: `docs/ROTEIRO.md` §8–§9).
-- [ ] Áudio procedural (WebAudio): música por reino, motivo da canção de ninar, efeitos de combate/ambiente.
+- [x] Iniciar o tema de Valdoria ao clicar na tela de título. Verificado offline no Chromium com o HUD atual.
+- [x] Áudio procedural em `G.audio` com temas de reinos e chefes, motivo instrumental de Aveline, efeitos de combate e ambiente. Teste offline `node tools/teste-audio.mjs`.
+- [ ] Ligar o áudio aos gestos, cenas, biomas e ao combate no loop. Ouvir e ajustar a mixagem no aplicativo em uma máquina com saída de som.
 - [ ] Save/continuar em `localStorage` (formato em `docs/ARQUITETURA.md` §9).
 - [ ] Implementar as 12 **Memórias de Aveline** e o Grimório (textos em rascunho: `docs/ROTEIRO.md` §7 e §11; a canção de ninar de 12 versos já está escrita).
 
@@ -110,8 +151,6 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 ## 5. Pendências técnicas conhecidas
 
-- A luz principal troca de sol para lua perto do horizonte e a intensidade "pula" (`Lighting.apply/follow` em `src/sky.js`): fazer um fade.
-- Sem espuma onde a água encontra a margem.
 - `locomotion()` (anim.js): lógica das pernas confusa; reescrever após ver a folha de contato.
 - Armas de duas mãos: a mão esquerda segue o cabo por IK (`Rig.reachGrip`); falta conferir em jogo o escudo em movimento.
 - `window.__dev` é a API de testes por captura de tela (ver `docs/ARQUITETURA.md` §8): **mantenha-a** ao mexer em `src/main.js`.

@@ -1,0 +1,72 @@
+// Jogo a partir de file:// e rede desabilitada. Exercita a entrada e o fluxo de pausa reais.
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const navegador=await chromium.launch({args:['--allow-file-access-from-files','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+try {
+  const pagina=await navegador.newPage({offline:true,viewport:{width:1100,height:660}});
+  const erros=[];
+  pagina.on('pageerror',e=>erros.push(e.message));
+  pagina.on('request',r=>{if(!r.url().startsWith('file:'))erros.push(r.url());});
+  await pagina.addInitScript(()=>{
+    const agendar=window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame=cb=>agendar(t=>{
+      if(window.__dev) __dev.G.composer.render=()=>{};
+      cb(t);
+    });
+  });
+  await pagina.goto(new URL('../game/index.html',import.meta.url).href);
+  await pagina.waitForFunction(()=>window.__ready);
+  const tecla=k=>pagina.keyboard.press(k);
+  const mapa=pagina.locator('#mapa');
+  await tecla('m');
+  assert(await mapa.isHidden());
+  await pagina.mouse.click(120,90);
+  await pagina.waitForFunction(()=>__dev.G.mode==='play'&&__dev.input.locked);
+  await tecla('m');
+  await mapa.waitFor({state:'visible'});
+  await pagina.waitForFunction(()=>!__dev.input.locked);
+  const pos=()=>pagina.evaluate(()=>__dev.snap());
+  const inicio=await pos();
+  await pagina.keyboard.down('w');
+  await pagina.waitForTimeout(160);
+  await pagina.keyboard.up('w');
+  assert.equal((await pos()).z,inicio.z);
+  assert.equal(await mapa.locator('nav button').count(),1);
+  const escala=()=>pagina.evaluate(()=>__dev.G.mapa.escala);
+  const antes=await escala();
+  await pagina.mouse.move(673,323);
+  await pagina.mouse.wheel(0,-160);
+  await pagina.waitForFunction(s=>__dev.G.mapa.escala>s,antes);
+  const cx=()=>pagina.evaluate(()=>__dev.G.mapa.x);
+  const x=await cx();
+  await pagina.mouse.down(); await pagina.mouse.move(560,330,{steps:4}); await pagina.mouse.up();
+  assert((await cx())>x+25);
+  await mapa.locator('nav button').first().click();
+  assert.equal(await cx(),-80);
+  await mapa.locator('.centrar').click();
+  assert(Math.abs(await cx()-inicio.x)<.02);
+  await tecla('Escape');
+  await mapa.waitFor({state:'hidden'});
+  await pagina.waitForFunction(()=>!__dev.G.paused && __dev.input.locked);
+  await pagina.evaluate(()=>__dev.player.teleport(480,420,Math.PI));
+  await tecla('m'); await mapa.waitFor({state:'visible'});
+  assert.equal(await mapa.locator('nav button').count(),2);
+  await pagina.setViewportSize({width:800,height:450});
+  await mapa.locator('.sair').click();
+  await pagina.waitForFunction(()=>!__dev.G.paused && __dev.input.locked);
+  await pagina.evaluate(()=>document.exitPointerLock());
+  await pagina.waitForFunction(()=>__dev.G.paused);
+  await tecla('m'); await pagina.waitForTimeout(100);
+  assert(await mapa.isHidden());
+  const depuracao=await pagina.evaluate(()=>{
+    __dev.start(); __dev.freeze();
+    __dev.run(.02,{keys:['KeyM']});
+    if(!__dev.G.mapa.aberto)return false;
+    __dev.ground(-80,700,2,-80,675);
+    return !__dev.G.mapa.aberto && !__dev.G.paused && __dev.G.mode==='dev';
+  });
+  assert(depuracao,'O mapa cobriu a câmera livre');
+  assert.deepEqual(erros,[]);
+  console.log('Mapa offline com descoberta, pausa, zoom, arraste, redimensionamento e retomada do mouse verificados.');
+} finally {await navegador.close();}

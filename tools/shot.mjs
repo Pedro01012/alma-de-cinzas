@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const [,, out, js = '', wait = '2500', W = '1280', H = '720', url = 'http://localhost:8123/index.html'] = process.argv;
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl','--no-sandbox'] });
+const browser = await chromium.launch({ args: [...(url.startsWith('file:')?['--allow-file-access-from-files']:[]), '--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl','--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: +W, height: +H }, deviceScaleFactor: 1 });
 const logs = [];
 page.on('console', m => { const t = m.text(); if (!/GPU stall|GL Driver|ReadPixels/.test(t)) logs.push(`[${m.type()}] ${t}`); });

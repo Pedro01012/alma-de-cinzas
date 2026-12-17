@@ -1,7 +1,7 @@
 // Céu procedural (gradiente, sol, lua, estrelas, nuvens, fenda dourada) + gerenciador de atmosfera.
 import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
-import { clamp, lerp, C } from './util.js';
+import { clamp, lerp, C, smooth } from './util.js';
 
 const VERT = `
 varying vec3 vDir;
@@ -21,8 +21,8 @@ float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=p*2
 void main(){
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.22, h));
-  col = mix(col, uTop, smoothstep(0.12, 0.85, h));
+  vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.19, h));
+  col = mix(col, uTop, smoothstep(0.09, 0.64, h));
   col = mix(col, uGround, smoothstep(0.0, -0.25, h) * (1.0 - uBelow) + smoothstep(0.0,-0.25,h)*uBelow*0.0);
   float sd = max(dot(d, uSunDir), 0.0);
   float disc = smoothstep(cos(uSunSize), cos(uSunSize*0.82), sd);
@@ -41,15 +41,15 @@ void main(){
   // nuvens
   if (h > 0.0 && uCloud > 0.01) {
     vec2 cuv = d.xz / (h * 0.9 + 0.13);
-    cuv = cuv * 0.42 + uWind * uTime * 0.012 * uCloudSpeed;
+    cuv = cuv * 1.08 + uWind * uTime * 0.012 * uCloudSpeed;
     float n = fbm(cuv);
     float n2 = fbm(cuv * 2.3 + 3.3 + uTime * 0.004);
-    float dens = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.28, n * 0.78 + n2 * 0.32);
+    float dens = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.18, n * 0.76 + n2 * 0.29);
     vec2 sstep = normalize(uSunDir.xz + 1e-4) * 0.06;
     float nl = fbm(cuv + sstep);
-    float light = clamp((n - nl) * 3.6 + 0.55, 0.0, 1.0);
+    float light = clamp((n - nl) * 5.2 + 0.52, 0.0, 1.0);
     vec3 cc = mix(uCloudShade, uCloudCol, light);
-    cc += uSunCol * pow(sd, 6.0) * 0.45 * (1.0 - dens * 0.45);
+    cc += uSunCol * (pow(sd, 6.0) * .42 + light * .23) * (1.0 - dens * 0.75);
     col = mix(col, cc, dens * smoothstep(0.0, 0.16, h) * 0.96);
   }
   // fenda dourada (a alma presa)
@@ -143,7 +143,7 @@ export class Lighting {
     this.sky = sky;
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
-    this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.35;
+    this.sun.shadow.bias = -0.00016; this.sun.shadow.radius = 1.6;
     this.sun.shadow.camera.near = 10; this.sun.shadow.camera.far = 600;
     scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 0.9);
@@ -153,9 +153,12 @@ export class Lighting {
     this.cur = null; this.extent = 80; this.fogMul = 1;
     this.setShadow(QUALITY[G.settings.quality].shadow);
     this._tmp = new THREE.Vector3();
+    this._right = new THREE.Vector3();
+    this._up = new THREE.Vector3();
   }
   setShadow(size) {
     this.sun.shadow.mapSize.set(size, size);
+    this.sun.shadow.normalBias = 1.15 * (2 * this.extent / size);
     if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     const e = this.extent; const c = this.sun.shadow.camera;
     c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.updateProjectionMatrix();
@@ -168,14 +171,19 @@ export class Lighting {
     u.uMoonDir.value.set(-a.sunDir.x, Math.abs(a.sunDir.y) * 0.6 + 0.25, -a.sunDir.z).normalize();
     u.uCloudCol.value.copy(a.cloudCol); u.uCloudShade.value.copy(a.cloudShade); u.uCloud.value = a.cloud; u.uStars.value = a.stars; u.uHaze.value = a.haze;
     u.uBelow.value = a.below;
-    this.sun.color.copy(a.sunCol); this.sun.intensity = a.sunInt;
-    this.hemi.color.copy(a.hemiSky); this.hemi.groundColor.copy(a.hemiGround); this.hemi.intensity = a.hemiInt;
+    // Só trocamos o lado das sombras quando a luz direta já se apagou.
+    const dia = a.sunDir.y >= 0;
+    const direta = smooth(0, dia ? 0.13 : 0.25, Math.abs(a.sunDir.y));
+    this.sun.color.copy(a.sunCol);
+    if (!dia) this.sun.color.lerp(u.uMoonCol.value, 0.65);
+    this.sun.intensity = a.sunInt * direta;
+    this.hemi.color.copy(a.hemiSky); this.hemi.groundColor.copy(a.hemiGround); this.hemi.intensity = a.hemiInt + (1 - direta) * 0.35;
     this.fog.color.copy(a.fogCol); this.fog.density = a.fogDen * this.fogMul;
     G.renderer.toneMappingExposure = a.exposure;
     if (G.scene) G.scene.environmentIntensity = a.envInt;
     if (G.bloom) { G.bloom.strength = a.bloomS; G.bloom.radius = a.bloomR; G.bloom.threshold = a.bloomT; }
     const g = G.grade;
-    if (g) { g.uSat.value = a.sat; g.uContrast.value = a.contrast; g.uVignette.value = a.vignette; g.uTint.value.copy(a.tint); g.uLift.value.copy(a.lift); g.uGain.value.copy(a.gain); }
+    if (g) { g.uSat.value = a.sat; g.uContrast.value = a.contrast; g.uVignette.value = a.vignette * 0.75; g.uTint.value.copy(a.tint); g.uLift.value.copy(a.lift); g.uGain.value.copy(a.gain); }
   }
   // posiciona a luz principal seguindo o alvo, com snap para evitar tremulação das sombras
   follow(target, camera) {
@@ -183,14 +191,14 @@ export class Lighting {
     const sd = a.sunDir;
     // quando o sol está abaixo do horizonte a luz principal vira a "lua" (direção oposta)
     const d = this._tmp.copy(sd);
-    if (d.y < 0.08) { d.set(-sd.x, Math.max(0.35, -sd.y * 0.8 + 0.25), -sd.z).normalize(); }
+    if (d.y < 0) d.copy(this.sky.uniforms.uMoonDir.value);
     const texel = (this.extent * 2) / this.sun.shadow.mapSize.x;
-    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
-    const up = new THREE.Vector3().crossVectors(d, right).normalize();
+    const right = this._right.set(d.z,0,-d.x).normalize();
+    const up = this._up.crossVectors(d, right).normalize();
     let px = target.dot(right), py = target.dot(up);
     const pd = target.dot(d);
     px = Math.round(px / texel) * texel; py = Math.round(py / texel) * texel;
-    const snapped = right.multiplyScalar(px).add(up.multiplyScalar(py)).add(new THREE.Vector3().copy(d).multiplyScalar(pd));
+    const snapped = right.multiplyScalar(px).add(up.multiplyScalar(py)).addScaledVector(d,pd);
     this.sun.target.position.copy(snapped);
     this.sun.position.copy(snapped).addScaledVector(d, 300);
     this.sun.target.updateMatrixWorld();

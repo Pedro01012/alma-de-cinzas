@@ -27,7 +27,7 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
 `src/renderer.js`
 - `createRenderer(container)`: `WebGLRenderer` (sombras `PCFShadowMap`, tone mapping ACES controlado por `toneMappingExposure`).
 - `buildComposer(scene, camera)`: `EffectComposer` (HalfFloat, MSAA conforme qualidade) →
-  `RenderPass` → `UnrealBloomPass` (`G.bloom`) → `OutputPass` → **passe de grade** próprio (`G.grade`, uniforms:
+  `RenderPass` → oclusão de contato no alto e ultra (12 e 20 amostras de profundidade) → `UnrealBloomPass` (`G.bloom`) → `OutputPass` → **passe de grade** próprio (`G.grade`, uniforms:
   `uSat uContrast uVignette uTint uLift uGain uAberr uHurt uFade uFadeColor uDesat uFlash uTime`).
   `uHurt` = flash vermelho de dano, `uFade`/`uFadeColor` = transições entre reinos, `uFlash` = clarão (relâmpago, cura).
 - `resize()`, `adaptiveScale(dt)` (reduz a resolução interna se o FPS cair).
@@ -42,7 +42,7 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
 - `Lighting`: `apply(atmo)` empurra tudo para céu/luzes/neblina/exposição/bloom/grade; `follow(alvo)` posiciona a luz direcional com sombras
   seguindo o alvo (com *snap* de texel para não tremer). `G.light.cur` guarda a atmosfera aplicada (a água lê dela).
 - **Dia/noite**: `atmoAt(fase)` em `realms/valdoria.js` interpola 8 chaves por ângulo solar (radianos; `2.55` = fim de tarde dourado, padrão).
-  *Pendente*: suavizar a intensidade da luz no momento em que a luz principal troca do sol para a lua (`Lighting.follow`).
+  A luz direta se apaga no horizonte antes de trocar de direção. A água acompanha a cor e a direção da mesma luz.
 
 ## 4. Mundo **[pronto]**
 
@@ -61,9 +61,17 @@ index.html ─ game.js (IIFE gerado por esbuild a partir de src/main.js)
 Espécies: `oak birch pine dead bush rock(boulder) reed willow fey shroom crystal bone ash spire marble cypress gold(goldpile) mine(stalagmite)`.
 Vento por `onBeforeCompile`; partes brilhantes (`glow`) com material emissivo.
 
-`src/water.js` — plano 5200² que segue a câmera (snap de 50 m); `style` 0 = água (fresnel, ondas, brilho), 1 = lava, 2 = mar de nuvens.
+`src/water.js` — plano 5200² que segue a câmera (snap de 50 m); `style` 0 = água (fresnel, ondas, brilho, espuma recortada na malha do terreno até o LOD 1, reflexos locais via Reflector no alto e ultra), 1 = lava, 2 = mar de nuvens.
 
-`src/texturas.js` **[pronto; ainda não usado pelo jogo]** — materiais PBR a partir de `game/texturas/<nome>/` (geradas por `tools/texturas/gerar.py`; lista em `src/texturas_catalogo.js`, também gerado). `materialPBR(nome, { repetir, brilho, relevo })` devolve um `MeshStandardMaterial` em cache: albedo em sRGB, normal OpenGL, `orm.jpg` em ao/rugosidade/metal, alfa (`alphaTest` 0,5, frente e verso) nos cartões e emissivo quando houver. `repeticoes(nome, larg, alt)` dá a repetição na escala real; `descartaPBR()` libera a GPU; `NOMES_TEXTURAS`. Guia: `game/texturas/LEIA-ME.md`.
+### 4.1 Materiais PBR por reino
+
+O catálogo de `src/texturas_catalogo.js` define as escalas. As imagens ficam em `game/texturas/`. Consulte `game/texturas/LEIA-ME.md` para gerar os mapas e escolher materiais de cada reino.
+
+- `src/pbr.js` reúne grama, terra, cascalho e rocha em camadas. O terreno usa a posição no mundo, a inclinação, a distância da trilha e a altura da margem. As UV não recomeçam nos limites dos setores.
+- `src/realms/superficies.js` reúne sete acabamentos de fachadas, telhados e pisos quando o primeiro setor construído precisa deles. Cada conjunto usa três amostradores, um de cor em sRGB, um de normal e um de oclusão, rugosidade e metalicidade (ORM).
+- `src/texturas.js` mantém `materialPBR(nome, opções)` em cache e `repeticoes(nome, largura, altura)` na escala real. Para personalizar um material, clone-o. `prontoPBR(material)` espera os mapas compartilhados. A partir da qualidade média, `src/folhagem.js` usa quatro cartões locais com recorte por alfa e vento. Valdoria usa até 15 materiais ativos no total, ou 11 na qualidade baixa. Feéria usa musgo, chão de floresta e rocha com musgo. Do médio ao ultra, acrescenta folhas de Feéria, samambaias e flores.
+- Depois de `world.preload(x,z)`, use `await world.pbr.pronto` e confira `world.pbr.falha` antes de capturar. O carregamento é assíncrono. Ao mudar de reino, chame `world.dispose()` **antes** de criar o próximo mundo. Isso libera os lotes e chama `descartaPBR()` para limpar o cache dos cartões. Cada reino solicita apenas os materiais que usa.
+- Para verificar a carga local, a renderização e o descarte no Chromium, rode `npm run build` e `node tools/teste-pbr.mjs` com o Playwright usado em `tools/shot.mjs`.
 
 ## 5. Contrato de um **reino** (definição passada ao `World`) **[pronto]** + extensões **[proposto]**
 
@@ -73,7 +81,8 @@ export default {
   waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
   height(x, z) { ... },                                    // altura do terreno (deve ser barata e determinística)
-  color(x, z, h, ny, out /* THREE.Color */, chunkSize) { ... },
+  piso(x, z, altura) { ... },                             // opcional, devolve a altura caminhável sobre estruturas
+  color(x, z, h, ny, out /* THREE.Color */, chunkSize) { ... }, // pode retornar distância à estrada em metros
   flora: { seed, palette: {}, species: [{ sp, cell, scale:[a,b], maxLod, keep:[l0,l1,l2], shadow, big, tint, w(x,z,h,ny) }], grass: { count, lo, hi, w } },
   zones(x, z) { ... },                                     // opcional, usado só pelo próprio reino
   chunkProps(world, chunk, group, lod) { ... },            // opcional: pontos de interesse por chunk (lod <= 1)
@@ -88,6 +97,24 @@ export default {
 ```
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
+
+**Ponte a norte de Vale-Claro**. A estrada de (−60, 520) a (−30, 380) cruza o rio por um tabuleiro de 84 m com seis vãos. O piso tem perfil parabólico e as laterais têm colisores. Teste com `node tools/teste-ponte.mjs`.
+
+**Litoral de Valdoria**. O Farol está em (−400, 1000). O cais se estende de (−362, 1008) a (−344, 1008).
+`world.height` aplica `piso` para a física e a câmera. A malha do terreno e a espuma usam `def.height` para preservar o fundo sob as tábuas.
+O motor de colisão 2D só suporta uma altura caminhável por coordenada. Teste com `node tools/teste-litoral.mjs`.
+
+**Vale-Claro** usa `chunkProps` em `src/realms/vale-claro.js`. Cada objeto pertence ao chunk que contém seu centro.
+`Construcao` reúne as peças em até duas malhas por chunk (opacas e luminosas), com `ownGeo` para descarte por `Flora.dispose`.
+As caixas usam o sinal inverso da rotação Y para o hash XZ. A praça tem raio livre de 6 m em (−80, 700).
+A casa de Aveline fica em (−95, 703), a forja em (−63, 704,5) e o Moinho Parado em (−67, 643).
+O teste `node tools/teste-vale.mjs` verifica os dois níveis de detalhe, as saídas da praça e o descarte dos colisores.
+
+### 5.1 Travessia entre Valdoria e Feéria
+
+`src/portais.js` consulta a entrada antes da simulação. Pressione E a menos de 4,5 m do Círculo de Pedras (−830, 150) ou do arco de retorno (0, 104). O controle usa X sem LB. A transição escurece a tela, retira os habitantes da cena e da lista de alvos, limpa projéteis, descarta o mundo anterior e espera as texturas do novo reino. O jogador mantém os atributos e a arma. Os soldados voltam com o próprio estado na mesma sessão. O ponto de renascimento de Valdoria é restaurado no retorno.
+
+A atmosfera de Feéria é fixa e o tema é `feeria`. M abre a carta do reino atual. Para testar as duas direções a partir do build local, execute `node tools/teste-portais.mjs`.
 
 ## 6. Personagens **[escrito; o cavaleiro, as 6 armas e as animações já foram vistas na folha de contato — os outros 21 kits não]**
 
@@ -257,6 +284,18 @@ Cinco poderes gastam **Essência** (`player.ess`; só se recarrega acertando: +4
 **Efeitos dos poderes** (`fx.js`): fogo `flame`, `fireball`, `explode`; gelo `crystals` (fileiras de cristais que brotam do chão: `crystals.add(...)`), `frost`, `iceMist`, `iceShell`/`releaseShell` (casca translúcida no corpo congelado), `shatter`; raio `lightning(a, b, grande)` (fitas serrilhadas
 sempre viradas para a câmera, com brilho azul e miolo branco), `zap`; sombra `shadowPuff`, `shadowTrail`, `wisp`; luz `holyPulse`, `heal`, `dazzle`; e `charge` (faíscas no gesto). Todos usam as piscinas de §7.2.
 
+## 7.4 Mapas de Valdoria e Feéria
+
+`G.mapa.atualizar(inp, dt)` é chamado após a leitura da entrada e a consulta dos portais. Durante a exploração, `M` abre a carta, pausa a ação com `G.paused` e solta o mouse. `M`, `Esc` ou o botão de retorno fecham a carta. O jogo só pede a captura de volta se estava ativa. O modo livre e o início de jogo também fecham a carta. O mapa não abre sobre o menu de pausa nem na tela de morte.
+
+A carta usa X para leste e −Z para norte. A escala é em pixels lógicos por metro. `src/cartografia.js` desenha cada carta uma vez com o relevo e os caminhos do reino. A carta de Feéria interpola as margens dos lagos e segue o eixo das lanternas. A máscara de exploração e `G.mapa.visitas` vivem na memória. Ao implementar o save, use identificadores estáveis em vez dos índices da lista. Os botões de lugar aproximam a vista sem mover o personagem.
+
+- Mouse para arrastar, roda para ampliar e clique duplo para aproximar. Setas, `+`, `-` e `Home` também controlam a carta.
+- **Guiar até o portal** marca o destino na carta e na bússola. A distância é em linha reta. Para interromper a orientação, selecione **Remover guia**. Cada reino guarda a própria seleção na sessão.
+- `src/bussola.js` segue `G.camRig.yaw` e só redesenha quando muda o ângulo inteiro, o destino ou a distância em metros. O futuro HUD precisa manter o contêiner `#ui .hud` ou ajustar a montagem da bússola.
+- Controle previsto com View, analógico esquerdo, LB/RB, X para o guia, Y e B. Falta verificar em hardware.
+- Depois do build, `node tools/teste-mapa.mjs` usa Playwright sem rede. Verifica pausa, posição, descoberta, arraste, zoom, retomada do mouse e câmera livre.
+
 ## 8. Harness de desenvolvimento **[pronto]** (`src/main.js`)
 
 `window.__dev`: `G`, `THREE`, `T`, `CAM`, `cam(x,y,z,tx,ty,tz)` e `ground(x,z,offset,alvoX,alvoZ,altAlvo)` (câmera livre; entram em modo `dev`: sem título/HUD/jogador), `time(fase)`, `prep()` (pré-carrega chunks;
@@ -320,6 +359,22 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 - **Reinos** novos: `src/realms/<id>.js` no contrato do §5 (terreno, cores, flora e atmosfera são visuais); portais, regras do reino e pontos de entrada ficam na lógica (`src/logica/reinos.js`).
 
 **Eventos** (`G.events`): `on(nome, fn)`, `off(nome, fn)`, `emit(nome, dados)`. A lógica emite (golpe, impacto, passo, poder, fala, vela, morte, runa, fase de chefe, troca de reino…); áudio, efeitos e interface só escutam, sem mexer na lógica. A lista de nomes e dados fica no topo de `src/logica/eventos.js`.
+
+### Áudio procedural e início do jogo
+
+`src/audio.js` está em `G.audio`. O boot aplica `G.settings`. O clique em Jogar pede o tema de Valdoria e inicia o áudio. Sem arquivos de som ou acesso à rede.
+
+- `await G.audio.initAudio()` no primeiro clique ou tecla. Retorna um booleano e retoma o contexto se estiver suspenso.
+- `setVolumes(G.settings)` usa `volume`, `music` e, se existir, `sfx`. Também aceita `setVolumes(geral, musica, efeitos)`. Valores de 0 a 1.
+- `music(chave)` agenda o tema e faz a transição. Repetir a chave não reinicia. `music(null)` encerra. Um pedido anterior ao gesto fica pendente.
+  Chaves de cena e reino: `menu valdoria feeria subterra cinzentas abismo elisia combate aveline`. Os seis chefes usam
+  `gorthak aelindra grimbolt valerian cerbero belzamor`. A canção instrumental completa usa `aveline`.
+- `sfx(nome, { volume })` toca um efeito curto. Antes do gesto, em silêncio, no limite de 24 efeitos ou com nome inválido retorna `false`.
+  `passo` aceita `terreno` (terra, grama, pedra, agua) e `impacto` aceita `material` (carne, metal, madeira).
+  `memoria` recebe `verso` de 1 a 12. `chefe` recebe `id` da lista acima. Outros nomes:
+  `ataque esquiva bloqueio dano cura fogo gelo raio sombra luz vento agua insetos coruja selecao confirmar voltar`.
+- Teste offline após o build: `node tools/teste-audio.mjs` (mesmo Playwright de `tools/shot.mjs`). Mede o sinal e a emenda dos ciclos.
+  O jogo ainda precisa associar o primeiro gesto, mudanças de cena e eventos de combate e ambiente a essas chamadas.
 
 ## 10. Armadilhas conhecidas
 

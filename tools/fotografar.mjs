@@ -1,0 +1,79 @@
+// Fotografias do projeto para divulgação. Não injeta modelos nem altera a IA na versão distribuída.
+// Uso: node tools/fotografar.mjs praca veu trono farol bosque rio matilha legiao gorthak
+import { build } from 'esbuild';
+import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { resolve, basename } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const fotos={
+  praca:{cam:[-79.2,719,1.62,-80,699,3.58],fov:54,sol:2.47,heroi:[-79,713,Math.PI]},
+  veu:{cam:[-3,87.5,1.83,0,104,3.19],fov:54,feeria:true,heroi:[-1.9,93.6,-.1]},
+  trono:{cam:[-.5,-82.2,1.68,0,-114,6.8],fov:58,feeria:true,heroi:[.4,-88.6,Math.PI]},
+  farol:{cam:[-335,1027,36,-384,1004,5.6],fov:55,sol:.54},
+  bosque:{cam:[1,96,2.9,1,55,6],fov:54,feeria:true,paisagem:true},
+  rio:{cam:[-95,503,4.8,-49,472,1.4],fov:47,sol:2.34,paisagem:true},
+  matilha:{cam:[414,460,.68,419,457,.87],fov:44,sol:2.38,
+    elenco:[['lobo',418,457.6,-1.39,'parado',.4],['lobo',420.5,457.44,-1.14,'uivar',.45],['lobo',418.6,455.77,-.76,'andar',.2]]},
+  gorthak:{cam:[-79,717,1.28,-79,706,2.09],fov:43,sol:2.43,
+    elenco:[['gorthak',-79,709,-.31,'parado',.6]]},
+  legiao:{cam:[-79,717,1.14,-79,706,1.41],fov:38,sol:2.45,paisagem:true,
+    elenco:[['capitao',-79,710,.29,'parado',.25],['bruto',-81.6,708.5,.41,'parado',.5],['arqueiro',-76.6,708.7,-.46,'preparar',.9]]}
+};
+const pedidos=process.argv.slice(2);
+if(!pedidos.length||pedidos.some(n=>!Object.hasOwn(fotos,n)))throw new Error('Escolha entre '+Object.keys(fotos).join(', '));
+
+async function fotografar({cam,fov,sol,feeria,heroi,elenco=[]}){
+  const {G,THREE}=window.__dev;
+  await G.world.pbr.pronto;
+  __dev.start();__dev.freeze();__dev.clear();
+  if(feeria){
+    G.world.preload(-830,150);G.player.teleport(-830,150,0);
+    __dev.run(.65,{keys:['KeyE']});
+    await G.world.pbr.pronto;
+    __dev.run(.8);
+  }else __dev.time(sol);
+  if(G.world.id!==(feeria?'feeria':'valdoria')||G.world.pbr.falha)throw new Error('O cenário não ficou pronto.');
+  __dev.ground(...cam);__dev.prep();
+  G.camera.fov=fov;G.camera.updateProjectionMatrix();
+  if(heroi){
+    G.player.teleport(...heroi);G.player.rig.root.visible=true;
+    for(let i=0;i<80;i++)G.player.sync(1/60);
+  }
+  for(const [i,[id,x,z,yaw,anim,t]] of elenco.entries()){
+    const ator=window.elenco.find(m=>m.id===id).criar({semente:132+i,variante:i});
+    const pos=new THREE.Vector3(x,G.world.height(x,z),z);
+    const e={pos,vel:new THREE.Vector3(),yaw,hp:1,maxHp:1,alive:true,st:{},pose:{anim,t,dur:1,golpe:'',fase:1,olhar:null}};
+    ator.root.position.copy(pos);ator.root.rotation.y=yaw;
+    G.scene.add(ator.root);
+    for(let k=0;k<36;k++)ator.animar(e,1/60);
+  }
+  G.world.update(.1,G.camera.position);
+  G.light.follow(new THREE.Vector3(cam[0],G.world.height(cam[0],cam[1]),cam[1]));
+  G.sky.update(0,G.camera.position);
+  G.composer.render(0);
+  const gl=G.renderer.getContext();
+  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+  if(gl.getError()!==gl.NO_ERROR||G.grade.uFade.value>.001)throw new Error('Verifique o quadro e a transição.');
+  return {reino:G.world.id,texturas:G.world.pbr.nomes.size,atores:elenco.length};
+}
+await mkdir('dist/fotos',{recursive:true});
+// O HTML temporário mantém os caminhos de texturas, CSS e fontes relativos a game/.
+const pasta=await mkdtemp(resolve('game','.fotos-'));
+const pagina=pasta+'.html';
+try{
+  await build({stdin:{contents:"import './src/main.js';import { MODELOS } from './src/modelos/catalogo.js';window.elenco=MODELOS;",resolveDir:process.cwd()},
+    bundle:true,outfile:pasta+'/jogo.js'});
+  const original=await readFile('game/index.html','utf8');
+  const limite='<script>const pedir=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>f.name==="frame"?0:pedir(f)</script>';
+  await writeFile(pagina,original.replace('<script src="game.js"></script>',limite+'<script src="'+basename(pasta)+'/jogo.js"></script>'));
+  for(const nome of pedidos){
+    const foto=fotos[nome], [w,h]=foto.paisagem?['1920','1080']:['1080','1350'];
+    const js='('+fotografar.toString()+')('+JSON.stringify(foto)+')';
+    const r=spawnSync(process.execPath,['tools/shot.mjs','dist/fotos/'+nome+'.png',js,'350',w,h,pathToFileURL(pagina).href+'?dev=1'],{encoding:'utf8'});
+    console.log(nome,r.stdout);if(r.stderr)console.error(r.stderr);
+    if(r.status!==0||/\[(timeout|pageerror|evalerr|error)\]/.test(r.stdout)||!r.stdout.includes('[eval]'))throw new Error('Falha ao fotografar '+nome);
+  }
+}finally{
+  await rm(pasta,{recursive:true,force:true});await rm(pagina,{force:true});
+}

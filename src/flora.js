@@ -1,3 +1,4 @@
+import { Folhagem } from './folhagem.js';
 // Vegetação e rochas: geometrias procedurais com cor por vértice, instanciadas por chunk, com 3 níveis de detalhe.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -84,7 +85,33 @@ const PAL = {
 const ALIAS = { boulder: 'rock', goldpile: 'gold', stalagmite: 'mine' };
 function pal(sp, over) { return Object.assign({}, PAL[ALIAS[sp] || sp] || {}, (over && (over[ALIAS[sp] || sp] || over[sp])) || {}); }
 
+// Folhagem periférica compartilhada por todas as instâncias da espécie.
+function ramos(b, p, copas, seed) {
+  const rng = mulberry32(seed);
+  const folhas = blobGeo(1, seed, .32, 0, .75);
+  for (const [x,y,z,r] of copas) {
+    for(let i=0;i<10;i++) {
+      const a=i*2.4+r, h=rng()*1.42-.71;
+      const d=.79*r*Math.sqrt(1-h*h);
+      const t=r*(.18+rng()*.17);
+      b.add(folhas, M4(x+d*Math.cos(a),y+h*r*.72,z+d*Math.sin(a),.13,a,0,t,t*.9,t*.84),
+        p.leafLo,p.leafHi,.19,i);
+    }
+  }
+}
+
 const BUILD = {
+  flores() {
+    const b = new Builder(), rng = mulberry32(236);
+    const talo = cyl(.014,.025,1,3), flor = blobGeo(1,23,.27,0,.74);
+    for (let i=0;i<11;i++) {
+      const a=i*2.4, r=rng()*.96, x=Math.cos(a)*r, z=Math.sin(a)*r, h=.37+rng()*.48;
+      b.add(talo, M4(x,h*.5,z,0,0,0,1,h,1),0x304b1a,0x91af45);
+      b.add(flor, M4(x,h,z,0,a,0,.084,.092,.084),i%3?0xad659c:0xe8a116,i%3?0xfecbfc:0xffed94);
+    }
+    return {geo:b.build(),r:0,h:1};
+  },
+
   oak(p, lod) {
     const b = new Builder(), L = lod;
     b.add(cyl(0.26, 0.44, 3.6, L === 0 ? 7 : 5), M4(0, 1.8, 0), p.barkLo, p.barkHi, 0.06);
@@ -92,13 +119,23 @@ const BUILD = {
     const d = L === 0 ? 1 : 0;
     const blobs = L === 2 ? [[0, 5, 0, 2.7]] : [[0, 4.9, 0, 2.5], [1.5, 4.2, 0.5, 1.8], [-1.4, 4.4, -0.6, 1.9], [0.3, 6.1, -0.3, 1.6], [-0.4, 4.0, 1.5, 1.6]];
     blobs.forEach((s, i) => b.add(blobGeo(s[3], i + 3, 0.22, d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, p.leafHi, 0.1, i));
+    if (L===0) ramos(b,p,blobs,55);
     return { geo: b.build(), r: 0.5, h: 7 };
   },
-  pine(p, lod) {
+  pine(p, lod, agulhas) {
     const b = new Builder(), L = lod, seg = L === 0 ? 9 : 6;
     b.add(cyl(0.2, 0.34, 2.2, 5), M4(0, 1.1, 0), p.barkLo, p.barkHi);
     const tiers = L === 2 ? [[2.4, 5, 3.2]] : [[2.3, 2.8, 2.5], [1.9, 2.5, 4.0], [1.5, 2.2, 5.4], [1.05, 2.0, 6.7], [0.6, 1.5, 7.8]];
-    tiers.forEach((t, i) => b.add(cone(t[0], t[1], seg), M4(0, t[2], 0, 0, i * 0.6, 0), p.leafLo, p.leafHi, 0.09, i));
+    if (agulhas) b.add(cyl(.049,.203,6.42,6),M4(0,5.17,0),p.barkLo,p.barkHi);
+    else tiers.forEach((t, i) => b.add(cone(t[0], t[1], seg), M4(0, t[2], 0, 0, i * 0.6, 0), p.leafLo, p.leafHi, 0.09, i));
+    if (L===0 && !agulhas) {
+      const ramo=cone(.31,1.3,5);
+      for (const [r,h,y] of tiers) for(let j=0;j<9;j++) {
+        const a=j*2.4+y;
+        b.add(ramo,M4(Math.sin(a)*r*.71,y-h*.31,Math.cos(a)*r*.71,-.88,a,0,r*.7,h*.64,r*.85),
+          p.leafLo,p.leafHi,.16,j);
+      }
+    }
     return { geo: b.build(), r: 0.45, h: 9 };
   },
   birch(p, lod) {
@@ -106,6 +143,7 @@ const BUILD = {
     b.add(cyl(0.12, 0.2, 4.6, 6), M4(0, 2.3, 0, 0, 0, 0.05), p.barkLo, p.barkHi, 0.05);
     const bl = L === 2 ? [[0, 5.2, 0, 1.8]] : [[0, 5.2, 0, 1.6], [0.9, 4.4, 0.4, 1.2], [-0.8, 4.6, -0.3, 1.25], [0.1, 6.2, 0, 1.1]];
     bl.forEach((s, i) => b.add(blobGeo(s[3], i + 11, 0.2, d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    if (L===0) ramos(b,p,bl,71);
     return { geo: b.build(), r: 0.3, h: 7 };
   },
   dead(p, lod) {
@@ -145,15 +183,36 @@ const BUILD = {
     const b = new Builder(), d = lod === 0 ? 1 : 0;
     b.add(cyl(0.3, 0.5, 3, 6), M4(0, 1.5, 0, 0, 0, 0.1), p.barkLo, p.barkHi);
     b.add(blobGeo(2.6, 3, 0.2, d, 0.7), M4(0, 4.1, 0), p.leafLo, p.leafHi, 0.1);
-    if (lod === 0) for (let i = 0; i < 8; i++) { const a = i * 0.785; b.add(cone(0.35, 3.2, 4), M4(Math.cos(a) * 2.1, 2.6, Math.sin(a) * 2.1, Math.PI, 0, 0), p.leafHi, p.leafLo, 0.1, i); }
+    if (lod === 0) {
+      ramos(b,p,[[0,4.1,0,2.4]],323);
+      const ramo=blobGeo(1,19,.28,0), rng=mulberry32(34);
+      for(let i=0;i<25;i++){
+        const a=i*2.4, x=Math.cos(a)*2.17, z=Math.sin(a)*2.17;
+        const h=.68+rng()*.91;
+        b.add(ramo,M4(x*.9,3.95-h*.75,z*.9,0,a,.13,.38,h,.34),p.leafLo,p.leafHi,.16,i);
+      }
+    }
     return { geo: b.build(), r: 0.5, h: 6.5 };
   },
-  fey(p, lod) {
+  fey(p, lod, cartoes) {
     const b = new Builder(), g = new Builder(), d = lod === 0 ? 1 : 0;
     b.add(cyl(0.45, 1.0, 6.5, 8), M4(0, 3.2, 0, 0, 0, 0.06), p.barkLo, p.barkHi, 0.06);
     b.add(cyl(0.2, 0.4, 3.2, 6), M4(1.6, 6.2, 0, 0, 0, -1.0), p.barkLo, p.barkHi);
     b.add(cyl(0.2, 0.4, 3.0, 6), M4(-1.5, 6.0, 0.4, 0.3, 0, 1.0), p.barkLo, p.barkHi);
-    [[0, 9.2, 0, 4.3], [3.1, 8.0, 0.8, 3.0], [-3.0, 8.2, -0.8, 3.2], [0.4, 11.2, -0.5, 2.9]].forEach((s, i) => b.add(blobGeo(s[3], i + 31, 0.18, d, 0.75), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    if(lod===0) {
+      // Contorno lobado e raízes radiais, com pingentes nas extremidades dos ramos.
+      for(let i=0;i<7;i++) {
+        const a=i*2.4, c=Math.cos(a),s=Math.sin(a);
+        const comp=2.6+.64*Math.sin(7*a);
+        b.add(cyl(.32,.06,comp,5),M4(c*1.18,.38,s*1.18,0,-a,1.04),p.barkLo,p.barkHi,.16,i);
+        b.add(cyl(.17,.34,4,6),M4(c*1.65,5.74,s*1.65,0,-a,-.93),p.barkLo,p.barkHi,.14,i);
+        b.add(cyl(.023,.013,2.3,4),M4(c*3.21,6.15,s*3.21),p.barkHi,p.leafHi);
+        g.add(blobGeo(.105,i,.11,0,2.6),M4(c*3.21,5,s*3.21),p.glow,p.glow);
+      }
+    }
+    if(cartoes) {
+      b.add(blobGeo(2.96,31,.32,1,.84),M4(0,9,0),p.leafLo,p.leafHi);
+    } else [[0, 9.2, 0, 4.3], [3.1, 8.0, 0.8, 3.0], [-3.0, 8.2, -0.8, 3.2], [0.4, 11.2, -0.5, 2.9]].forEach((s, i) => b.add(blobGeo(s[3], i + 31, 0.18, d, 0.75), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
     if (lod === 0) for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = 2.6 + (i % 3) * 0.9; g.add(blobGeo(0.2, i, 0.1, 0), M4(Math.cos(a) * rr, 6.4 + (i % 4) * 1.1, Math.sin(a) * rr), p.glow, p.glow, 0); }
     return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 1.0, h: 13 };
   },
@@ -244,12 +303,12 @@ function floraMaterial(sway = 1) {
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 glowMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 3.2;'); };
 
-function grassGeo() {
-  // tufo de 4 lâminas com 3 fileiras
+function grassGeo(denso) {
+  // tufo de 4 ou 7 lâminas com 3 fileiras
   const pos = [], nor = [], col = [], idx = [];
   const lo = new THREE.Color('#31501f'), hi = new THREE.Color('#b8d85a');
-  for (let b = 0; b < 4; b++) {
-    const a = b * 1.57 + 0.4, ca = Math.cos(a), sa = Math.sin(a), off = 0.12, h = 0.7 + (b % 2) * 0.25, w = 0.075, lean = 0.22 + (b % 3) * 0.08;
+  for (let b = 0; b < (denso ? 7 : 4); b++) {
+    const a = b * 2.4 + 0.4, ca = Math.cos(a), sa = Math.sin(a), off = .108 + .055*(b%4), h = .39 + (b % 4) * .12, w = .057, lean = 0.22 + (b % 3) * 0.08;
     const base = pos.length / 3, ox = ca * off, oz = sa * off;
     const rows = [[0, w], [h * 0.5, w * 0.7], [h, 0.0]];
     rows.forEach((r, k) => {
@@ -290,13 +349,15 @@ export class Flora {
   constructor(world) {
     this.world = world; this.def = world.def.flora || null;
     this.geoCache = new Map(); this.mat = floraMaterial(1); this.matLow = floraMaterial(0.4);
-    this.grassG = grassGeo(); this.grassM = grassMaterial();
     this.q = QUALITY[G.settings.quality] || QUALITY.alto;
+    this.folhas=this.q.grass>=.65?new Folhagem(windU.uTime,world.pbr):null;
+    this.grassG=this.folhas?.relva ?? grassGeo(false);
+    this.grassM=this.folhas?.capim ?? grassMaterial();
   }
   getSpecies(sp, lod) {
     const k = sp + lod;
     let v = this.geoCache.get(k);
-    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod); this.geoCache.set(k, v); }
+    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod, !!(sp==='fey'?this.folhas:this.folhas?.agulhas) && (lod===0||lod===1&&this.q.grass>=1)); this.geoCache.set(k, v); }
     return v;
   }
   populate(ch) {
@@ -307,6 +368,8 @@ export class Flora {
     const x0 = ch.x0, z0 = ch.z0, x1 = x0 + ch.size, z1 = z0 + ch.size;
     const m = new THREE.Matrix4(), cc = new THREE.Color();
     const seed = def.seed || 1;
+    if (this.folhas && (lod===0 || (lod===1 && this.q.grass>=1))) ch.copas=[];
+    if(ch.copas && this.folhas.agulhas) ch.pinheiros=[];
     def.species.forEach((s, si) => {
       const cell = s.cell, keep = (s.keep || [1, 0.6, 0.25])[lod] * this.q.trees;
       if (lod > (s.maxLod ?? 2) || keep <= 0) return;
@@ -323,6 +386,23 @@ export class Flora {
         items.push([px, h, pz, ix, iz]);
       }
       if (!items.length) return;
+      // Três planos cruzados no lugar de uma malha por pétala.
+      if(s.sp==='flores' && this.folhas?.flores) {
+        const flores=new THREE.InstancedMesh(this.folhas.relva,this.folhas.flores,items.length);
+        flores.name='Flores do campo';
+        flores.receiveShadow=true;
+        items.forEach(([x,y,z,i,j],k)=>{
+          const t=hash2(i,j,seed+31), altura=.79+.54*t;
+          const gama=hash2(i,j,seed+44);
+          m.makeRotationY(6.28*gama).scale(_S.set(.72,altura,.72)).setPosition(x,y-.048,z);
+          flores.setMatrixAt(k,m);
+          flores.setColorAt(k,cc.setRGB(.88+.22*t,.88+.14*gama,1.1-.27*t));
+        });
+        flores.computeBoundingSphere();
+        flores.boundingSphere.radius+=.4;
+        group.add(flores);
+        return;
+      }
       const sp = this.getSpecies(s.sp, lod);
       const sc = s.scale || [0.85, 1.3], lodBoost = lod === 2 ? 1.5 : lod === 1 ? 1.1 : 1;
       const mk = (geo, mat, withShadow) => {
@@ -336,6 +416,21 @@ export class Flora {
         const r1 = hash2(it[3], it[4], seed + 3), r2 = hash2(it[3], it[4], seed + 4), r3 = hash2(it[3], it[4], seed + 5);
         const scl = lerp(sc[0], sc[1], r1) * lodBoost * (s.big && r3 > 0.93 ? 1.9 : 1);
         m.compose(_P.set(it[0], it[1] - 0.15 * scl, it[2]), _Q.setFromEuler(_E.set((r2 - 0.5) * 0.08, r2 * 6.283, (r3 - 0.5) * 0.08)), _S.set(scl * (0.9 + r3 * 0.2), scl, scl * (0.9 + r2 * 0.2)));
+        if (ch.copas) {
+          const x=it[0], y=it[1], z=it[2], k=scl;
+          if (s.sp==='pine' && ch.pinheiros) ch.pinheiros.push([x,y-.15*k,z,k,k,0xd7f4de,r2*6.283]);
+          if(s.sp==='fey') {
+            ch.copas.push([x,y+9.7*k,z,4.06*k,3.57*k,0xffdcf7,r2*6.283]);
+            for(let j=0;j<3;j++) {
+              const a=r2*6.283+j*2.0944;
+              ch.copas.push([x+Math.sin(a)*2.96*k,y+(7.82+j*.48)*k,z+Math.cos(a)*2.96*k,2.71*k,2.14*k,j===1?0xabbdff:0xeec9fa,a]);
+            }
+          }
+          if (s.sp==='oak') ch.copas.push([x,y+4.95*k,z,3.51*k,2.8*k,0x8ab844]);
+          if (s.sp==='birch') ch.copas.push([x,y+5.07*k,z,2.39*k,2.13*k,0xafd85b]);
+          if (s.sp==='willow') ch.copas.push([x,y+3.59*k,z,3.19*k,2.51*k,0x83b146]);
+          if (s.sp==='bush' && lod===0) ch.copas.push([x,y+.41*k,z,1.19*k,.78*k,0x73a83e]);
+        }
         mesh.setMatrixAt(i, m); if (gmesh) gmesh.setMatrixAt(i, m);
         cc.setHSL(0, 0, 0.9 + r2 * 0.2); if (s.tint) cc.lerp(s.tint, r3 * 0.25); mesh.setColorAt(i, cc);
         if (lod === 0 && sp.r > 0.01) world.addCollider({ x: it[0], z: it[2], r: sp.r * scl * 0.9 }, ch);
@@ -359,11 +454,12 @@ export class Flora {
       }
       if (items.length) {
         const gm = new THREE.InstancedMesh(this.grassG, this.grassM, items.length);
-        gm.castShadow = false; gm.receiveShadow = false;
+        gm.castShadow = false; gm.receiveShadow = this.q.grass>=1;
         const lo = g.lo || new THREE.Color('#fff'), hi = g.hi || lo;
         items.forEach((it, i) => {
-          const sc = 0.8 + it[3] * 0.9;
-          m.compose(_P.set(it[0], it[1] - 0.04, it[2]), _Q.setFromEuler(_E.set(0, it[4] * 6.283, 0)), _S.set(sc, sc * (0.8 + it[4] * 0.6), sc));
+          const sc = .76 + it[3] * .79;
+          const altura = this.grassM.normalMap ? .36 + it[4] * .32 : .8 + it[4] * .6;
+          m.compose(_P.set(it[0], it[1] - 0.04, it[2]), _Q.setFromEuler(_E.set(0, it[4] * 6.283, 0)), _S.set(sc, sc * altura, sc));
           gm.setMatrixAt(i, m);
           cc.copy(lo).lerp(hi, it[3]); gm.setColorAt(i, cc);
         });
@@ -373,12 +469,27 @@ export class Flora {
     }
     // props de POI do chunk (definidos pelo reino)
     if (lod <= 1 && world.def.chunkProps) world.def.chunkProps(world, ch, group, lod);
+    if (lod<=1 && this.folhas && def.semear) this.folhas.plantar(group,def.semear(ch,world));
+    this.folhas?.montar(ch,group);
+    world.ambiente.instalar(ch,group);
     ch.flora = group; world.group.add(group);
   }
   dispose(ch) {
     if (!ch.flora) return;
-    ch.flora.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
+    ch.flora.traverse(o=>{
+      if(o.isInstancedMesh)o.dispose();
+      else if(o.userData.ownGeo)o.geometry.dispose();
+      if(o.userData.ownMat)o.material.dispose();
+    });
     this.world.group.remove(ch.flora); ch.flora = null;
+  }
+  liberarRecursos() {
+    this.folhas?.dispose();
+    if(!this.folhas) { this.grassG.dispose(); this.grassM.dispose(); }
+    for (const {geo,glow} of this.geoCache.values()) { geo.dispose(); glow?.dispose(); }
+    this.geoCache.clear();
+    this.mat.dispose();
+    this.matLow.dispose();
   }
   update(dt) { windU.uTime.value += dt; }
 }

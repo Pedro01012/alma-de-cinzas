@@ -1,5 +1,6 @@
 // Ponto de entrada: monta o mundo, o jogador e a câmera; laço principal (simular → desenhar); título/pausa; harness de depuração `window.__dev`.
 import * as THREE from 'three';
+import * as audio from './audio.js';
 import { G } from './state.js';
 import { createRenderer, buildComposer, resize } from './renderer.js';
 import { Sky, Lighting } from './sky.js';
@@ -9,6 +10,8 @@ import { Input } from './input.js';
 import { Player, T } from './player.js';
 import { CameraRig, CAM } from './camera.js';
 import { Hud } from './hud.js';
+import { Portais } from './portais.js';
+import { Mapa } from './mapa.js';
 import { Fx } from './fx.js';
 import { Combat } from './combat.js';
 import { Powers } from './powers.js';
@@ -43,6 +46,8 @@ function findOpen(x, z, r, maxR) {
 function boot() {
   G.events = new Eventos();
   G.salvar = criarSalvar(escolherBackend());
+  G.audio = audio;
+  audio.setVolumes(G.settings);
   createRenderer(document.getElementById('app'));
   G.scene = new THREE.Scene();
   G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.15, 6000);
@@ -84,9 +89,15 @@ function boot() {
       if (G.mode === 'play') G.hud.showHud(true);
     },
   });
+  G.mapa = new Mapa();
+  G.portais = new Portais();
   G.mode = 'title';
   G.hud.showTitle(true);
-  G.hud.onStart = () => start(true);
+  G.hud.onStart = () => {
+    start(true);
+    audio.music('valdoria');
+    void audio.initAudio();
+  };
   G.hud.onResume = () => resume();
   G.hud.onSkip = () => { G.director.pular(); resume(); };            // "Pular cena" do menu de pausa
   G.onLockLost = () => pause();
@@ -98,6 +109,7 @@ function boot() {
 
   // ---- estados do jogo ----
   function start(lock) {
+    if (G.mapa.aberto) G.mapa.fechar(false);
     G.mode = 'play'; G.paused = false; G.frozen = false;
     G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(true);
     G.player.rig.root.visible = true;
@@ -109,6 +121,7 @@ function boot() {
   function resume() { if (G.mode !== 'play' && G.mode !== 'cutscene') return; G.paused = false; G.hud.showPause(false); G.input.lock(); }
   // câmera livre para testes de cenário: esconde título/HUD/jogador e para de seguir
   function devMode() {
+    if (G.mapa.aberto) G.mapa.fechar(false);
     G.mode = 'dev'; G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(false); G.player.rig.root.visible = false;
   }
 
@@ -119,6 +132,8 @@ function boot() {
     G.time += dt;
     inp.poll();
     if (!G.paused) G.palco.update(dt);                              // fala, cartão e fade das cenas (sai do trabalho quando não há nada na tela)
+    if (G.portais.atualizar(inp, dt)) { inp.endFrame(); return; }  // travessia entre reinos (só no modo play); consome o quadro enquanto dura
+    G.mapa.atualizar(inp, dt);                                      // carta do reino (M); só abre no modo play e pausa a ação
     if (G.mode === 'play' && !G.paused) {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
@@ -154,7 +169,7 @@ function boot() {
     G, THREE, T, CAM,
     cam(x, y, z, tx, ty, tz) { devMode(); cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); },
     ground(x, z, off, tx, tz, toff = 1.5) { devMode(); const y = G.world.height(x, z) + off; cam.position.set(x, y, z); cam.lookAt(tx, G.world.height(tx, tz) + toff, tz); return y; },
-    time(phase) { G.phase = phase; G.light.apply(atmoAt(phase)); G.sky.bakeEnv(); },
+    time(phase) { G.phase = phase; G.light.apply(G.world.def.atmoFixed ?? atmoAt(phase)); G.sky.bakeEnv(); },
     prep() { const t0 = performance.now(); G.world.preload(cam.position.x, cam.position.z); return Math.round(performance.now() - t0); },
     info() { return { chunks: G.world.chunks.size, calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles }; },
     // --- jogo ---
@@ -195,7 +210,7 @@ function boot() {
   function frame(now) {
     const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;   // o timestamp do rAF pode vir antes de performance.now(): nunca negativo
     if (!G.frozen && dt > 0) simulate(dt);
-    render(dt, now);
+    if (!G.mapa.aberto) render(dt, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

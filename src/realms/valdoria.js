@@ -1,4 +1,10 @@
+import { cultivo, semear } from './campos.js';
+import { dentroDaVila, pedraFria } from './pedra-fria.js';
+import { ponte, pisoPonte } from './ponte.js';
+import { litoral, pisoCais } from './litoral.js';
+import { marcos } from './marcos.js';
 // Valdoria — o reino dos vivos. Mundo aberto grande (≈2,5 km), com biomas, rios, estradas e marcos.
+import { valeClaro } from './vale-claro.js';
 import * as THREE from 'three';
 import { fbm, ridged, noise2, smooth, lerp, gauss, distPoly, clamp, C } from '../util.js';
 import { makeAtmo, blendAtmo, cloneAtmo } from '../sky.js';
@@ -12,6 +18,7 @@ export const PLACES = {
 export const RIVER1 = [[780, -440], [600, -270], [430, -110], [300, 60], [160, 250], [40, 410], [-110, 515], [-250, 610], [-335, 760], [-385, 900], [-425, 1080]];
 export const RIVER2 = [[-780, 70], [-640, 180], [-490, 330], [-340, 495], [-250, 610]];
 export const FORDS = [[-70, 470], [330, 30], [-190, 560], [-455, 372]];
+const LITORAL = [[-80,700],[-80,750],[-156,804],[-244,846],[-312,895],[-341,935],[-374,958],[-400,1000]];
 export const ROADS = [
   [[-80, 700], [20, 660], [150, 620], [290, 540], [400, 470], [480, 420]],
   [[-80, 700], [-130, 640], [-190, 560], [-300, 490], [-430, 400], [-560, 300], [-700, 210], [-830, 150]],
@@ -20,6 +27,7 @@ export const ROADS = [
   [[-60, 520], [60, 440], [190, 330], [290, 150], [330, 30], [330, -150], [330, -330]],
   [[0, -640], [-200, -640], [-420, -680], [-640, -690], [-770, -700]],
   [[0, -640], [220, -690], [440, -720], [640, -750], [770, -770]],
+  LITORAL,
 ];
 const _p = [-60, 520];
 
@@ -55,6 +63,20 @@ export { roadD, riverD };
 const LAND = []; // regiões planas (marcos): {x,z,r,pad,y?}
 export function addFlat(x, z, r, pad, y) { LAND.push({ x, z, r, pad, y }); }
 export function clearFlats() { LAND.length = 0; }
+
+const centro = PLACES.valeClaro;
+addFlat(centro.x, centro.z, 44, 24);
+addFlat(PLACES.pedraFria.x, PLACES.pedraFria.z,68,28);
+addFlat(centro.x+13, centro.z-57, 6, 9);
+addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
+addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
+const areaConstruida = (x,z) => cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
+  (x+400)**2+(z-1000)**2 < 21**2 ||
+  (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
+  (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
+  (x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52 ||
+  (x-centro.x)**2 + (z-centro.z)**2 < 43*43 ||
+  (x-centro.x-13)**2 + (z-centro.z+57)**2 < 11*11;
 
 function baseHeight(x, z, low = false) {
   let h = 17 + fbm(x * 0.0008 + 3.1, z * 0.0008 - 1.7, 4) * 24;
@@ -93,6 +115,18 @@ export function height(x, z) {
   const edge = Math.max(Math.abs(x), -z);
   if (edge > 1060) h += smooth(1060, 1230, edge) * (110 + ridged(x * 0.004, z * 0.004, 3) * 70);
   if (z > 960) h -= smooth(960, 1100, z) * 10;
+  // A estrada sobe por um espigão de pedra. A enseada a leste termina no cais.
+  if (z>862 && z<1080 && x>-480 && x< -245) {
+    const dx=x-PLACES.farol.x, dz=z-PLACES.farol.z;
+    const d=Math.hypot(dx,dz), faixa=distPoly(x,z,LITORAL);
+    const n=noise2(x*.053,z*.053);
+    const costao=8 - Math.max(0,d-18+n*3)*.39 - Math.max(0,d-40)*.68;
+    const crista=1.94+smooth(921,985,z)*6.06 - Math.max(0,faixa-5+n*1.8)*.45;
+    const praia=1.18 - Math.max(0,Math.hypot(dx-35,dz-8)-6)*.29;
+    const litoral=Math.max(costao,crista,praia);
+    const peso=smooth(862,894,z)*(1-smooth(45,66,faixa));
+    h=lerp(h,Math.max(h,litoral),peso);
+  }
   return h;
 }
 
@@ -120,19 +154,36 @@ export function color(x, z, h, ny, out, size) {
   const wl = smooth(2.0, 0.0, h);
   if (wl > 0) out.lerp(h < 0.12 ? (h < -0.3 ? cMud : cWet) : (z > 880 ? cSand : cBank), wl * 0.85);
   if (z > 860) out.lerp(cSand, smooth(0, 14, 16 - h) * 0.9 * zn.coast);
+  if (z>890 && x< -275) {
+    const relva = smooth(1.4,5,h) * (1-smooth(42,60,Math.hypot(x+400,z-1000)));
+    out.lerp(_t.copy(cGrassLo).lerp(cDry,n2*.67),relva*.87);
+  }
+  const campo=cultivo(x,z);
+  if(campo>-1.5) out.lerp(_t.copy(cRoadDk).lerp(cDry,.38+.56*n2),smooth(-1.5,1.5,campo));
   // estradas
   const rd = roadD(x, z);
   if (rd < 7) out.lerp(_t.copy(cRoad).lerp(cRoadDk, n2), (1 - smooth(2.4, 6.5, rd)) * 0.92);
+  if (dentroDaVila(x-480,z-420)) {
+    const peso=1-smooth(36,58,Math.hypot(x-480,z-420));
+    out.lerp(_t.copy(cRockLo).lerp(cRoadDk,n2),.45+.52*peso);
+  }
+  const prac = Math.hypot(x-centro.x,z-centro.z);
+  if ((x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52) {
+    const dist = Math.hypot(x-PLACES.fortaleza.x, z-PLACES.fortaleza.z);
+    out.lerp(_t.copy(cAshLo).lerp(cAshHi,n2), (1-smooth(33,52,dist))*0.85);
+  }
+  if (prac < 18) out.lerp(cRoadDk, 1-smooth(10,18,prac));
   // escurece o fundo dos vales (oclusão ambiente falsa)
   const vv = 0.84 + 0.16 * smooth(-2, 9, h);
   out.multiplyScalar(vv);
+  return rd;
 }
 
 // ---------- flora ----------
-const noRoad = (x, z) => roadD(x, z) > 7;
+const noRoad = (x, z) => !areaConstruida(x,z) && roadD(x, z) > 7;
 const dry = (h) => h > 0.5;
 export const flora = {
-  seed: 11,
+  seed: 11, semear,
   palette: {},
   species: [
     { sp: 'oak', cell: 6.2, scale: [0.85, 1.35], big: true, w: (x, z, h, ny) => { const f = zones(x, z); return (ny > 0.8 && dry(h) && noRoad(x, z)) ? f.forest * 0.7 + f.plains * 0.025 : 0; } },
@@ -144,10 +195,16 @@ export const flora = {
     { sp: 'rock', cell: 5.5, maxLod: 1, scale: [0.6, 1.6], shadow: true, w: (x, z, h, ny) => { const f = zones(x, z); return dry(h) && noRoad(x, z) ? 0.03 + (1 - ny) * 1.6 + f.mount * 0.14 + f.burnt * 0.1 : 0; } },
     { sp: 'boulder', cell: 24, maxLod: 2, scale: [0.8, 1.6], w: (x, z, h, ny) => { const f = zones(x, z); return dry(h) && noRoad(x, z) && h < 135 ? 0.04 + f.mount * 0.28 + f.burnt * 0.15 : 0; } },
     { sp: 'reed', cell: 3.6, maxLod: 0, shadow: false, scale: [0.8, 1.3], w: (x, z, h, ny) => (h > -0.4 && h < 0.7 && ny > 0.8) ? 0.8 : 0 },
+    { sp: 'flores', cell: 3.7, maxLod: 0, shadow: false, scale: [.8,1.27], w(x,z,h,ny) {
+      if(ny<.88 || h<.67 || h>76 || areaConstruida(x,z)) return 0;
+      const d=roadD(x,z), f=zones(x,z);
+      if(d<3.75 || f.swamp>.32 || f.burnt>.3 || f.coast>.31) return 0;
+      return (d<7?.74:.31)*smooth(-.23,.3,noise2(x*.042,z*.042));
+    } },
   ],
   grass: {
     count: 1800, lo: C('#7aa63a'), hi: C('#d4e46e'),
-    w: (x, z, h, ny) => { const f = zones(x, z); if (ny < 0.8 || h > 95 || roadD(x, z) < 4.5) return 0; return clamp(0.2 + f.plains * 0.7 + f.forest * 0.45 - f.burnt * 0.8 - f.swamp * 0.3 - f.mount * 0.35, 0, 1); },
+    w: (x, z, h, ny) => { const f = zones(x, z); if (ny < 0.8 || h > 95 || areaConstruida(x,z) || roadD(x, z) < 4.5) return 0; return clamp(0.2 + f.plains * 0.7 + f.forest * 0.45 - f.burnt * 0.8 - f.swamp * 0.3 - f.mount * 0.35, 0, 1); },
   },
 };
 
@@ -159,7 +216,7 @@ const KEYS = [
   [0.06, { top: '#4a5a98', mid: '#dc8c7c', horizon: '#ffc48a', ground: '#4a3a3a', sunCol: '#ffb070', sunInt: 2.5, hemiSky: '#a8a8d8', hemiGround: '#5a4440', hemiInt: 0.85, fogCol: '#eab494', fogDen: 0.0021, cloudCol: '#ffd2b4', cloudShade: '#8a6a82', cloud: 0.55, stars: 0, exposure: 1.0, bloomS: 0.65, envInt: 0.6, sat: 1.14, tint: '#fff0e2' }],
   [0.6, { top: '#3a70c8', mid: '#86b4ee', horizon: '#e4ecfa', ground: '#586a40', sunCol: '#fff0cc', sunInt: 3.4, hemiSky: '#a8c8ff', hemiGround: '#6a7a3a', hemiInt: 1.0, fogCol: '#c8dcee', fogDen: 0.0014, cloudCol: '#ffffff', cloudShade: '#a4b0c8', cloud: 0.5, stars: 0, exposure: 1.0, bloomS: 0.5, envInt: 0.7 }],
   [Math.PI / 2, { top: '#2c70d8', mid: '#72aef0', horizon: '#d2e6ff', ground: '#586a40', sunCol: '#fff4d8', sunInt: 3.8, hemiSky: '#a8c8ff', hemiGround: '#6a7a3a', hemiInt: 1.05, fogCol: '#bcd4ec', fogDen: 0.0013, cloudCol: '#ffffff', cloudShade: '#a0acc4', cloud: 0.5, stars: 0, exposure: 1.0, bloomS: 0.45, envInt: 0.75 }],
-  [2.55, { top: '#3468c4', mid: '#8cb0e0', horizon: '#ffe0b0', ground: '#5a6a3a', sunCol: '#ffd08a', sunInt: 3.2, hemiSky: '#a8bce8', hemiGround: '#6a6a3a', hemiInt: 0.95, fogCol: '#d8d0b8', fogDen: 0.0015, cloudCol: '#fff0d8', cloudShade: '#9a8aa0', cloud: 0.55, stars: 0, exposure: 1.0, bloomS: 0.55, envInt: 0.65, sat: 1.12, tint: '#fff2de' }],
+  [2.55, { top: '#234999', mid: '#639cde', horizon: '#ffe3c6', ground: '#516348', sunCol: '#ffda9f', sunInt: 3.55, hemiSky: '#a1c6ff', hemiGround: '#8b7973', hemiInt: 1.12, fogCol: '#babfdb', fogDen: 0.0016, cloudCol: '#ffefd6', cloudShade: '#8d94b2', cloud: 0.5, stars: 0, exposure: 1.04, bloomS: 0.43, envInt: 0.62, sat: 1.06, tint: '#fffaf4' }],
   [3.12, { top: '#2b3472', mid: '#d8664a', horizon: '#ffae5a', ground: '#4a3028', sunCol: '#ff9650', sunInt: 2.8, hemiSky: '#8a88c0', hemiGround: '#5a3a2c', hemiInt: 0.78, fogCol: '#e09a6a', fogDen: 0.0019, cloudCol: '#ffb084', cloudShade: '#6a486a', cloud: 0.62, stars: 0.05, exposure: 1.0, bloomS: 0.7, envInt: 0.55, sat: 1.16, tint: '#ffeadc' }],
   [3.55, { top: '#121c48', mid: '#46407a', horizon: '#9a5a7a', ground: '#1c1a2c', sunCol: '#8c9ee0', sunInt: 0.5, hemiSky: '#3a4a86', hemiGround: '#1a1a26', hemiInt: 0.55, fogCol: '#4a4070', fogDen: 0.0018, cloudCol: '#8a6a96', cloudShade: '#2a2646', cloud: 0.5, stars: 0.4, exposure: 1.15, bloomS: 0.75, envInt: 0.4, tint: '#ece0ff' }],
 ];
@@ -181,5 +238,13 @@ export default {
   id: 'valdoria', name: 'Valdoria', size: SIZE, waterLevel: 0,
   waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
   height, color, flora, zones,
+  piso(x,z,h) { return pisoPonte(x,z,pisoCais(x,z,h)); },
+  chunkProps(mundo, chunk, grupo, lod) {
+    valeClaro(mundo, chunk, grupo, lod, centro);
+    marcos(mundo, chunk, grupo, lod, PLACES);
+    litoral(mundo,chunk,grupo,lod,PLACES.farol);
+    ponte(mundo,chunk,grupo,lod);
+    pedraFria(mundo,chunk,grupo,lod,PLACES.pedraFria);
+  },
   dayCycle: true,
 };
