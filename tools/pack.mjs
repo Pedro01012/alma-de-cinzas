@@ -21,7 +21,9 @@ function copiarJogo(dest) {
   const app = path.join(dest, 'resources', 'app'); fs.rmSync(app, { recursive: true, force: true });
   fs.mkdirSync(path.join(app, 'game'), { recursive: true }); fs.cpSync(path.join(root, 'electron'), path.join(app, 'electron'), { recursive: true });
   for (const f of ['index.html', 'style.css', 'game.js', 'icon.png']) fs.copyFileSync(path.join(root, 'game', f), path.join(app, 'game', f));
-  if (fs.existsSync(path.join(root, 'game/fonts'))) fs.cpSync(path.join(root, 'game/fonts'), path.join(app, 'game/fonts'), { recursive: true });
+  for (const d of ['fonts', 'texturas']) {
+    if (fs.existsSync(path.join(root, 'game', d))) fs.cpSync(path.join(root, 'game', d), path.join(app, 'game', d), { recursive: true });
+  }
   fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: 'alma-de-cinzas', version: pkg.version, main: 'electron/main.js' }, null, 2));
   fs.rmSync(path.join(dest, 'resources', 'default_app.asar'), { force: true });
 }
