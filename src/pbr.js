@@ -51,6 +51,7 @@ export class TexturasDoReino {
   }
   dispose() {
     this.ativas=false;
+    this.predios?.dispose();
     for(const t of this.lotes)t.dispose();
     this.lotes.length=this.cargas.length=0;
     this.nomes.clear();

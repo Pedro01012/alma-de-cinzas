@@ -1,7 +1,7 @@
 import { fazendas } from './campos.js';
 // Vale-Claro. Posições relativas à praça, orientação local para +Z.
 import { mulberry32 } from '../util.js';
-import { PEDRA, TABUA, TELHA, TECIDO } from './superficies.js';
+import { PISO, PEDRA, TABUA, TELHA, TECIDO, ARDOSIA, PALHA } from './superficies.js';
 import { Construcao, luz } from './construcao.js';
 
 const PI = Math.PI, lados = [-1,1];
@@ -11,7 +11,9 @@ const lampiao = luz(0xffb14a,1.85);
 const janela = luz(0xffb457, 0.93), fogo = luz(0xff7822, 3.4), vela = luz(0xffd672, 4);
 const telha = 0xa73e27, musgo = 0x497563, anil = 0x365882;
 
+const tipoTelhado=cor=>cor===lousa||cor===0x37445b?ARDOSIA:cor===0x936531||cor===0x97582d?PALHA:TELHA;
 const materiais = new Map([
+  [lousa,ARDOSIA], [0xb15137,TELHA],
   [madeira,TABUA], [trave,TABUA], [ripas,TABUA], [pedra,PEDRA],
   [0xc2ab8a,PEDRA], [0xd7be96,PEDRA], [0x6c6260,PEDRA], [0x6c6462,PEDRA],
 ]);
@@ -19,7 +21,7 @@ const materiais = new Map([
 function telhado(p, w, d, y, h, cor) {
   const a = w/2 + 0.62, b = h + 0.44, l = Math.hypot(a,b), incl = Math.atan2(b,a);
   for (const s of lados) {
-    p.caixa(s*a/2, y+h-b/2,0, l,0.23,d+1.1, cor, -s*incl,0,0,TELHA);
+    p.caixa(s*a/2, y+h-b/2,0, l,0.23,d+1.1, cor, -s*incl,0,0,tipoTelhado(cor));
     p.caixa(s*a,y-0.48,0, 0.21,0.24,d+1.22,trave);
     for (const ponta of lados) {
       p.viga(0,y+h+0.09,ponta*(d/2+0.56),s*(a+0.07),y-0.5,ponta*(d/2+0.56),0.22,madeira);
@@ -133,7 +135,7 @@ function mansarda(p,x,y,z,cor) {
   p.caixa(x,y,z+1.1,.87,.09,.034,madeira);
   for(const s of lados) {
     p.caixa(x+s*.89,y,z+.99,.16,1.56,.16,madeira);
-    p.caixa(x+s*.59,y+1.22,z,1.8,.16,2.4,cor,-s*.82,0,0,TELHA);
+    p.caixa(x+s*.59,y+1.22,z,1.8,.16,2.4,cor,-s*.82,0,0,tipoTelhado(cor));
     p.caixa(x+s*.59,y+1.22,z+1.2,1.93,.19,.18,trave,-s*.82);
   }
   p.caixa(x,y-.61,z+1.16,2,.19,.48,madeira);
@@ -339,7 +341,7 @@ function caminhos(p) {
           if (rng() < borda+.025*Math.abs(j)) continue;
           const x=(j+.43*(i%2))*.64;
           const cor=cores[Math.floor(rng()*cores.length)];
-          p.caixa(x,-.056+rng()*.017,z,.49+rng()*.146,.14,.375+rng()*.093,cor,0,0,.16*rng()-.08);
+          p.caixa(x,-.056+rng()*.017,z,.49+rng()*.146,.14,.375+rng()*.093,cor,0,0,.16*rng()-.08,PISO);
         }
         for(const s of lados) {
           const x=s*(2.8+1.88*rng());
@@ -367,7 +369,7 @@ function praca(p) {
       const destaque=i===0||i===13;
       if (!destaque && i>8 && rng()<0.13*(i-8)) continue;
       const cor=destaque?0x736255:cores[Math.floor(rng()*cores.length)];
-      p.caixa(Math.sin(a)*r,-0.039+0.01*rng(),Math.cos(a)*r,2*PI*r/n-0.035,0.12,0.516,cor,0,0,a);
+      p.caixa(Math.sin(a)*r,-0.039+0.01*rng(),Math.cos(a)*r,2*PI*r/n-0.035,0.12,0.516,cor,0,0,a,PISO);
     }
   }
   p.cilindro(0,-0.04,0,1.48,0.13,0x655348,1.48,0,32);
@@ -501,7 +503,7 @@ function moinho(p) {
   p.cilindro(0,5.7,0,3.93,12.8,cal,2.46);
   p.cilindro(0,0.8,0,4.1,2.4,pedra,3.87);
   p.cilindro(0,12.3,0,3.51,0.51,madeira);
-  p.cilindro(0,14.34,0,3.55,3.98,telha,0.18);
+  p.cilindro(0,14.34,0,3.55,3.98,0xb15137,0.18);
   for(const y of [4,8,11.8]) p.cilindro(0,y,0,4.03-y*0.115,0.29,madeira);
   porta(p,3.8,madeira);
   // Galeria externa sob a passagem das pás. Vista para os talhões de trigo.

@@ -1,8 +1,52 @@
 // Coordenadas em metros, no referencial da peça antes de girar ou agrupar.
 // Os IDs são constantes por face. Não há uma textura nem uma chamada por casa.
-export const CAL = 1, PEDRA = 2, TABUA = 3, TELHA = 4, TECIDO = 5;
+import { aplicarPBR, escala } from '../pbr.js';
 
-export function acabamento(shader) {
+export const CAL = 1, PEDRA = 2, TABUA = 3, TELHA = 4, TECIDO = 5, ARDOSIA = 6, PALHA = 7, PISO = 8;
+export const cobertura=tipo=>tipo===TELHA || tipo===ARDOSIA || tipo===PALHA;
+const revestimentos=['reboco','pedra_muro','madeira_viga','telhado_telha','telhado_ardosia','telhado_palha','paralelepipedo'];
+
+// Mesmo material em todos os setores, sem uma malha por textura.
+export function fachadas(pbr,base) {
+  if(!pbr)return base;
+  if(pbr.predios)return pbr.predios;
+  const mat=pbr.predios=base.clone();
+  mat.onBeforeCompile=acabamento;
+  pbr.carregar(revestimentos,mapas=>{
+    mat.customProgramCacheKey=()=>'fachadas-pbr';
+    mat.onBeforeCompile=sh=>{
+      acabamento(sh,true);
+      aplicarPBR(sh,mapas,`
+        // Os IDs das faces são constantes no triângulo. Tecido conserva a trama procedural.
+        float indice=floor(tipo+.5);
+        float camada=indice<5.?indice-1.:indice-2.;
+        float escalaUV=1.;
+        vec3 media=vec3(1.);
+        if(indice==1.) { escalaUV=${escala('reboco')}; media=vec3(.52,.47,.38); }
+        if(indice==2.) { escalaUV=${escala('pedra_muro')}; media=vec3(.163,.147,.119); }
+        if(indice==3.) { escalaUV=${escala('madeira_viga')}; media=vec3(.116,.069,.036); }
+        if(indice==4.) { escalaUV=${escala('telhado_telha')}; media=vec3(.245,.093,.052); }
+        if(indice==6.) { escalaUV=${escala('telhado_ardosia')}; media=vec3(.059,.063,.071); }
+        if(indice==7.) { escalaUV=${escala('telhado_palha')}; media=vec3(.17,.128,.064); }
+        if(indice==8.) { escalaUV=${escala('paralelepipedo')}; media=vec3(.168,.149,.132); }
+        eixos=coord*escalaUV;
+        vec2 dU=dFdx(eixos), dV=dFdy(eixos);
+        if(indice>0. && indice!=5.) {
+          superficiePBR=lerPBR(camada,eixos,dU,dV);
+          intensidade=1.-smoothstep(.08,.48,pixel);
+          vec3 textura=clamp(superficiePBR.cor/media,vec3(.15),vec3(2.55));
+          // O reboco já tem manchas escuras. Preserve a cor clara das casas.
+          float contraste=indice==1.?.38:(indice==8.?.59:.92);
+          diffuseColor.rgb*=mix(vec3(1.),textura,intensidade*contraste);
+          superficiePBR.n.xy*=indice==1.?.41:.75;
+        }`);
+    };
+    mat.needsUpdate=true;
+  });
+  return mat;
+}
+
+export function acabamento(shader,ativo=false) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
       attribute vec3 superficie;
@@ -29,7 +73,7 @@ export function acabamento(shader) {
       float pixel = length(fwidth(coord));
       float perto = 1. - smoothstep(.04,.21,pixel);
       float relevo = 0.;
-      if (tipo > .5 && perto > 0.) {
+      if (${ativo===true?'abs(tipo-5.)<.5':'tipo > .5'} && perto > 0.) {
         float poro = mancha(coord*38.);
         float n = mancha(coord*2.3);
         float veio = mancha(coord*9.1);
@@ -51,7 +95,7 @@ export function acabamento(shader) {
           float v = mancha(vec2(coord.x*2., fibras*61.));
           tom *= .83 + .26*v + .11*sin(fibras*190.+n*4.)*fino;
           relevo += .006*v;
-        } else if (tipo > 3.5 && tipo < 4.5) {
+        } else if (tipo > 3.5 && abs(tipo-5.)>.5) {
           vec2 linha = coord / vec2(.37,.46);
           linha.x += .5*mod(floor(linha.y),2.);
           vec2 f = fract(linha);

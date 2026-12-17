@@ -1,7 +1,7 @@
 // Peças locais com frente em +Z. Cada chunk reúne as peças em até duas malhas,
 // uma opaca e outra para vidros iluminados, brasas e chamas.
 import * as T from 'three';
-import { acabamento, TABUA, TELHA, CAL } from './superficies.js';
+import { acabamento, fachadas, cobertura, TABUA, CAL } from './superficies.js';
 
 const opaco = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.91, flatShading: true });
 opaco.onBeforeCompile = acabamento;
@@ -70,7 +70,7 @@ export class Construcao {
     const v=this.p.set(x,y,z).applyMatrix4(this.origem);
     (this.chunk.fontes??=[]).push([v.x,v.y,v.z,fagulhas?1:0,escala]);
   }
-  peca(geo, x,y,z, w,h,d, cor, tipo = this.materiais?.get(cor) ?? CAL) {
+  peca(geo, x,y,z, w,h,d, cor, tipo = this.materiais?.get(cor) ?? (cor===0xf2d6a3 || cor===0xffe0af || cor===0xe7c99c ? CAL : 0)) {
     const lote = cor.isColor ? this.brilho : this.opaco;
     const tinta = this.cor.set(cor);
     const m = this.matriz.compose(this.p.set(x,y,z), this.giro, this.escala.set(w,h,d)).premultiply(this.origem);
@@ -86,13 +86,13 @@ export class Construcao {
         if (geo !== cubo && geo.attributes.uv && !topo) {
           u = geo.attributes.uv.getX(i)*Math.PI*2*w;
           v = py;
-        } else if (geo === cubo && tipo === TELHA && topo) {
+        } else if (geo === cubo && cobertura(tipo) && topo) {
           u = pz;
-          v = px;
+          v = px*(this.giro.z<0?1:-1);
         } else if (tipo === TABUA && (topo ? d : h) > (lado ? d : w)) {
           [u,v] = [v,u];
         }
-        lote.sup.push(u+dx,v+dy,tipo);
+        lote.sup.push(u+dx,v+(cobertura(tipo)?0:dy),tipo);
       }
       const v = this.p.fromBufferAttribute(pos,i).applyMatrix4(m);
       lote.pos.push(v.x,v.y,v.z);
@@ -148,7 +148,7 @@ export class Construcao {
       geo.setIndex(dados.idx);
       const solido = dados === this.opaco;
       if (solido) geo.setAttribute('superficie', new T.Float32BufferAttribute(dados.sup,3));
-      const malha = new T.Mesh(geo, solido ? opaco : aceso);
+      const malha = new T.Mesh(geo, solido ? fachadas(this.mundo.pbr,opaco) : aceso);
       malha.name = solido ? 'Construções' : 'Luzes da vila';
       malha.castShadow = solido && this.perto;
       malha.receiveShadow = solido;

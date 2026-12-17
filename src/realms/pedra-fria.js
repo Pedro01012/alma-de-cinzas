@@ -1,6 +1,6 @@
 // Vila murada da Legião. A rua principal aponta para Vale-Claro (+Z local).
 import { Construcao, luz } from './construcao.js';
-import { PEDRA, TABUA, TELHA, TECIDO } from './superficies.js';
+import { PISO, PEDRA, TABUA, ARDOSIA, TECIDO } from './superficies.js';
 import { arvore, barril, carroca, casa } from './vale-claro.js';
 import { mulberry32 } from '../util.js';
 
@@ -8,7 +8,7 @@ const PI=Math.PI, lados=[-1,1], giro=Math.atan2(-80,50), c=Math.cos(giro), s=Mat
 const granito=0x706c72, ardósia=0x37445b, pedra=0xa09283, cal=0xc9bba6, escuro=0x3c363e;
 const ouro=0xdb9d48, ferro=0x282430, carvalho=0x523326, cedro=0x875139, rubro=0x921e29;
 const chama=luz(0xff7229,3), brasa=luz(0xffc04a,3.1), vidro=luz(0xffae5b,1.18);
-const materiais=new Map([[granito,PEDRA],[pedra,PEDRA],[cal,PEDRA],[escuro,PEDRA],
+const materiais=new Map([[ardósia,ARDOSIA],[granito,PEDRA],[pedra,PEDRA],[cal,PEDRA],[escuro,PEDRA],
   [carvalho,TABUA],[cedro,TABUA],[rubro,TECIDO],[0x402b24,TABUA],[0x62402e,TABUA],[0x837a70,PEDRA]]);
 
 export function dentroDaVila(dx,dz) {
@@ -127,7 +127,7 @@ function poco(p) {
   for(const l of lados) {
     p.caixa(l*1.85,2.25,0,.37,4.84,.41,carvalho);
     p.viga(l*1.87,3.08,0,l*.82,4.36,0,.22,cedro);
-    p.caixa(l*1.43,4.96,0,3.4,.27,4.66,ardósia,-l*.49,0,0,TELHA);
+    p.caixa(l*1.43,4.96,0,3.4,.27,4.66,ardósia,-l*.49,0,0,ARDOSIA);
     for(const t of lados) p.caixa(l*1.43,4.96,t*2.33,3.53,.23,.21,cedro,-l*.49);
   }
   p.viga(-2.51,2.87,0,2.51,2.87,0,.24,cedro);
@@ -144,7 +144,7 @@ function salao(p) {
   p.caixa(0,4.49,0,17,9.45,12,granito);
   p.oitao(0,9,0,17,6.77,12,cal);
   for(const l of lados) {
-    p.caixa(l*4.59,12.33,0,11.92,.44,13.77,ardósia,-l*.656,0,0,TELHA);
+    p.caixa(l*4.59,12.33,0,11.92,.44,13.77,ardósia,-l*.656,0,0,ARDOSIA);
     p.caixa(l*4.59,12.33,6.91,12.07,.38,.32,carvalho,-l*.656);
     for(let i=1;i<5;i++) {
       const h=6.73-i*1.29;
@@ -232,7 +232,7 @@ export function pedraFria(mundo,ch,grupo,lod,centro) {
       for(let i=0;i<n;i++) for(let j=-3;j<=3;j++) {
         if (rng()>.9-.12*Math.abs(j)) continue;
         p.caixa(j*.91+(i%2-.5)*.38,-.062,9+i*.59,.88,.16,.54,
-          rng()>.42?0x877a6d:0xa48d74,0,0,.09*(rng()-.5));
+          rng()>.42?0x877a6d:0xa48d74,0,0,.09*(rng()-.5),PISO);
       }
     });
     const piso=mulberry32(420480);
@@ -241,7 +241,7 @@ export function pedraFria(mundo,ch,grupo,lod,centro) {
       for(let j=0;j<n;j++) {
         const a=j*2*PI/n;
         if (piso()<.24 || !p.perto && i%4) continue;
-        p.caixa(Math.sin(a)*d,-.06,Math.cos(a)*d,.83,.16,.47,j%3?0x7b726c:0x998778,0,0,a);
+        p.caixa(Math.sin(a)*d,-.06,Math.cos(a)*d,.83,.16,.47,j%3?0x7b726c:0x998778,0,0,a,PISO);
       }
     }
     p.cilindro(0,-.037,0,1.46,.13,escuro,1.46,0,16);
