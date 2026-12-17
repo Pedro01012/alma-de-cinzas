@@ -8,7 +8,7 @@ const STEP = 0.3;          // m por passo de colisão: nada atravessa um corpo f
 export class Projectiles {
   constructor(onImpact, onFly, n = 24) {
     this.onImpact = onImpact; this.onFly = onFly; this.live = 0;
-    this.pool = []; for (let i = 0; i < n; i++) this.pool.push({ on: false, kind: '', owner: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, life: 0, age: 0, r: 0.2, o: null, hit: [], acc: 0 });
+    this.pool = []; for (let i = 0; i < n; i++) this.pool.push({ i, on: false, kind: '', owner: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, life: 0, age: 0, r: 0.2, o: null, hit: [], acc: 0 });
   }
   // cria um projétil; `o` = { r (raio), g (gravidade m/s²), life (s), pierce, …dados do poder }. Devolve null se o pool estiver cheio.
   spawn(kind, owner, x, y, z, vx, vy, vz, o) {

@@ -6,7 +6,7 @@ import { G } from './state.js';
 import { angDiff } from './util.js';
 import { T } from './player.js';
 
-const PKT = { dmg: 0, stagger: 0, kind: 'phys', from: null, m: null, crit: false, back: false, guardBreak: false, pierceGuard: false, nx: 0, nz: 1, x: 0, y: 0, z: 0 };
+const PKT = { dmg: 0, stagger: 0, kind: 'phys', from: null, m: null, crit: false, back: false, guardBreak: false, pierceGuard: false, proj: false, nx: 0, nz: 1, x: 0, y: 0, z: 0 };      // proj: veio de um projétil (flecha): impacto mais leve, aparar não atordoa o atirador
 const _pl = [null];
 const MAX_ATTACKERS = 2;               // no máximo 2 inimigos atacando ao mesmo tempo; os outros cercam
 const KIND_FX = { fire: 'fogo', ice: 'gelo', lightning: 'raio', holy: 'luz', shadow: 'sombra' };      // efeito de impacto de cada tipo de dano de poder
@@ -91,6 +91,20 @@ export class Combat {
     }
   }
 
+  // flecha (arrows.js): dano físico à distância. Escudo e guarda valem (não fura a guarda); cabeça (`head`) vale mais; do jogador, alvo de costas ou aberto vale mais.
+  // Devolve o resultado de takeHit (0 = ignorada: a flecha segue).
+  arrow(att, t, dmg, stagger, x, y, z, nx, nz, head) {
+    const P = PKT; let mult = head ? 1.5 : 1, back = false;
+    if (att.team === 'player') {
+      back = Math.sin(t.yaw) * nx + Math.cos(t.yaw) * nz > 0.35;
+      if (back) mult *= 1.25;
+      if (t.stunned) mult = Math.max(mult, 1.5);
+    }
+    P.dmg = dmg * mult; P.stagger = stagger; P.kind = 'phys'; P.from = att; P.m = null; P.crit = head || back; P.back = back; P.guardBreak = false; P.pierceGuard = false; P.proj = true;
+    P.nx = nx; P.nz = nz; P.x = x; P.y = y; P.z = z;
+    const res = t.takeHit(P); this._feedback(att, t, res, P); P.proj = false; return res;
+  }
+
   // golpe de poder (fogo, gelo, raio…): sem setor de golpe e, por padrão, não é detido pelo escudo. Devolve o resultado de takeHit.
   power(att, t, dmg, kind, stagger, x, y, z, nx, nz, pierce = true) {
     const P = PKT; P.dmg = dmg; P.stagger = stagger; P.kind = kind; P.from = att; P.m = null; P.crit = false; P.back = false; P.guardBreak = false; P.pierceGuard = pierce;
@@ -107,6 +121,7 @@ export class Combat {
     else if (res === 3) { if (fx) fx.hit('aparar', P.x, P.y, P.z, P.nx, P.nz); stop = 0.14; shake = 0.4; }
     else if (res === 4) { if (fx) fx.hit(el || 'carne', P.x, P.y, P.z, P.nx, P.nz, 1.8); stop = el ? 0.08 : 0.13; shake = el ? 0.3 : 0.55; }
     else if (fx) fx.hit(el || 'carne', P.x, P.y, P.z, P.nx, P.nz, pw + (P.crit ? 0.8 : 0));
+    if (P.proj) { stop *= 0.5; shake *= 0.5; }                                                                // flecha: impacto mais leve que o de um golpe
     if (pl) { this.hitstop = Math.max(this.hitstop, stop); if (cam && (t !== G.player || res === 3)) cam.shake(shake); }
     if (att === G.player && !el && (res === 1 || res === 4)) att.ess = Math.min(att.maxEss, att.ess + T.essPerHit);              // acertar recarrega a Essência
     else if (t === G.player && res === 3) t.ess = Math.min(t.maxEss, t.ess + T.essPerHit * 2);                              // aparar, mais ainda

@@ -5,6 +5,7 @@ import { G } from './state.js';
 import { mulberry32 } from './util.js';
 
 const rnd = mulberry32(90210);
+const ARROW_COL = { luz: [1.1, 1.9, 4.2], brasa: [4.2, 1.6, 0.4] };      // cor HDR da luz das flechas (o bloom faz brilhar)
 const sgn = () => rnd() * 2 - 1;
 
 // ---------------------------------------------------------------- partículas (Points com tamanho em metros)
@@ -254,6 +255,30 @@ export class Fx {
         this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
         this.puff(x, y, z, 3, 0.5, 0.18, 0.14, 0.3, 1.0, 0.45);
     }
+  }
+  // ---- flechas (arrows.js) ----
+  // `style`: 'luz' (azul-branca, do Arco de Luar) ou 'brasa' (laranja, dos arqueiros da Legião)
+  // rastro entre duas posições da flecha (chamar a cada quadro); k = 0..1 (a flecha carregada deixa um rastro mais forte)
+  arrowTrail(ax, ay, az, bx, by, bz, k, style) {
+    const c = style === 'brasa' ? ARROW_COL.brasa : ARROW_COL.luz, dx = bx - ax, dy = by - ay, dz = bz - az, n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / 0.25)));
+    for (let i = 1; i <= n; i++) { const u = i / n; this.sparks.emit(ax + dx * u, ay + dy * u, az + dz * u, sgn() * 0.3, sgn() * 0.3, sgn() * 0.3, 0.22 + 0.16 * k, 0.07 + 0.05 * k, 0.0, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 0.9, 0, 2.4); }
+    this.sparks.emit(bx, by, bz, 0, 0, 0, 0.08, 0.15 + 0.1 * k, 0.06, c[0], c[1], c[2], 1, 0, 0);          // ponto de luz na ponta
+  }
+  // soltar a corda: clarão e faíscas na saída da flecha
+  arrowShot(x, y, z, dx, dy, dz, k, style) {
+    const c = style === 'brasa' ? ARROW_COL.brasa : ARROW_COL.luz;
+    this.flash(x, y, z, 0.4 + 0.5 * k, c[0], c[1], c[2]); this.spark(x, y, z, dx, dy, dz, 5 + (k * 10 | 0), 6 + 5 * k, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0.05);
+  }
+  // flecha num corpo: clarão e faíscas por cima do impacto de carne (combat.js); cabeça = maior
+  arrowBody(x, y, z, dx, dy, dz, style, head) {
+    const c = style === 'brasa' ? ARROW_COL.brasa : ARROW_COL.luz;
+    this.flash(x, y, z, head ? 0.9 : 0.55, c[0], c[1], c[2]); this.spark(x, y, z, -dx * 0.5, 0.4, -dz * 0.5, head ? 12 : 7, 5.5, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0.055);
+  }
+  // flecha no chão ou num tronco: clarão, faíscas e (no chão) poeira
+  arrowHit(x, y, z, dx, dy, dz, ground, style) {
+    const c = style === 'brasa' ? ARROW_COL.brasa : ARROW_COL.luz;
+    this.flash(x, y, z, 0.55, c[0], c[1], c[2]); this.spark(x, y, z, -dx * 0.6, 0.5 + Math.max(0, -dy) * 0.3, -dz * 0.6, 9, 4.5, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0.055);
+    if (ground) this.puff(x, y, z, 3, 0.45, 0.36, 0.26, 0.35, 1.0, 0.4);
   }
   // ---- fogo ----
   // chamas em volta de um corpo (queimadura): chamar ~20 vezes por segundo. (x,y,z) = pés; r = raio; h = altura
