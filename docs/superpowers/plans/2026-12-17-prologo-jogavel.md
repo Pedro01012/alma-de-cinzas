@@ -46,7 +46,7 @@
 
 ---
 
-### Tarefa 1: Eventos, `npm test` e `tools/verifica.mjs`
+### Task 1: Eventos, `npm test` e `tools/verifica.mjs`
 
 **Arquivos:**
 - Criar: `src/logica/eventos.js`, `tests/eventos.test.mjs`, `tools/verifica.mjs`
@@ -70,7 +70,7 @@
 
 ---
 
-### Tarefa 2: Progresso e regras da Marca, Sombra, Cinzas e elixires
+### Task 2: Progresso e regras da Marca, Sombra, Cinzas e elixires
 
 **Arquivos:**
 - Criar: `src/logica/progresso.js`, `tests/progresso.test.mjs`
@@ -114,7 +114,7 @@ export function beberElixir(p): boolean
 
 ---
 
-### Tarefa 3: Salvar (validação, versão, cópia de segurança)
+### Task 3: Salvar (validação, versão, cópia de segurança)
 
 **Arquivos:**
 - Criar: `src/logica/salvar.js`, `tests/salvar.test.mjs`
@@ -148,7 +148,7 @@ export function criarSalvar(backend, { agora = Date.now } = {}): {
 
 ---
 
-### Tarefa 4: Salvar em arquivo (Electron) e reserva em `localStorage`
+### Task 4: Salvar em arquivo (Electron) e reserva em `localStorage`
 
 **Arquivos:**
 - Criar: `electron/save.js` (CommonJS), `src/logica/backend.js`, `tests/save-arquivo.test.mjs`, `tests/backend-local.test.mjs`
@@ -174,7 +174,7 @@ export function criarSalvar(backend, { agora = Date.now } = {}): {
 
 ---
 
-### Tarefa 5: Diretor de cenas
+### Task 5: Diretor de cenas
 
 **Arquivos:**
 - Criar: `src/logica/diretor.js`, `tests/diretor.test.mjs`
@@ -214,7 +214,7 @@ export class Diretor {
 
 ---
 
-### Tarefa 6: Interface das cenas (caixa de fala, faixas, escurecimento, cartões)
+### Task 6: Interface das cenas (caixa de fala, faixas, escurecimento, cartões)
 
 **Arquivos:**
 - Criar: `src/interface/fala.js`, `src/interface/palco.js`, `tests/fala.test.mjs`
@@ -236,7 +236,7 @@ export class Diretor {
 
 ---
 
-### Tarefa 7: Modo cena no laço do jogo
+### Task 7: Modo cena no laço do jogo
 
 **Arquivos:**
 - Modificar: `src/camera.js`, `src/main.js`, `src/hud.js`
@@ -255,7 +255,7 @@ export class Diretor {
 
 ---
 
-### Tarefa 8: Modelos (`criarModelo`, kits provisórios, boneco de teste)
+### Task 8: Modelos (`criarModelo`, kits provisórios, boneco de teste)
 
 **Arquivos:**
 - Criar: `src/modelos/catalogo.js` (`export const MODELOS = [];`, para o GPT preencher), `src/modelos/index.js`, `src/modelos/kit.js`, `src/modelos/boneco.js`
@@ -271,7 +271,7 @@ export class Diretor {
 
 ---
 
-### Tarefa 9: Interação `[E]` e NPCs
+### Task 9: Interação `[E]` e NPCs
 
 **Arquivos:**
 - Criar: `src/logica/interacao.js`, `src/logica/npcs.js`, `tests/interacao.test.mjs`
@@ -300,7 +300,7 @@ export class Npc {
 
 ---
 
-### Tarefa 10: Fluxo do jogo e menus (título, pausa, morte)
+### Task 10: Fluxo do jogo e menus (título, pausa, morte)
 
 **Arquivos:**
 - Criar: `src/logica/jogo.js`, `src/interface/menus.js`
@@ -330,7 +330,7 @@ export class Menus {
 
 ---
 
-### Tarefa 11: Objetivo, Lanterna e HUD da Marca, Cinzas e elixires
+### Task 11: Objetivo, Lanterna e HUD da Marca, Cinzas e elixires
 
 **Arquivos:**
 - Criar: `src/logica/objetivo.js`, `src/logica/lanterna.js`, `src/interface/hud2.js`, `tests/lanterna.test.mjs`
@@ -347,7 +347,7 @@ export class Menus {
 
 ---
 
-### Tarefa 12: Jogador — progresso aplicado, elixir, piso de vida e dano da espada partida
+### Task 12: Jogador — progresso aplicado, elixir, piso de vida e dano da espada partida
 
 **Arquivos:**
 - Modificar: `src/player.js`
@@ -365,7 +365,7 @@ export class Menus {
 
 ---
 
-### Tarefa 13: Velas, Cinzas, morte e Sombra
+### Task 13: Velas, Cinzas, morte e Sombra
 
 **Arquivos:**
 - Criar: `src/logica/velas.js`, `src/logica/morte.js`, `src/logica/sombra.js`
@@ -386,7 +386,7 @@ export class Menus {
 
 ---
 
-### Tarefa 14: Troca de reino e Limbo provisório
+### Task 14: Troca de reino e Limbo provisório
 
 **Arquivos:**
 - Criar: `src/logica/reinos.js`, `src/realms/limbo.js`
@@ -402,7 +402,7 @@ export class Menus {
 
 ---
 
-### Tarefa 15: Marcadores, achatamentos e peças provisórias
+### Task 15: Marcadores, achatamentos e peças provisórias
 
 **Arquivos:**
 - Criar: `src/logica/lugares.js`, `src/logica/provisorio.js`, `src/mundo/catalogo.js` (`export const LUGARES = [];`), `tests/lugares.test.mjs`
@@ -419,7 +419,7 @@ export class Menus {
 
 ---
 
-### Tarefa 16: Falas do roteiro e capítulos Ponte e Praça
+### Task 16: Falas do roteiro e capítulos Ponte e Praça
 
 **Arquivos:**
 - Criar: `src/historia/falas.js`, `src/historia/prologo.js`, `tests/falas.test.mjs`
@@ -438,7 +438,7 @@ export class Menus {
 
 ---
 
-### Tarefa 17: O duelo impossível com Gorthak
+### Task 17: O duelo impossível com Gorthak
 
 **Arquivos:**
 - Criar: `src/enemies/gorthak.js`, `src/historia/duelo.js`
@@ -461,7 +461,7 @@ export class Menus {
 
 ---
 
-### Tarefa 18: Limbo — o pacto com a Morte
+### Task 18: Limbo — o pacto com a Morte
 
 **Arquivos:**
 - Modificar: `src/historia/prologo.js`, `src/historia/falas.js`
@@ -476,7 +476,7 @@ export class Menus {
 
 ---
 
-### Tarefa 19: Vale-Claro — Tobias, Hilda, Anselmo e a primeira Vela
+### Task 19: Vale-Claro — Tobias, Hilda, Anselmo e a primeira Vela
 
 **Arquivos:**
 - Modificar: `src/historia/prologo.js`, `src/historia/falas.js`, `src/logica/velas.js` (só se faltar gancho)
@@ -500,7 +500,7 @@ export class Menus {
 
 ---
 
-### Tarefa 20: Mundo livre — bandos da Legião e fim do prólogo
+### Task 20: Mundo livre — bandos da Legião e fim do prólogo
 
 **Arquivos:**
 - Modificar: `src/historia/prologo.js`
@@ -514,7 +514,7 @@ export class Menus {
 
 ---
 
-### Tarefa 21: Passada completa, documentos e recado ao GPT
+### Task 21: Passada completa, documentos e recado ao GPT
 
 **Arquivos:**
 - Criar: `tests/eventos-lista.test.mjs`
