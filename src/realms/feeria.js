@@ -1,4 +1,5 @@
 // Feéria — o caminho de musgo une o arco e o Trono de Prata entre dois lagos.
+import { veu, vagalumes } from './encantos.js';
 import { Vector3 } from 'three';
 import { C, fbm, gauss, lerp, noise2, smooth } from '../util.js';
 import { makeAtmo } from '../sky.js';
@@ -32,7 +33,7 @@ const prado=(x,z,h,ny)=>h>.14 && h<42 && ny>.82 && trilha(x,z)>2.6 && clareira(x
 const flora={
   seed:170316,
   palette:{
-    fey:{barkLo:'#715392',barkHi:'#e6e3ff',leafLo:'#423579',leafHi:'#c774c4',glow:'#ffcbfe'},
+    fey:{barkLo:'#715392',barkHi:'#e6e3ff',leafLo:'#423579',leafHi:'#db99c6',glow:'#ffcbfe'},
     shroom:{stemLo:'#555582',stemHi:'#efc7fd',capLo:'#304ca9',capHi:'#36dcec',glow:'#82fff6'},
   },
   species:[
@@ -44,8 +45,9 @@ const flora={
   grass:{count:1350,lo:C('#63afbf'),hi:C('#95e6cf'),w:(x,z,h,ny)=>prado(x,z,h,ny)?.86:0}
 };
 
-const prata=0xc2cffc, sombra=0x665182, gemea=luz(0x91fdff,2.9), violeta=luz(0xff8bea,2.3);
+const prata=0xc2cffc, sombra=0x665182, gemea=luz(0x78eaff,1.7), violeta=luz(0xff8bea,1.4);
 function retorno(p) {
+  veu(p,5.6,4,3.55,0,false);
   for(const s of [-1,1]) {
     p.colisor(s*3,0,1.58,1.8);
     p.cilindro(s*3,1.75,0,.79,4.5,sombra,.42);
@@ -73,6 +75,7 @@ function farolete(p) {
   });
 }
 function chunkProps(mundo,ch,grupo,lod) {
+  vagalumes(mundo,ch,grupo,lod);
   const p=new Construcao(mundo,ch,grupo,lod);
   p.colocar(ARCO.x,ARCO.z,0,retorno);
   for(let i=-4;i<=5;i++) {
@@ -88,8 +91,8 @@ export default {
   waterLevel:0,waterStyle:{style:0,deep:'#25347c',shallow:'#3c99ce',glow:'#287fd8',glowAmt:.26,opacity:.92,speed:.51},
   atmoFixed:makeAtmo({
     top:'#241455',mid:'#754b9b',horizon:'#ffbbca',ground:'#3c2967',sunDir:new Vector3(-.38,.27,-1),
-    sunCol:'#ffcfde',sunInt:2.34,sunSize:.064,hemiSky:'#d8c6ff',hemiGround:'#7591cb',hemiInt:1.34,
+    sunCol:'#ffcfde',sunInt:2.34,sunSize:.045,hemiSky:'#d8c6ff',hemiGround:'#7591cb',hemiInt:1.34,
     cloudCol:'#ffcef0',cloudShade:'#735299',cloud:.39,stars:.95,fogCol:'#9d80c8',fogDen:.0054,
-    envInt:.57,bloomS:.54,bloomT:.92,sat:1.09,exposure:1.04
+    envInt:.57,bloomS:.37,bloomT:.92,sat:1.09,exposure:1.04
   })
 };

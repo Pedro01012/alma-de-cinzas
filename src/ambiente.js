@@ -114,6 +114,7 @@ export class Ambiente {
   }
   dispose() {
     this.focos.length=0;
+    this.vagalumes?.dispose();
     this.mat.dispose();
     for(const luz of this.ativos) luz.dispose();
   }

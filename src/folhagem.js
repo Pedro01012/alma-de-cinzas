@@ -161,6 +161,15 @@ function material(copa,tempo,trigo=false,cartao=null) {
         `}`);
     // A base do albedo já tem sombra. Compensar a segunda sombra da cor por vértice
     // para que a raiz se misture ao tom dos prados, mesmo contra o sol.
+    if(cartao?.name==='pbr:flores') {
+      sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`#ifdef FLORES_FEERIA
+        float ritmo=sin(uVento*1.65+raiz.z*.68+raiz.x*.37);
+        transformed.y*=1.+.13*ritmo;
+        transformed.xz*=1.-.09*ritmo;
+        vColor.rgb*=1.42+.39*ritmo;
+        #endif
+        #include <project_vertex>`);
+    }
     if(relva)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',
       `#include <color_fragment>
        diffuseColor.rgb+=vec3(.067,.088,.017)*(1.-smoothstep(.09,.85,vMapUv.y));`);
@@ -186,12 +195,17 @@ export class Folhagem {
     this.relva=geometria(false);
     this.capim=material(false,tempo,false,pbr?.cartao(feeria?'samambaia':'grama_tufo'));
     if(pbr) {
-      if(feeria)this.capim.color.setRGB(3.3,1.9,3.4);
+      if(feeria)this.capim.color.setRGB(7.4,4.8,6.5);
       else this.capim.color.setRGB(4.3,3.6,6.1);
       this.capim.alphaTest=.33;
       this.flores=material(false,tempo,false,pbr.cartao('flores'));
       this.flores.color.setRGB(2.4,2.2,2.3);
       this.flores.alphaTest=.33;
+      if(feeria) {
+        this.flores.defines.FLORES_FEERIA=1;
+        this.flores.emissiveMap=this.flores.map;
+        this.flores.emissive.setRGB(.54,.61,.89);
+      }
     }
     this.trigo=material(false,tempo,true);
   }

@@ -1,4 +1,5 @@
 // Marcos de Valdoria. Cada conjunto pertence ao chunk da sua origem.
+import { veu } from './encantos.js';
 import { Construcao, luz } from './construcao.js';
 import { PEDRA } from './superficies.js';
 import { mulberry32 } from '../util.js';
@@ -113,7 +114,8 @@ const prata = 0xc0c3c4, runa = luz(0x5effea,1.8), violeta = luz(0xa77dff,1.6);
 
 function circulo(p) {
   const rng=mulberry32(830150);
-  // Eixo livre alinhado com a estrada da floresta. O arco só marca o destino.
+  // Eixo livre alinhado com a estrada da floresta.
+  veu(p,6.12,4.76,3.16,-1.5,true);
   for(let i=0;i<12;i++) {
     if (i===0 || i===6) continue;
     p.local(0,0,0,PI*i/6,()=>{

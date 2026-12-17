@@ -194,12 +194,25 @@ const BUILD = {
     }
     return { geo: b.build(), r: 0.5, h: 6.5 };
   },
-  fey(p, lod) {
+  fey(p, lod, cartoes) {
     const b = new Builder(), g = new Builder(), d = lod === 0 ? 1 : 0;
     b.add(cyl(0.45, 1.0, 6.5, 8), M4(0, 3.2, 0, 0, 0, 0.06), p.barkLo, p.barkHi, 0.06);
     b.add(cyl(0.2, 0.4, 3.2, 6), M4(1.6, 6.2, 0, 0, 0, -1.0), p.barkLo, p.barkHi);
     b.add(cyl(0.2, 0.4, 3.0, 6), M4(-1.5, 6.0, 0.4, 0.3, 0, 1.0), p.barkLo, p.barkHi);
-    [[0, 9.2, 0, 4.3], [3.1, 8.0, 0.8, 3.0], [-3.0, 8.2, -0.8, 3.2], [0.4, 11.2, -0.5, 2.9]].forEach((s, i) => b.add(blobGeo(s[3], i + 31, 0.18, d, 0.75), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
+    if(lod===0) {
+      // Contorno lobado e raízes radiais, com pingentes nas extremidades dos ramos.
+      for(let i=0;i<7;i++) {
+        const a=i*2.4, c=Math.cos(a),s=Math.sin(a);
+        const comp=2.6+.64*Math.sin(7*a);
+        b.add(cyl(.32,.06,comp,5),M4(c*1.18,.38,s*1.18,0,-a,1.04),p.barkLo,p.barkHi,.16,i);
+        b.add(cyl(.17,.34,4,6),M4(c*1.65,5.74,s*1.65,0,-a,-.93),p.barkLo,p.barkHi,.14,i);
+        b.add(cyl(.023,.013,2.3,4),M4(c*3.21,6.15,s*3.21),p.barkHi,p.leafHi);
+        g.add(blobGeo(.105,i,.11,0,2.6),M4(c*3.21,5,s*3.21),p.glow,p.glow);
+      }
+    }
+    if(cartoes) {
+      b.add(blobGeo(2.96,31,.32,1,.84),M4(0,9,0),p.leafLo,p.leafHi);
+    } else [[0, 9.2, 0, 4.3], [3.1, 8.0, 0.8, 3.0], [-3.0, 8.2, -0.8, 3.2], [0.4, 11.2, -0.5, 2.9]].forEach((s, i) => b.add(blobGeo(s[3], i + 31, 0.18, d, 0.75), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
     if (lod === 0) for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = 2.6 + (i % 3) * 0.9; g.add(blobGeo(0.2, i, 0.1, 0), M4(Math.cos(a) * rr, 6.4 + (i % 4) * 1.1, Math.sin(a) * rr), p.glow, p.glow, 0); }
     return { geo: b.build(), glow: lod === 0 ? g.build() : null, r: 1.0, h: 13 };
   },
@@ -344,7 +357,7 @@ export class Flora {
   getSpecies(sp, lod) {
     const k = sp + lod;
     let v = this.geoCache.get(k);
-    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod, !!this.folhas?.agulhas && (lod===0||lod===1&&this.q.grass>=1)); this.geoCache.set(k, v); }
+    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod, !!(sp==='fey'?this.folhas:this.folhas?.agulhas) && (lod===0||lod===1&&this.q.grass>=1)); this.geoCache.set(k, v); }
     return v;
   }
   populate(ch) {
@@ -406,7 +419,13 @@ export class Flora {
         if (ch.copas) {
           const x=it[0], y=it[1], z=it[2], k=scl;
           if (s.sp==='pine' && ch.pinheiros) ch.pinheiros.push([x,y-.15*k,z,k,k,0xd7f4de,r2*6.283]);
-          if (s.sp==='fey') ch.copas.push([x,y+9.02*k,z,5.38*k,4.15*k,0xffd8ff,r2*6.283]);
+          if(s.sp==='fey') {
+            ch.copas.push([x,y+9.7*k,z,4.06*k,3.57*k,0xffdcf7,r2*6.283]);
+            for(let j=0;j<3;j++) {
+              const a=r2*6.283+j*2.0944;
+              ch.copas.push([x+Math.sin(a)*2.96*k,y+(7.82+j*.48)*k,z+Math.cos(a)*2.96*k,2.71*k,2.14*k,j===1?0xabbdff:0xeec9fa,a]);
+            }
+          }
           if (s.sp==='oak') ch.copas.push([x,y+4.95*k,z,3.51*k,2.8*k,0x8ab844]);
           if (s.sp==='birch') ch.copas.push([x,y+5.07*k,z,2.39*k,2.13*k,0xafd85b]);
           if (s.sp==='willow') ch.copas.push([x,y+3.59*k,z,3.19*k,2.51*k,0x83b146]);
@@ -457,7 +476,11 @@ export class Flora {
   }
   dispose(ch) {
     if (!ch.flora) return;
-    ch.flora.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.userData.ownGeo) o.geometry.dispose(); });
+    ch.flora.traverse(o=>{
+      if(o.isInstancedMesh)o.dispose();
+      else if(o.userData.ownGeo)o.geometry.dispose();
+      if(o.userData.ownMat)o.material.dispose();
+    });
     this.world.group.remove(ch.flora); ch.flora = null;
   }
   liberarRecursos() {
