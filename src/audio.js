@@ -190,6 +190,28 @@ export function sfx(id, opts) {
       tom(3780, 0.13, 0.028, 4050);
       ultima = tom(3780, 0.15, 0.023, 4060, 0.18);
       break;
+    case 'andorinha': {
+      // Pios em portamento, com resposta curta mais aguda.
+      const f=opts?.agudo?1.13:1;
+      tom(2430*f,.12,.034,3570*f);
+      tom(3660*f,.09,.026,2780*f,.091);
+      tom(2610*f,.088,.029,3440*f,.231);
+      ultima=tom(3340*f,.135,.021,2160*f,.308);
+      break;
+    }
+    case 'mergulho':
+      ar(980,3700,.147,.46);
+      sopro(efeitos,t+.073,3350,610,.43,.32*nivel);
+      tom(164,.18,.14,88,.02);
+      tom(460,.09,.051,715,.161);
+      tom(650,.09,.035,990,.262);
+      ultima=tom(525,.133,.024,811,.386);
+      break;
+    case 'folhas':
+      ar(1940,4770,.47,.084);
+      sopro(efeitos,t+.146,3800,1540,.65,.083*nivel);
+      ultima=sopro(efeitos,t+.53,1690,2570,.43,.063*nivel);
+      break;
     case 'coruja':
       tom(485, 0.44, 0.064, 367);
       ultima = tom(410, 0.65, 0.054, 326, 0.48);
