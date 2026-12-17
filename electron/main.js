@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { criarArquivo } = require('./save');
 
 // GPU / desempenho
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -69,3 +70,16 @@ app.on('window-all-closed', () => app.quit());
 ipcMain.handle('toggle-fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); return win ? win.isFullScreen() : false; });
 ipcMain.handle('is-fullscreen', () => (win ? win.isFullScreen() : false));
 ipcMain.on('quit', () => app.quit());
+
+// Jogo salvo (o jogo usa window.native.save; a lógica fica em src/logica/salvar.js)
+// ALMA_SAVE_DIR desvia a pasta (os testes nunca tocam o jogo do jogador).
+let arquivoDeSave = null;
+function saves() {
+  if (!arquivoDeSave) arquivoDeSave = criarArquivo(process.env.ALMA_SAVE_DIR || path.join(app.getPath('userData'), 'saves'));
+  return arquivoDeSave;
+}
+ipcMain.handle('save:ler', () => saves().ler());
+ipcMain.handle('save:gravar', (_e, texto) => {
+  if (typeof texto !== 'string') throw new Error('save:gravar espera um texto');
+  saves().gravar(texto);
+});
