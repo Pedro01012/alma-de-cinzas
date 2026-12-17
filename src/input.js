@@ -26,7 +26,7 @@ export class Input {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === el;
-      if (!this.locked && G.mode === 'play' && !G.paused && G.onLockLost) G.onLockLost();
+      if (!this.locked && (G.mode === 'play' || G.mode === 'cutscene') && !G.paused && G.onLockLost) G.onLockLost();
     });
   }
   captureKey(e) { return ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'AltLeft', 'F5'].includes(e.code) || (e.code === 'KeyW' && e.ctrlKey); }

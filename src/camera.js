@@ -23,7 +23,14 @@ export class CameraRig {
     this.fov = G.settings.fov; this.aim = 0; this.sprintK = 0;
     this.shakeA = 0; this.t = 0; this.lock = null;     // lock: entidade travada (tem .pos)
     this.titleT = 0;
+    // ---- câmera de cena: mistura a pose de seguimento com uma pose de cena (sem alocar por quadro) ----
+    this.cenaModo = 0;                                 // 0 = segue o jogador · 1 = vai para a pose de cena e fica nela · 2 = volta para o jogador
+    this.cenaDe = { pos: new THREE.Vector3(), look: new THREE.Vector3() };     // de onde a mistura parte
+    this.cenaAlvo = { pos: new THREE.Vector3(), look: new THREE.Vector3() };   // a pose de cena (modo 1)
+    this.baseP = new THREE.Vector3(); this.baseL = new THREE.Vector3();       // pose mostrada neste quadro, sem tremor
+    this.cenaT = 0; this.cenaDur = 0; this.cenaAoFim = null;
   }
+  get cenaAtiva() { return this.cenaModo !== 0; }
   // coloca a câmera exatamente atrás do alvo, sem suavização (início do jogo, teleporte)
   snap(p, yaw = this.yaw) {
     this.yaw = yaw; this.pitch = CAM.pitchDef; this.dist = this.want;
@@ -68,6 +75,29 @@ export class CameraRig {
     this._place(dt, p, false);
   }
 
+  // ---- câmera de cena (o Diretor chama pelo Palco: cam / camJogador) ----
+  // Vai para a pose de cena (câmera em `pos`, olhando para `alvo`; ambos {x,y,z}) em `dur` s e fica nela até cenaVoltar/cenaFim.
+  // `aoFim()` é chamado ao chegar (na hora se dur <= 0) e SEMPRE: uma chamada nova, cenaVoltar ou cenaFim liberam a anterior.
+  // O seguimento do jogador continua rodando por baixo, então a volta acompanha o jogador vivo.
+  cenaPara(pos, alvo, dur, aoFim) {
+    this._cenaLiberar();
+    this.cenaDe.pos.copy(this.baseP); this.cenaDe.look.copy(this.baseL);
+    this.cenaAlvo.pos.set(pos.x, pos.y, pos.z); this.cenaAlvo.look.set(alvo.x, alvo.y, alvo.z);
+    this.cenaModo = 1; this.cenaT = 0; this.cenaDur = dur > 0 ? dur : 0; this.cenaAoFim = aoFim || null;
+    if (this.cenaDur === 0) this._cenaLiberar();
+  }
+  // Volta para a câmera do jogador em `dur` s; `aoFim()` ao chegar (na hora se não há cena ou dur <= 0).
+  cenaVoltar(dur, aoFim) {
+    this._cenaLiberar();
+    if (this.cenaModo === 0) { if (aoFim) aoFim(); return; }
+    this.cenaDe.pos.copy(this.baseP); this.cenaDe.look.copy(this.baseL);
+    this.cenaModo = 2; this.cenaT = 0; this.cenaDur = dur > 0 ? dur : 0; this.cenaAoFim = aoFim || null;
+    if (this.cenaDur === 0) this.cenaFim();
+  }
+  // Corta para a câmera do jogador agora e libera quem esperava (fim de cena, pulo).
+  cenaFim() { this.cenaModo = 0; this._cenaLiberar(); }
+  _cenaLiberar() { const f = this.cenaAoFim; this.cenaAoFim = null; if (f) f(); }
+
   // modo título: órbita lenta em volta do personagem
   title(dt, p) {
     this.t += dt; this.titleT += dt;
@@ -102,6 +132,23 @@ export class CameraRig {
     const gy = wd.height(P.x, P.z) + 0.3;
     if (P.y < gy) P.y = gy;
     if (p && p.pos.y > wl - 0.6 && P.y < wl + 0.3) P.y = wl + 0.3;      // não mergulha a câmera na água
+    // ---- pose de seguimento, sem tremor: a câmera em P olhando para (tx, ty + 0.12, tz) ----
+    let cx = P.x, cy = P.y, cz = P.z, lx = tx, ly = ty + 0.12, lz = tz, chegou = false;
+    // ---- câmera de cena: mistura o ponto de partida com a pose de cena (modo 1) ou com a de seguimento deste quadro (modo 2) ----
+    if (this.cenaModo !== 0) {
+      if (this.cenaT < this.cenaDur) this.cenaT = Math.min(this.cenaDur, this.cenaT + dt);
+      const k = this.cenaDur > 0 ? this.cenaT / this.cenaDur : 1, e = k * k * (3 - 2 * k), d = this.cenaDe;
+      if (this.cenaModo === 1) {
+        const a = this.cenaAlvo;
+        cx = d.pos.x + (a.pos.x - d.pos.x) * e; cy = d.pos.y + (a.pos.y - d.pos.y) * e; cz = d.pos.z + (a.pos.z - d.pos.z) * e;
+        lx = d.look.x + (a.look.x - d.look.x) * e; ly = d.look.y + (a.look.y - d.look.y) * e; lz = d.look.z + (a.look.z - d.look.z) * e;
+      } else {
+        cx = d.pos.x + (cx - d.pos.x) * e; cy = d.pos.y + (cy - d.pos.y) * e; cz = d.pos.z + (cz - d.pos.z) * e;
+        lx = d.look.x + (lx - d.look.x) * e; ly = d.look.y + (ly - d.look.y) * e; lz = d.look.z + (lz - d.look.z) * e;
+      }
+      if (k >= 1) { chegou = true; if (this.cenaModo === 2) this.cenaModo = 0; }
+    }
+    this.baseP.set(cx, cy, cz); this.baseL.set(lx, ly, lz);
     // ---- tremor ----
     let sx = 0, sy = 0, sz = 0;
     if (this.shakeA > 0.002) {
@@ -109,9 +156,10 @@ export class CameraRig {
       sx = Math.sin(t * 1.3) * a * 0.06; sy = Math.sin(t * 1.7 + 1.1) * a * 0.06; sz = Math.sin(t * 1.1 + 2.3) * a * 0.04;
       this.shakeA = damp(this.shakeA, 0, 7, dt);
     }
-    this.cam.position.set(P.x + sx, P.y + sy, P.z + sz);
-    _p.set(tx + sx * 0.5, ty + 0.12 + sy * 0.5, tz + sz * 0.5);
+    this.cam.position.set(cx + sx, cy + sy, cz + sz);
+    _p.set(lx + sx * 0.5, ly + sy * 0.5, lz + sz * 0.5);
     this.look.copy(_p);
     this.cam.lookAt(_p);
+    if (chegou) this._cenaLiberar();                    // por último: quem for chamado já encontra a pose deste quadro em baseP/baseL
   }
 }

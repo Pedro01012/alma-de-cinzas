@@ -51,6 +51,9 @@ const CSS = `
 #ui .cross.full::before{border-color:#ffe08a;box-shadow:0 0 12px #ffd35ccc,inset 0 0 7px #ffd35c88}
 #ui .scr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:auto;transition:opacity .6s}
 #ui .scr.off{opacity:0;pointer-events:none}
+#ui .skip{margin-top:26px;padding:9px 28px;border:1px solid rgba(216,192,138,.55);color:#d8c08a;font-size:14px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer}
+#ui .skip:hover{background:rgba(216,192,138,.16);color:#fff3d2}
+#ui .skip.off{display:none}
 #ui .title{justify-content:space-between;padding:7vh 0 3.2vh;box-sizing:border-box;background:radial-gradient(ellipse at 50% 60%,rgba(5,6,10,0) 30%,rgba(5,6,10,.7) 100%),linear-gradient(rgba(5,6,10,.6),rgba(5,6,10,0) 38%,rgba(5,6,10,0) 70%,rgba(5,6,10,.78));cursor:pointer}
 #ui .title .k{font-size:clamp(11px,1.3vw,16px);letter-spacing:.5em;text-transform:uppercase;opacity:.75;margin-bottom:1.2vh;text-shadow:0 2px 10px #000}
 #ui .title h1{margin:0;font-weight:normal;font-size:clamp(42px,8.2vw,120px);letter-spacing:.14em;line-height:1;color:#f3e6c4;text-shadow:0 0 28px rgba(240,190,90,.45),0 4px 18px #000}
@@ -113,7 +116,7 @@ export class Hud {
           <div class="keys">${KEYS.map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('')}</div>
         </div>
       </div>
-      <div class="scr pause off"><h2>Pausado</h2><p>Clique para continuar</p></div>
+      <div class="scr pause off"><h2>Pausado</h2><p>Clique para continuar</p><div class="skip off">Pular cena</div></div>
       <div class="scr dead off"><h2>Você morreu</h2><p>As cinzas se lembram de você</p></div>`;
     const q = (s) => root.querySelector(s);
     this.hud = q('.hud'); this.title = q('.title'); this.pauseEl = q('.pause'); this.deadEl = q('.dead'); this.cross = q('.cross');
@@ -122,13 +125,15 @@ export class Hud {
     this.armN = q('.arm b'); this.armS = q('.arm span'); this.slots = root.querySelectorAll('.slots em');
     this.foesEl = q('.foes'); this.fb = []; this.fbN = 0;
     this.pw = [...root.querySelectorAll('.pw .p')].map((el) => ({ el, u: el.querySelector('u') }));
-    this.onStart = null; this.onResume = null;
+    this.skipEl = q('.skip');
+    this.onStart = null; this.onResume = null; this.onSkip = null;
     this.title.addEventListener('click', () => { if (this.onStart) this.onStart(); });
     this.pauseEl.addEventListener('click', () => { if (this.onResume) this.onResume(); });
+    this.skipEl.addEventListener('click', (e) => { e.stopPropagation(); if (this.onSkip) this.onSkip(); });   // não retoma por cima: o pulo já retoma
   }
   show(el, on) { el.classList.toggle('off', !on); }
   showTitle(on) { this.show(this.title, on); }
-  showPause(on) { this.show(this.pauseEl, on); }
+  showPause(on, cena = false) { this.show(this.pauseEl, on); this.skipEl.classList.toggle('off', !cena); }   // `cena`: há uma cena tocando, então o menu oferece pular
   showHud(on) { this.show(this.hud, on); }
   _set(k, v, fn) { if (this.last[k] !== v) { this.last[k] = v; fn(v); } }
   // barras de vida flutuantes dos inimigos em combate (até 8, a 30 m) e marca do alvo travado; chamar depois de a câmera se mover

@@ -18,6 +18,7 @@ import { Eventos } from './logica/eventos.js';
 import { criarSalvar } from './logica/salvar.js';
 import { escolherBackend } from './logica/backend.js';
 import { Palco } from './interface/palco.js';
+import { Diretor } from './logica/diretor.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -68,10 +69,25 @@ function boot() {
   });
   G.hud = new Hud(document.getElementById('ui'));
   G.palco = new Palco(document.getElementById('ui'), G.camRig);   // depois do HUD (que reescreve #ui); o Palco se põe como primeiro filho, atrás dele
+  // cenas (desenho §5.4): o Diretor liga e desliga o modo 'cutscene'; ao sair, o modo e o HUD voltam ao que eram
+  let modoAntesDaCena = 'play';
+  G.director = new Diretor(G.palco, G.events, {
+    entrar() {
+      modoAntesDaCena = G.mode; G.mode = 'cutscene';
+      G.hud.showHud(false);
+      G.player.target = null; G.camRig.lock = null;                    // a mira travada não atravessa a cena
+    },
+    sair() {
+      G.camRig.cenaFim();                                              // uma cena pulada no meio de um cam devolve a câmera ao jogador
+      G.mode = modoAntesDaCena;
+      if (G.mode === 'play') G.hud.showHud(true);
+    },
+  });
   G.mode = 'title';
   G.hud.showTitle(true);
   G.hud.onStart = () => start(true);
   G.hud.onResume = () => resume();
+  G.hud.onSkip = () => { G.director.pular(); resume(); };            // "Pular cena" do menu de pausa
   G.onLockLost = () => pause();
   addEventListener('blur', () => pause());
 
@@ -87,8 +103,9 @@ function boot() {
     G.camRig.want = CAM.dist; G.camRig.snap(G.player, G.player.yaw);     // câmera atrás do cavaleiro, olhando para onde ele olha
     if (lock) G.input.lock();
   }
-  function pause() { if (G.mode !== 'play' || G.paused) return; G.paused = true; G.hud.showPause(true); }
-  function resume() { if (G.mode !== 'play') return; G.paused = false; G.hud.showPause(false); G.input.lock(); }
+  // a pausa vale no jogo e em cena (em cena o menu oferece "Pular cena"); nada avança enquanto G.paused
+  function pause() { if ((G.mode !== 'play' && G.mode !== 'cutscene') || G.paused) return; G.paused = true; G.hud.showPause(true, G.mode === 'cutscene'); }
+  function resume() { if (G.mode !== 'play' && G.mode !== 'cutscene') return; G.paused = false; G.hud.showPause(false); G.input.lock(); }
   // câmera livre para testes de cenário: esconde título/HUD/jogador e para de seguir
   function devMode() {
     G.mode = 'dev'; G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(false); G.player.rig.root.visible = false;
@@ -108,6 +125,14 @@ function boot() {
       G.powers.update(sdt); G.arrows.update(sdt); cb.separate();
       cr.update(dt, pl, inp); fx.update(sdt);
       G.hud.foes(G.camera, cb.ents, pl.target);
+    } else if (G.mode === 'cutscene' && !G.paused) {
+      // cena: a entrada do jogador é ignorada (inp nulo), mas a física, a animação, os inimigos e os efeitos seguem (desenho §5.4)
+      G.dt = dt;
+      pl.update(dt, null, cr.yaw);
+      const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(dt);
+      G.powers.update(dt); G.arrows.update(dt); cb.separate();
+      G.director.update(dt);
+      cr.update(dt, pl, null); fx.update(dt);
     } else if (G.mode === 'title') { G.dt = dt; pl.update(dt, null, cr.yaw); cr.title(dt, pl); fx.update(dt); }
     G.hud.update(pl);
     inp.endFrame();
@@ -133,6 +158,8 @@ function boot() {
     info() { return { chunks: G.world.chunks.size, calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles }; },
     // --- jogo ---
     start() { start(false); return snap(); },                    // entra no jogo sem travar o mouse
+    tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
+    pular() { G.director.pular(); },                             // pula a cena que está tocando
     freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
     snap,
     // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })
