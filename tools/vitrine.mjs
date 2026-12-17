@@ -9,7 +9,7 @@ if(!/^[a-z0-9-]+$/.test(nome))throw new Error('Escolha um identificador de model
 await mkdir('dist',{recursive:true});
 const pasta=await mkdtemp(resolve('dist','folha-'));
 try {
-  await build({entryPoints:['tools/vitrine-cena.js'],outfile:pasta+'/cena.js',bundle:true,define:{FOLHA:JSON.stringify(nome)}});
+  await build({entryPoints:[nome==='pacto'?'tools/pacto-cena.js':'tools/vitrine-cena.js'],outfile:pasta+'/cena.js',bundle:true,define:{FOLHA:JSON.stringify(nome)}});
   await writeFile(pasta+'/index.html','<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;overflow:hidden}</style><script defer src="cena.js"></script>');
   const teste=spawnSync(process.execPath,['tools/shot.mjs','dist/'+nome+'.png','window.resumo', '200','1440','810',pathToFileURL(pasta+'/index.html').href],{encoding:'utf8'});
   process.stdout.write(teste.stdout);
