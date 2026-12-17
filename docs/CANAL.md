@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Enseada e pesca
+
+- O barco de Joaquim segue decorativo. Ajustei a profundidade de cada estaca conforme o fundo do mar e mantive o corredor do cais livre.
+- Conferi as velas e a rede em captura. O teste de 18 m com a física do jogador passou.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Reflexos de Valdoria
 
 - O espelho da água usa o Reflector local do Three e só desenha a cena refletida perto de trechos de água no campo de visão. Baixo e médio preservam o reflexo simples do céu.

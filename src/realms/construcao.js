@@ -102,6 +102,17 @@ export class Construcao {
       for (let i=0; i<pos.count; i++) lote.idx.push(base+i);
     }
   }
+  // Quadrilátero de duas faces para panos, casco e outros perfis sob medida.
+  painel(a,b,c,d,cor,tipo=CAL) {
+    const lote=this.opaco, base=lote.pos.length/3, tinta=this.cor.set(cor);
+    for(const [x,y,z] of [a,b,c,d]) {
+      const v=this.p.set(x,y,z).applyMatrix4(this.origem);
+      lote.pos.push(v.x,v.y,v.z);
+      lote.cor.push(tinta.r,tinta.g,tinta.b);
+      lote.sup.push(x+z,y,tipo);
+    }
+    for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]) lote.idx.push(base+i);
+  }
   caixa(x,y,z, w,h,d, cor, rz=0, rx=0, ry=0, tipo) {
     this.giro.setFromEuler(this.euler.set(rx, ry, rz, 'YXZ'));
     this.peca(cubo, x,y,z, w,h,d, cor, tipo);
