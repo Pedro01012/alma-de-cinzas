@@ -46,7 +46,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - **Visual**: estilizado ("cartunesco") + iluminação realista, neblina volumétrica falsa, bloom, céu vivo. Modelos e animações **procedurais** (sem arquivos de modelo). **Texturas**: o dono pediu (2026-12-17) texturas ultra-realistas de todo o cenário, então há arquivos em `game/texturas/` (46 materiais PBR em 1K, ~58 MB), **gerados por código** em `tools/texturas/` (sem fotos) e regeráveis em 2K/4K.
 - **Gameplay**: 3ª pessoa, 6 armas, 5 poderes, estamina, bloqueio/rolagem, trava de mira. Detalhes em `docs/DESIGN.md`.
 - **Divisão de trabalho entre os agentes** (decisão do dono em 2026-12-17, substitui a anterior): o **Claude** faz **toda a lógica** — combate, IA, chefes, história e cenas, missões, salvar, Velas, Marca da Morte, progressão, portais, NPCs, o funcionamento da interface — além de empacotamento, testes, desempenho e **integrar** as entregas do GPT.
-  O **GPT** faz as **formas, os desenhos e os modelos 3D** — personagens, criaturas, chefes, construções, props, o visual dos reinos, texturas, efeitos visuais e o visual da interface. Contratos de encaixe: `docs/ARQUITETURA.md` §9.1; como entregar: `docs/CANAL.md`.
+  O **GPT** faz as **formas, os desenhos e os modelos 3D** — personagens, criaturas, chefes, construções, props, o visual dos reinos, texturas, efeitos visuais, o visual da interface e o áudio. Contratos de encaixe: `docs/ARQUITETURA.md` §9.1; como entregar: `docs/CANAL.md`.
 - **Estrutura de mundo**: Valdoria é o mundo aberto central (~2,6 km) com portais para os outros 5 reinos; ordem: Feéria e Subterra desde o início → Terras Cinzentas (após os dois selos) → Abismo → Elísia.
 - **Nomes e história** (Sir Aldren, Aveline, A Morte, Gorthak, Aelindra, Grimbolt, Valerian, Belzamor…) foram **propostos por Claude** a partir do pedido do dono do projeto. Podem ser trocados — mas é uma decisão do dono, não dos agentes.
 
@@ -143,7 +143,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - Dificuldade padrão e se haverá modo "história" mais fácil.
 - Tom do final principal (hoje: "A Travessia", agridoce).
 - Se o jogo terá vozes (hoje: só texto + sons procedurais).
-- Por onde a lógica começa (2026-12-17). Proposta do Claude: primeiro o **esqueleto do jogo com o prólogo jogável** (salvar/continuar, cenas e diálogos, missões e Lanterna, Velas, Marca da Morte, Cinzas, elixires, eventos); depois os inimigos (arqueiro, bruto, capitão, lobo, esqueleto) e os chefes. A outra opção é começar pelos inimigos e chefes.
+- Por onde a lógica começa (2026-12-17). Proposta do Claude: primeiro os **inimigos** (arqueiro, bruto, capitão, lobo, esqueleto) e os **chefes** a partir de Gorthak, que sempre foram da parte do Claude, enquanto o GPT manda o que já fez; depois o **esqueleto do jogo com o prólogo jogável** (salvar/continuar, cenas e diálogos, missões e Lanterna, Velas, Marca da Morte, Cinzas, elixires), aproveitando o que o GPT já tiver. A outra opção é começar pelo prólogo jogável.
 
 ## 9. Próximos passos imediatos (nesta ordem)
 
