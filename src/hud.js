@@ -79,7 +79,7 @@ const CSS = `
 
 const KEYS = [
   ['W A S D', 'mover'], ['Shift', 'correr'], ['Espaço', 'rolar'], ['Shift + Espaço', 'pular'],
-  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q  R  F', 'poderes: fogo · gelo · raio'], ['1 – 6', 'trocar de arma'], ['Esc', 'pausa'],
+  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q  R  F  C', 'poderes: fogo · gelo · raio · sombra'], ['1 – 6', 'trocar de arma'], ['Esc', 'pausa'],
 ];
 
 const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);

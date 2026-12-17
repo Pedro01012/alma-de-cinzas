@@ -35,19 +35,29 @@ export const PODERES = {
       K(0.26, { sR: R(1.5, 0.05), eR: E(0.15), sL: Lf(1.0, -0.4), eL: E(0.5), spine: Sp(0.45, -0.15), hips: Sp(0, -0.1), hz: 0.22, hR: Hp(0.5), hL: Hp(-0.4) }, 'in2'),
       K(0.4, {}, 'out2')],
   },
+  sombra: {
+    id: 'sombra', nome: 'Passo da Morte', desc: 'Atravessa os golpes e reaparece atrás do alvo: o próximo golpe é pelas costas.', tecla: 'KeyC', botao: 'A', custo: 20, recarga: 1.6, cor: [1.1, 0.35, 2.2], css: '#b27cff', dur: 0.5, rel: 0.12,
+    inv: 0.5, cancel: true,                                                   // invulnerável do início do gesto até depois do salto; um toque de ataque cancela a recuperação
+    kf: [                                                                      // agacha, some e reaparece já avançando
+      K(0.07, { sR: R(0.4, 0.9), eR: E(1.3), sL: Lf(0.5, 0.7), eL: E(1.2), spine: Sp(0.35, 0.35), hips: Sp(0.12, 0.25), hy: -0.2, hR: Hp(0.45), hL: Hp(-0.1) }, 'io'),
+      K(0.13, { sR: R(1.4, 0.1), eR: E(0.2), sL: Lf(0.4, -0.5), eL: E(0.9), spine: Sp(0.6, -0.2), hips: Sp(0.1, -0.15), hz: 0.3, hy: -0.15, hR: Hp(0.7), hL: Hp(-0.5) }, 'in2'),
+      K(0.32, {}, 'out2')],
+  },
 };
-export const ORDEM = ['fogo', 'gelo', 'raio'];                                    // ordem na interface (Q R F C V)
+export const ORDEM = ['fogo', 'gelo', 'raio', 'sombra'];                                    // ordem na interface (Q R F C V)
 
 // gesto compilado para cada arma (a pose "pronto" muda de arma para arma)
 const clips = new Map();
 export function castClip(p, w) {
   const key = p.id + ':' + w.id; let c = clips.get(key);
-  if (!c) { c = { c: compileKF(p.kf, p.dur, w.ready), rel: p.rel, dur: p.dur }; clips.set(key, c); }
+  if (!c) { c = { c: compileKF(p.kf, p.dur, w.ready), rel: p.rel, dur: p.dur, cancel: !!p.cancel }; clips.set(key, c); }
   return c;
 }
 
 const rnd = mulberry32(4242);                                    // só para efeitos e enfeites (a posição dos cristais não afeta o jogo)
 const ICE = { reach: 9.5, half: 0.55, speed: 18, dmg: 20, freezeR: 6.5, freezeT: 2.2, chillT: 3.5 };      // onda de gelo: alcance (m), meio ângulo (rad), velocidade (m/s)
+const SOMBRA = { range: 13, behind: 1.5, free: 6.5, window: 1.6, daze: 0.8, hide: 0.12 };      // salto: alcance (m), distância atrás do alvo, passo sem alvo, janela do golpe sombrio (s), alvo desorientado (s), tempo invisível (s)
+const SIDE = [0, 0.6, -0.6, 1.2, -1.2];                                                          // ângulos (rad) tentados em volta das costas do alvo
 const RAIO = { dmg: 30, falloff: 0.73, jumps: 2, chainR: 7, wetR: 11, wet: 1.5, shock: 0.9, delay: 0.1 };      // raio: dano do 1º alvo, queda a cada salto, saltos, alcance do salto (m), água ×1,5
 const _o = new THREE.Vector3(), _a = new THREE.Vector3();
 // ponta da arma (ou a mão, se não houver) em coordenadas de mundo
@@ -60,11 +70,18 @@ function tipOf(rig, out) {
 export class Powers {
   constructor() {
     this.proj = new Projectiles((p, t, x, y, z) => this._impact(p, t, x, y, z), (p, dt) => this._fly(p, dt));
+    this.blinkT = 0; this.auraT = 0;
     this.chains = []; for (let i = 0; i < 4; i++) this.chains.push({ on: false, att: null, t: 0, sx: 0, sy: 0, sz: 0, tgt: null, dmg: 0, jumps: 0, first: false, hit: [] });      // raios em curso (reaproveitados)
     this.waves = []; for (let i = 0; i < 3; i++) this.waves.push({ on: false, att: null, ox: 0, oy: 0, oz: 0, a: 0, t: 0, f: 0, hit: [] });      // ondas de gelo em curso (reaproveitadas)
   }
-  update(dt) { this.proj.update(dt); this._waves(dt); this._chains(dt); }
-  clear() { this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } for (const ch of this.chains) { ch.on = false; ch.tgt = null; ch.hit.length = 0; } }
+  update(dt) {
+    this.proj.update(dt); this._waves(dt); this._chains(dt);
+    if (this.blinkT > 0 && (this.blinkT -= dt) <= 0) this._show();
+    const P = G.player;
+    if (P && P.shadowT > 0 && G.fx && (this.auraT -= dt) <= 0) { this.auraT = 0.05; tipOf(P.rig, _o); G.fx.wisp(_o.x, _o.y, _o.z); }      // golpe sombrio pronto: fiapos de sombra na arma
+  }
+  _show() { this.blinkT = 0; if (G.player) G.player.rig.root.visible = true; }
+  clear() { this._show(); this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } for (const ch of this.chains) { ch.on = false; ch.tgt = null; ch.hit.length = 0; } }
 
   // faíscas na ponta da arma enquanto o gesto se prepara
   charge(id, c) {
@@ -77,6 +94,7 @@ export class Powers {
       case 'fogo': return this._fogo(c);
       case 'gelo': return this._gelo(c);
       case 'raio': return this._raio(c);
+      case 'sombra': return this._sombra(c);
     }
   }
 
@@ -206,6 +224,37 @@ export class Powers {
       if (best) { ch.sx = _a.x; ch.sy = _a.y; ch.sz = _a.z; ch.tgt = best; ch.dmg *= RAIO.falloff; ch.jumps--; ch.t = RAIO.delay; ch.first = false; return; }
     }
     ch.on = false; ch.tgt = null;
+  }
+
+  // ---------------------------------------------------------------- Passo da Morte
+  // o cavaleiro vira fumaça e reaparece atrás do alvo (travado ou o mais próximo da mira, até 13 m), de frente para ele; o alvo fica desorientado por
+  // 0,8 s e o primeiro golpe depois do salto é um golpe pelas costas garantido (combat.js lê `shadowT`). Sem alvo, dá um passo de 6,5 m à frente.
+  // Passa por cima de golpes: o jogador fica invulnerável (PODERES.sombra.inv) desde o início do gesto.
+  _spot(x, z, r) { _o.set(x, 0, z); return !G.world.inWater(x, z, 1.1) && !G.world.resolve(_o, r); }      // lugar livre: sem água funda e sem tocar em colisores
+  _sombra(c) {
+    const t = c.castTarget, ox = c.pos.x, oy = c.pos.y, oz = c.pos.z, fx = G.fx; let nx = ox, nz = oz, ok = false, behind = false;
+    if (t && t.alive) {
+      const dx = t.pos.x - ox, dz = t.pos.z - oz, d = Math.hypot(dx, dz), R_ = t.radius + SOMBRA.behind;
+      if (d <= SOMBRA.range + t.radius) for (let i = 0; i < SIDE.length && !ok; i++) {                  // atrás do alvo; se não couber, um pouco para o lado
+        const a = t.yaw + Math.PI + SIDE[i], x = t.pos.x + Math.sin(a) * R_, z = t.pos.z + Math.cos(a) * R_;
+        if (this._spot(x, z, c.radius)) { nx = x; nz = z; ok = true; behind = true; }
+      }
+      if (!ok) {                                                                                        // longe demais ou sem espaço: vai o mais perto possível pela reta
+        const ux = dx / (d || 1), uz = dz / (d || 1);
+        for (let s = Math.min(SOMBRA.range, Math.max(0, d - R_)); s > 1 && !ok; s -= 1) { const x = ox + ux * s, z = oz + uz * s; if (this._spot(x, z, c.radius)) { nx = x; nz = z; ok = true; } }
+      }
+    } else {
+      for (let s = SOMBRA.free; s > 1.2 && !ok; s -= 0.8) { const x = ox + Math.sin(c.yaw) * s, z = oz + Math.cos(c.yaw) * s; if (this._spot(x, z, c.radius)) { nx = x; nz = z; ok = true; } }
+    }
+    if (fx) fx.shadowPuff(ox, oy, oz);
+    if (ok) {
+      if (fx) fx.shadowTrail(ox, oy, oz, nx, G.world.height(nx, nz), nz);
+      c.teleport(nx, nz, t && t.alive ? Math.atan2(t.pos.x - nx, t.pos.z - nz) : c.yaw);
+      if (fx) fx.shadowPuff(c.pos.x, c.pos.y, c.pos.z);
+      c.shadowT = SOMBRA.window; this.blinkT = SOMBRA.hide; c.rig.root.visible = false;
+      if (behind && t.stagger) t.stagger(SOMBRA.daze);
+    }
+    if (G.camRig) G.camRig.shake(0.14);
   }
 
   // ---------------------------------------------------------------- projéteis

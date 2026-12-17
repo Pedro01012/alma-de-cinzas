@@ -248,6 +248,7 @@ export class Fx {
       case 'fogo': this.flash(x, y, z, 0.8, 2.4, 1.0, 0.3); this.spark(x, y, z, bx * 0.3, 0.9, bz * 0.3, 16, 5.5, 2.8, 1.0, 0.25, 0.1); this.puff(x, y, z, 3, 0.16, 0.13, 0.11, 0.5, 0.9, 0.4); break;
       case 'gelo': this.flash(x, y, z, 0.8, 1.0, 1.8, 2.6); this.spark(x, y, z, bx * 0.3, 0.8, bz * 0.3, 14, 5, 1.2, 2.0, 3.0, 0.06); this.puff(x, y, z, 3, 0.75, 0.9, 1.0, 0.4, 0.8, 0.4); break;
       case 'raio': this.flash(x, y, z, 0.7, 1.1, 1.6, 3.2); this.spark(x, y, z, bx * 0.2, 0.5, bz * 0.2, 18, 7, 1.6, 2.4, 4.2, 0.05); break;
+      case 'sombra': this.flash(x, y, z, 1.3, 0.5, 0.14, 2.0); this.spark(x, y, z, bx * 0.3, 0.7, bz * 0.3, 26, 6.5, 1.1, 0.35, 2.4, 0.09); this.puff(x, y, z, 4, 0.08, 0.05, 0.16, 0.5, 1.0, 0.6); break;
       default: // carne / armadura leve
         this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
         this.puff(x, y, z, 3, 0.5, 0.18, 0.14, 0.3, 1.0, 0.45);
@@ -293,6 +294,27 @@ export class Fx {
   iceShell(e) { return this.shells.acquire(e); }
   releaseShell(it) { this.shells.release(it); }
 
+  // ---- sombra ----
+  // nuvem de fumaça escura com faíscas violeta (onde o cavaleiro some ou reaparece): (x,y,z) = pés
+  shadowPuff(x, y, z) {
+    for (let i = 0; i < 14; i++) this.dust.emit(x + sgn() * 0.35, y + 0.2 + rnd() * 1.5, z + sgn() * 0.35, sgn() * 1.6, rnd() * 1.4, sgn() * 1.6, 0.6 + rnd() * 0.5, 0.5, 1.5 + rnd(), 0.07, 0.04, 0.12, 0.8, 0.3, 2.2);
+    this.spark(x, y + 1.0, z, 0, 0.6, 0, 22, 5, 1.1, 0.35, 2.2, 0.06);
+    this.flash(x, y + 1.0, z, 1.4, 0.55, 0.18, 1.3);
+  }
+  // rastro de fumaça escura e brasas violeta ao longo do salto de (a) até (b)
+  shadowTrail(ax, ay, az, bx, by, bz) {
+    const n = Math.min(18, Math.max(4, (Math.hypot(bx - ax, by - ay, bz - az) / 0.6) | 0));
+    for (let i = 0; i < n; i++) {
+      const f = (i + rnd()) / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f + 0.4 + rnd(), z = az + (bz - az) * f;
+      this.dust.emit(x + sgn() * 0.25, y, z + sgn() * 0.25, sgn() * 0.4, rnd() * 0.5, sgn() * 0.4, 0.45 + rnd() * 0.4, 0.35, 1.0 + rnd() * 0.6, 0.07, 0.04, 0.12, 0.65, 0.1, 2.0);
+      this.sparks.emit(x, y, z, sgn() * 0.6, sgn() * 0.6, sgn() * 0.6, 0.3 + rnd() * 0.3, 0.06, 0.0, 1.1, 0.35, 2.2, 1, 0, 1.5);
+    }
+  }
+  // fiapos de sombra que sobem da arma enquanto o golpe sombrio está pronto: chamar ~20 vezes por segundo
+  wisp(x, y, z) {
+    this.dust.emit(x + sgn() * 0.06, y, z + sgn() * 0.06, sgn() * 0.25, 0.5 + rnd() * 0.5, sgn() * 0.25, 0.5, 0.12, 0.5, 0.07, 0.04, 0.13, 0.6, -0.2, 1.5);
+    if (rnd() < 0.5) this.sparks.emit(x, y, z, sgn() * 0.4, 0.4 + rnd() * 0.6, sgn() * 0.4, 0.35, 0.05, 0.0, 1.0, 0.3, 2.0, 1, 0, 1.5);
+  }
   // ---- raio ----
   // raio de a até b; `big` = o raio do céu (mais grosso, mais longo e com galhos)
   lightning(ax, ay, az, bx, by, bz, big = false) {

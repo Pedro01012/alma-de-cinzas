@@ -53,17 +53,24 @@ export class Combat {
 
   _strike(att, t, m, base, dx, dz, d) {
     const P = PKT, il = 1 / (d || 1), nx = dx * il, nz = dz * il;
-    let mult = 1, crit = false, back = false;
+    let mult = 1, crit = false, back = false, shadow = false;
     if (att.team === 'player') {
       back = Math.sin(t.yaw) * nx + Math.cos(t.yaw) * nz > 0.35;                                      // o alvo olha para longe do atacante
       if (back) { mult = att.weaponId === 'adagas' ? 3 : 1.5; crit = true; }
       if (t.stunned) { mult = Math.max(mult, 2); crit = true; }                                        // inimigo aberto (aparado/atordoado)
+      if (att.shadowT > 0) {                                                                           // Passo da Morte: o 1º golpe depois do salto é sempre pelas costas e mais forte
+        mult = Math.max(mult, (att.weaponId === 'adagas' ? 3 : 1.5) * 1.5); crit = true; back = true; att.shadowT = 0; shadow = true;
+      }
     }
     P.dmg = base * m.dmg * mult; P.stagger = m.stagger; P.kind = 'phys'; P.from = att; P.m = m; P.crit = crit; P.back = back;
     P.guardBreak = m.stagger >= 3 || att.kind === 'bash'; P.pierceGuard = !!m.pierceGuard; P.nx = nx; P.nz = nz;
     P.x = t.pos.x - nx * t.radius * 0.8; P.y = t.pos.y + t.height * 0.62; P.z = t.pos.z - nz * t.radius * 0.8;
     const res = t.takeHit(P);
     this._feedback(att, t, res, P);
+    if (shadow) {                                                                                        // golpe sombrio: clarão e faíscas violeta com fumaça escura, e o alvo pisca em violeta
+      if (G.fx) G.fx.hit('sombra', P.x, P.y, P.z, nx, nz);
+      if (t.alive && t.rig) t.rig.flash(0.24, 0.07, 0.8, 0.14);
+    }
     return res;
   }
 

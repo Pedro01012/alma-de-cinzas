@@ -138,6 +138,7 @@ export class Player {
     if (this.hurtT > 0) this.hurtT -= dt;
     for (const id of ORDEM) if (this.cd[id] > 0) this.cd[id] -= dt;
     if (this.essFlash > 0) this.essFlash -= dt;
+    if (this.shadowT > 0) this.shadowT -= dt;
     this.bufCastT = c.cast ? T.buffer : Math.max(0, this.bufCastT - dt); if (c.cast) this.bufCast = c.cast; else if (this.bufCastT <= 0) this.bufCast = '';
     // trava de mira (Tab / botão do meio): primeiro o inimigo mais próximo dentro do cone da câmera, senão qualquer um bem perto
     if (c.lock) this.target = this.target ? null : this._pickTarget(camYaw);
@@ -288,6 +289,7 @@ export class Player {
     const pw = PODERES[id]; if (!pw || !this.powers[id] || this.cd[id] > 0 || this.state === 'dead') return false;
     if (this.ess < pw.custo) { this.essFlash = 0.5; return false; }
     this.ess -= pw.custo; this.cd[id] = pw.recarga;
+    if (pw.inv) this.graceT = Math.max(this.graceT, pw.inv);              // poderes de esquiva: invulnerável desde o começo do gesto
     const cm = castClip(pw, this.w);
     this.an.stopMove(); this.an.play(cm.c, 1); this.an.mspeed = 1;
     this.cm = cm; this.castId = id; this.casted = false; this.castTarget = this._castTarget();
@@ -306,6 +308,9 @@ export class Player {
     const f = 0.3 * T.walk * this.w.moveMul * this.waterK;                      // anda devagar enquanto lança
     this.wx = this.dirX * f * this.mag; this.wz = this.dirZ * f * this.mag; this.k = 9;
     if (this.casted && this.bufRoll > 0 && this.stam > 4) { an.stopMove(); this.cm = null; this._startRoll(); return; }      // depois de soltar o poder, dá para rolar
+    if (this.casted && cm.cancel && this.bufLight > 0 && this.stam > 0 && this.grounded && !this.w.ranged && this.w.lightC.length) {      // e, nos poderes de salto, dar o golpe na hora
+      an.stopMove(); this.cm = null; if (this._startAttack(this._lightKind())) this.bufLight = 0; else this.state = 'free';
+    }
   }
 
   // ---------------------------------------------------------------- dano recebido
@@ -369,7 +374,7 @@ export class Player {
     if (this.deadT >= T.respawnAfter) this.respawn();
   }
   respawn() {
-    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = '';
+    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = ''; this.shadowT = 0;
     for (const id of ORDEM) this.cd[id] = 0;
     this.state = 'free'; this.stT = 0; this.m = null; this.an.clearOvr(); this.an.stopMove();
     this.teleport(this.spawn.x, this.spawn.z, this.spawn.yaw);
