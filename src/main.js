@@ -14,6 +14,7 @@ import { Combat } from './combat.js';
 import { Powers } from './powers.js';
 import { Arrows } from './arrows.js';
 import { spawn as spawnEnemy } from './enemies/index.js';
+import { Eventos } from './logica/eventos.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -35,6 +36,7 @@ function findOpen(x, z, r, maxR) {
 }
 
 function boot() {
+  G.events = new Eventos();
   createRenderer(document.getElementById('app'));
   G.scene = new THREE.Scene();
   G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.15, 6000);

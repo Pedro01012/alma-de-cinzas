@@ -7,6 +7,17 @@ export const G = {
   enemies: [], npcs: [], pickups: [], interactables: [],
   // relógio
   time: 0, dt: 0, timeScale: 1, hitstop: 0, paused: false, frozen: false, mode: 'title', // title | play | cutscene | menu | ending | dev (câmera livre de testes)
+  // lógica do jogo (docs/superpowers/plans/2026-12-17-prologo-jogavel.md)
+  events: null,      // Eventos: barramento de avisos (src/logica/eventos.js)
+  prog: null,        // progresso do jogo salvo (null no campo de treino)
+  salvar: null,      // criarSalvar(backend)
+  interacao: null,   // pontos de interação [E]
+  palco: null,       // interface das cenas (fala, faixas, fade, cartões)
+  objetivo: null,    // objetivo atual
+  lanterna: null,    // Lanterna (aponta o caminho)
+  jogo: null,        // fluxo do jogo: novo, continuar, voltar ao título
+  chefe: null,       // chefe em luta (barra de vida)
+  reino: 'valdoria', // reino atual (id)
   // progresso
   save: null,
   flags: {},

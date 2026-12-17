@@ -9,7 +9,9 @@
     "serve": "node tools/serve.mjs",
     "start": "electron .",
     "dev": "node tools/build.mjs && electron . --dev --janela",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "verifica": "node tools/verifica.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
