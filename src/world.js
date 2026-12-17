@@ -215,9 +215,11 @@ export class World {
     mesh.position.set(ch.x0, 0, ch.z0);
     mesh.receiveShadow = true; mesh.castShadow = size <= 64;
     ch.mesh = mesh; this.group.add(mesh); ch.built = true;
+    if(mn<def.waterLevel) this.water.registrar(ch,pos,nv,step);
     this.water.margem(ch,pos,idx,N*N*6);
   }
   disposeChunk(ch) {
+    this.water.remover(ch);
     if (ch.margem) { ch.margem.geometry.dispose(); ch.margem = null; }
     if (ch.mesh) { this.group.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
     this.flora.dispose(ch);

@@ -43,7 +43,15 @@ for(const ch of mundo.chunks.values()) if(ch.margem) {
   margens++;
   ch.margem.geometry.addEventListener('dispose',()=>liberadas++);
 }
+assert(mundo.water.mesh.isReflector && mundo.water.trechos.length>0);
 mundo.dispose();
+assert.equal(mundo.water.trechos.length,0);
+for(const qualidade of ['baixo','medio','ultra']) {
+  G.settings.quality=qualidade;
+  const outro=new World(valdoria);
+  assert.equal(!!outro.water.mesh.isReflector,qualidade==='ultra');
+  outro.dispose();
+}
 assert(margens>0 && liberadas===margens);
 assert.equal(mundo.colliders.size,0);
 console.log('Farol, estrada, 18 m de caminhada até o fim do cais e descarte de',margens,'margens conferidos.');

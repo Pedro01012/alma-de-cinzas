@@ -85,6 +85,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Reflexos da cena no rio e no mar nos presets alto e ultra, com ondulação e recorte na linha da água.
 - [x] Copas, arbustos, jardins e relva com folhas geradas localmente e vento. Lote por trecho, com versão leve no baixo.
 - [x] Estrada de Vale-Claro até o Farol, costão elevado, calçamento, trilhas de cascalho, copas, relva e flores do campo.
 - [x] Revestimentos de pedra, cal, tecido, telhas e madeira, vitrais, hera, mansardas e jardins. Mantidos os dois lotes de geometria de Vale-Claro por chunk.
