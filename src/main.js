@@ -19,6 +19,7 @@ import { criarSalvar } from './logica/salvar.js';
 import { escolherBackend } from './logica/backend.js';
 import { Palco } from './interface/palco.js';
 import { Diretor } from './logica/diretor.js';
+import { criarModelo } from './modelos/index.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -160,6 +161,7 @@ function boot() {
     start() { start(false); return snap(); },                    // entra no jogo sem travar o mouse
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
+    criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena
     freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
     snap,
     // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })
