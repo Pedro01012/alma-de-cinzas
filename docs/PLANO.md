@@ -70,6 +70,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 > Desde 2026-12-17 (§2): a **lógica** de todas as trilhas é do Claude; o **visual** (modelos, construções, reinos, texturas, visual da interface) é do GPT. As trilhas abaixo continuam valendo como lista do que falta.
 
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
+- [x] Lobo cinzento articulado no catálogo de modelos, com mordida, uivo e apoio das patas. Falta ligá-lo à IA.
 - [x] **Folha de contato** (`game/sheet.html` + `src/sheet.js`, usada com `tools/shot.mjs`; ver `docs/ARQUITETURA.md` §8): cavaleiro + 6 armas + andar/correr/golpes/rolagem/morte **vistos e corrigidos** (frisos dourados, morte que levantava, rolagem atravessando o chão, IK da mão esquerda). **Falta** passar pelos outros 21 kits e pelo arco.
 - [ ] Reescrever o trecho confuso de `locomotion()` (abdução lateral das pernas) depois de ver o resultado.
 - [x] `player.js`: andar/correr/esquivar/pular, colisão com `world.resolve`, estamina, vida, essência; ligar `Animator` e `Rig` (visto em jogo, 2026-12-16; contrato em `docs/ARQUITETURA.md` §7.1). **Falta** golpe de arco/flechas (M2), essência e poderes, interação (`E`).
