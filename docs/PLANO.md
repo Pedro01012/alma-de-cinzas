@@ -6,9 +6,10 @@
 
 ## 1. Onde estamos (sem enfeite)
 
-**Hoje o jogo é uma luta de teste, ainda não um jogo completo.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
+**Já há uma luta de teste e uma travessia entre dois reinos.** Ao abrir aparece a tela de título (o cavaleiro numa clareira de Valdoria, câmera orbitando); com um clique
 você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas, golpeia (leves em combo, pesados com carga, golpe de corrida, pancada de escudo), bloqueia, **apara**, trava a mira, usa **cinco poderes** (`Q` fogo, `R` gelo, `F` raio, `C` Passo da Morte, `V` Luz) e atira **flechas** com o Arco de Luar (botão direito mira, esquerdo segurado puxa a corda);
 a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no máximo 2 atacam por vez), erguem o escudo, cambaleiam, morrem — e matam você: o jogador renasce e eles voltam para casa.
+Com M você abre a carta e pode escolher **Guiar até o portal**. No Círculo de Pedras, use E para entrar em Feéria. Siga os cristais até o salgueiro-catedral ou volte pelo arco.
 **Ainda faltam o arqueiro, os outros inimigos e chefes, história, interface completa, disparos de áudio pelos eventos e save.** A base técnica:
 
 | Área | Estado | Observação |
@@ -31,11 +32,11 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Poderes (fogo, gelo, raio, sombra, luz) e estados alterados | ✅ | `src/powers.js`, `src/proj.js`, `src/status.js` — **os 5 vistos em jogo** contra o Soldado da Legião (números e capturas: dano, congelar/estilhaçar, raio em cadeia e na água, salto às costas, cura e Medo); **gamepad (`LB` + botões) nunca testado**; sem inimigo morto-vivo para a Luz ferir (testado com `cfg.tags` injetado) |
 | Arco e flechas (mira, tensão, disparo, perfuração, flechas cravadas) | ✅ | `src/arrows.js`, `Combat.arrow`, `weapons.js` — **visto em jogo** (mirar, meia tensão e tensão total com o anel dourado, soltar, rastro, impacto, flecha cravada) e por números (26 no peito, ×1,5 na cabeça, perfura 26 → 19,5, a guarda bloqueia); **gamepad (`LT`/`RT`/`RB`) nunca testado**; ainda **nenhum inimigo atira** |
 | Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
-| Feéria | 🟡 | Travessia de ida e volta pelo Círculo de Pedras, terreno, lagos, atmosfera violeta e floresta. Faltam encontros e história. |
+| Feéria — cenário inicial e portal | ✅ | Círculo de Pedras, lagos, floresta violeta e Trono de Prata vistos no jogo. Faltam a Névoa do Esquecimento, os encontros e a história. |
 | Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | ainda sem cenários |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
 | Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Música no primeiro clique. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium. Falta ligar os efeitos ao combate. |
-| Mapa de Valdoria | ✅ | Tecla M. Sete lugares com descoberta por proximidade e distâncias em linha reta. Só nesta sessão. |
+| Mapa e bússola | ✅ | Tecla M. Sete lugares em Valdoria e dois em Feéria. Descoberta por proximidade e guia opcional para o portal, durante a sessão. |
 | Menus completos e save | ⬜ | |
 | Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
 
@@ -117,6 +118,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
+- [x] Bússola no HUD, guia opcional para os portais e mapa de Feéria com trilha, relevo, lagos e descobertas separadas.
 - [x] Mapa de Valdoria com descoberta gradual, sete locais, zoom, arraste e distâncias durante a partida. Teclado e mouse verificados offline.
 - [x] Contrato dos efeitos de áudio alinhado ao recado M2b. Os disparos de combate ficam com a Trilha A.
 - [x] Fontes embutidas (offline) em `game/fonts/` com licenças OFL. Cinzel nos títulos e Cormorant Garamond no texto, conferidas em captura local com `tools/shot.mjs` (texto de teste, sem HUD).

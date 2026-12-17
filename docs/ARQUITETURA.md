@@ -114,7 +114,7 @@ O teste `node tools/teste-vale.mjs` verifica os dois níveis de detalhe, as saí
 
 `src/portais.js` consulta a entrada antes da simulação. Pressione E a menos de 4,5 m do Círculo de Pedras (−830, 150) ou do arco de retorno (0, 104). O controle usa X sem LB. A transição escurece a tela, retira os habitantes da cena e da lista de alvos, limpa projéteis, descarta o mundo anterior e espera as texturas do novo reino. O jogador mantém os atributos e a arma. Os soldados voltam com o próprio estado na mesma sessão. O ponto de renascimento de Valdoria é restaurado no retorno.
 
-A atmosfera de Feéria é fixa e o tema é `feeria`. O mapa M continua exclusivo de Valdoria. Para testar as duas direções a partir do build local, execute `node tools/teste-portais.mjs`.
+A atmosfera de Feéria é fixa e o tema é `feeria`. M abre a carta do reino atual. Para testar as duas direções a partir do build local, execute `node tools/teste-portais.mjs`.
 
 ## 6. Personagens **[escrito; o cavaleiro, as 6 armas e as animações já foram vistas na folha de contato — os outros 21 kits não]**
 
@@ -284,14 +284,16 @@ Cinco poderes gastam **Essência** (`player.ess`; só se recarrega acertando: +4
 **Efeitos dos poderes** (`fx.js`): fogo `flame`, `fireball`, `explode`; gelo `crystals` (fileiras de cristais que brotam do chão: `crystals.add(...)`), `frost`, `iceMist`, `iceShell`/`releaseShell` (casca translúcida no corpo congelado), `shatter`; raio `lightning(a, b, grande)` (fitas serrilhadas
 sempre viradas para a câmera, com brilho azul e miolo branco), `zap`; sombra `shadowPuff`, `shadowTrail`, `wisp`; luz `holyPulse`, `heal`, `dazzle`; e `charge` (faíscas no gesto). Todos usam as piscinas de §7.2.
 
-## 7.4 Mapa de Valdoria
+## 7.4 Mapas de Valdoria e Feéria
 
-`G.mapa.atualizar(inp, dt)` vem logo depois de `inp.poll()`. Durante a exploração, `M` abre a carta, pausa a ação com `G.paused` e solta o mouse. `M`, `Esc` ou o botão de retorno fecham a carta. O jogo só pede a captura de volta se estava ativa. O modo livre e o início de jogo também fecham a carta. O mapa não abre sobre o menu de pausa nem na tela de morte.
+`G.mapa.atualizar(inp, dt)` é chamado após a leitura da entrada e a consulta dos portais. Durante a exploração, `M` abre a carta, pausa a ação com `G.paused` e solta o mouse. `M`, `Esc` ou o botão de retorno fecham a carta. O jogo só pede a captura de volta se estava ativa. O modo livre e o início de jogo também fecham a carta. O mapa não abre sobre o menu de pausa nem na tela de morte.
 
-A carta usa X para leste e −Z para norte. A escala é em pixels lógicos por metro. `src/cartografia.js` desenha o papel uma vez com os dados de Valdoria. A máscara de exploração e `G.mapa.visitas` vivem na memória. Ao implementar o save, use identificadores estáveis em vez dos índices da lista. Os botões de lugar aproximam a vista sem mover o personagem.
+A carta usa X para leste e −Z para norte. A escala é em pixels lógicos por metro. `src/cartografia.js` desenha cada carta uma vez com o relevo e os caminhos do reino. A carta de Feéria interpola as margens dos lagos e segue o eixo das lanternas. A máscara de exploração e `G.mapa.visitas` vivem na memória. Ao implementar o save, use identificadores estáveis em vez dos índices da lista. Os botões de lugar aproximam a vista sem mover o personagem.
 
 - Mouse para arrastar, roda para ampliar e clique duplo para aproximar. Setas, `+`, `-` e `Home` também controlam a carta.
-- Controle previsto com View, analógico esquerdo, LB/RB, Y e B. Falta verificar em hardware.
+- **Guiar até o portal** marca o destino na carta e na bússola. A distância é em linha reta. Para interromper a orientação, selecione **Remover guia**. Cada reino guarda a própria seleção na sessão.
+- `src/bussola.js` segue `G.camRig.yaw` e só redesenha quando muda o ângulo inteiro, o destino ou a distância em metros. O futuro HUD precisa manter o contêiner `#ui .hud` ou ajustar a montagem da bússola.
+- Controle previsto com View, analógico esquerdo, LB/RB, X para o guia, Y e B. Falta verificar em hardware.
 - Depois do build, `node tools/teste-mapa.mjs` usa Playwright sem rede. Verifica pausa, posição, descoberta, arraste, zoom, retomada do mouse e câmera livre.
 
 ## 8. Harness de desenvolvimento **[pronto]** (`src/main.js`)

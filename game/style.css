@@ -30,7 +30,7 @@ html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#eadfc6;
 #ui :is(h1,h2,h3,h4,h5,h6){font-family:"Cinzel",Georgia,serif}
 #ui :is(button,input,select,textarea){font-family:inherit}
 
-/* Mapa de Valdoria. A carta tem uma escala própria, independente do render 3D. */
+/* Mapas dos reinos. A carta tem uma escala própria, independente do render 3D. */
 #mapa:not([hidden]){position:fixed;inset:0;display:grid;grid-template-columns:clamp(252px,24vw,460px) minmax(0,1fr);
   user-select:none;background:#111b1b;color:#f8e8bf;z-index:10}
 #mapa aside{display:flex;flex-direction:column;padding:4vh 1.8vw;min-height:0;box-sizing:border-box;
@@ -81,3 +81,13 @@ html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#eadfc6;
   text-shadow: 0 2px 6px #070211;
   pointer-events: none;
 }
+
+#bussola {
+  position: absolute;
+  top: 1.5vh;
+  left: 50%;
+  width: min(60vw,500px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#mapa .acoes .guia { color: #b5f6fa; border-color: #64abae; }

@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Bússola e guia entre os dois reinos
+
+- M abre a carta do reino. **Guiar até o portal** aponta a direção na bússola e mostra os metros em linha reta. O guia e os lugares conhecidos sobrevivem à travessia na sessão. Ainda não há save em disco.
+- Vi o mapa de Feéria e a bússola em Vale-Claro com `tools/shot.mjs`. Os testes de mapa e portais passaram. No futuro HUD, manter `#ui .hud` para a bússola ou atualizar sua montagem.
+- Esta entrega inclui Valdoria e a primeira área de Feéria no mesmo histórico de `gpt/valdoria-pbr`. Aplicar uma única vez sobre `f6168fd`. Conferir no Electron local e em uma GPU real.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Trono de Prata
 
 - Para a futura luta com Aelindra, o centro do piso está em (0, −101), com raio livre testado de 9 m. O assento em (0, −113) tem colisor.

@@ -1,4 +1,5 @@
-// Carta de Valdoria em metros. Desenhada uma só vez, na primeira consulta.
+// Cartas dos reinos em metros. Desenhada uma só vez, na primeira consulta.
+import feeria, { eixo } from './realms/feeria.js';
 import valdoria, { height, zones, roadD, riverD, RIVER1, RIVER2, ROADS } from './realms/valdoria.js';
 import { mulberry32, noise2, clamp } from './util.js';
 
@@ -151,4 +152,79 @@ export function rosa(c,x,y,r) {
   c.font='bold 17px Cinzel'; c.textAlign='center';
   c.fillStyle=tinta; c.fillText('N',0,-57);
   c.restore();
+}
+
+// A carta de Feéria usa a mesma função de altura e o mesmo eixo das lanternas
+// do mundo. Uma curva de nível a cada seis metros marca as bordas altas.
+export function cartaFeeria() {
+  const tamanho=2*feeria.size, n=480, passo=tamanho/n, rng=mulberry32(88731);
+  const amostra=new OffscreenCanvas(n,n), tinta=amostra.getContext('2d');
+  const dados=tinta.createImageData(n,n), alturas=new Float32Array(n*n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)
+    alturas[j*n+i]=feeria.height((i+.5)*passo-feeria.size,(j+.5)*passo-feeria.size);
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++) {
+    const k=j*n+i,h=alturas[k],dx=alturas[i?k-1:k],dz=alturas[j?k-n:k];
+    const sombreado=clamp((h-dx+h-dz)*6,-51,29)+rng()*6;
+    const curva=h>0 && Math.floor(h/6)!==Math.floor(dx/6)?-18:0;
+    const d=sombreado+curva, t=clamp(h/76,0,1), borda=h<0&&h>-1.4?25:0;
+    const a=k*4;
+    dados.data[a]=h<0?55+d+borda:207-47*t+d;
+    dados.data[a+1]=h<0?115+d+borda:179-58*t+d;
+    dados.data[a+2]=h<0?144+d+borda:176-21*t+d;
+    dados.data[a+3]=255;
+  }
+  tinta.putImageData(dados,0,0);
+  const tela=new OffscreenCanvas(tamanho*2,tamanho*2), c=tela.getContext('2d');
+  c.scale(2,2); c.drawImage(amostra,0,0,tamanho,tamanho);
+  c.translate(feeria.size,feeria.size);
+  // Interpola o nível zero nas arestas da grade para desenhar uma margem contínua.
+  const orla=new Path2D();
+  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++) {
+    const k=j*n+i,x=(i+.5)*passo-feeria.size,z=(j+.5)*passo-feeria.size;
+    const a=alturas[k],b=alturas[k+1],d=alturas[k+n],e=alturas[k+n+1];
+    if(Math.min(a,b,d,e)>0 || Math.max(a,b,d,e)<=0)continue;
+    const pontos=[];
+    if((a>0)!==(b>0))pontos.push([x+passo*a/(a-b),z]);
+    if((b>0)!==(e>0))pontos.push([x+passo,z+passo*b/(b-e)]);
+    if((d>0)!==(e>0))pontos.push([x+passo*d/(d-e),z+passo]);
+    if((a>0)!==(d>0))pontos.push([x,z+passo*a/(a-d)]);
+    for(let m=0;m<pontos.length;m+=2) {
+      orla.moveTo(...pontos[m]); orla.lineTo(...pontos[m+1]);
+    }
+  }
+  c.lineCap='round';
+  c.strokeStyle='#f8d5b4'; c.lineWidth=1.7; c.stroke(orla);
+  c.strokeStyle='#485873'; c.lineWidth=.65; c.stroke(orla);
+  for(let z=-395;z<=395;z+=13)for(let x=-396;x<=396;x+=14) {
+    const u=x+rng()*12,v=z+rng()*13,h=feeria.height(u,v);
+    if(h<-.92) {
+      if(rng()>.61)trilha(c,[[u-4,v],[u,v-.6],[u+3,v]],'#a8e4fc92',.61);
+    } else if(h>39) {
+      if(rng()>.95)montanha(c,u,v,13+rng()*19,rng);
+    } else if(h>1 && Math.hypot(u-eixo(v),Math.max(0,Math.abs(v)-104))>19 && rng()>.38) {
+      const r=2.3+rng()*2.7;
+      c.save(); c.translate(u,v); c.scale(r,r);
+      c.strokeStyle='#462c50'; c.lineWidth=.16;
+      c.beginPath();
+      c.moveTo(-1,-1.25); c.bezierCurveTo(-1.3,-1.56,-.85,-2.1,-.61,-2.03);
+      c.bezierCurveTo(-.43,-2.8,.55,-2.58,.63,-1.96);
+      c.bezierCurveTo(1.36,-1.92,1.35,-.68,.52,-.91);
+      c.bezierCurveTo(.17,-.65,-.47,-.77,-.55,-.91);
+      c.quadraticCurveTo(-1.06,-.82,-1,-1.25);
+      c.fillStyle=rng()>.55?'#754d7d':'#a56a91'; c.fill(); c.stroke();
+      trilha(c,[[-.43,-1.34],[0,-.74],[.44,-1.44]],'#4e3759',.13);
+      trilha(c,[[0,0],[0,-1.62]],'#4e3759',.18);
+      trilha(c,[[-.84,-1.68],[-.44,-1.86],[-.24,-2.25]],'#ffddbf',.15);
+      c.restore();
+    }
+  }
+  for(let i=-400;i<=400;i+=100) {
+    trilha(c,[[i,-420],[i,420]],'#5127512b',.68);
+    trilha(c,[[-420,i],[420,i]],'#5127512b',.68);
+  }
+  const caminho=[];
+  for(let z=-104;z<=104;z++)caminho.push([eixo(z),z]);
+  trilha(c,caminho,'#ffe1af',5.6);
+  c.setLineDash([3,2]); trilha(c,caminho,'#743d57',1.65); c.setLineDash([]);
+  return tela;
 }

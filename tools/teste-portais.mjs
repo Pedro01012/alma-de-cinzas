@@ -39,13 +39,31 @@ try {
       conferir(!G.portais.emCurso && !G.grade.uFade.value && G.portais.aviso.hidden,'Travessia pendente');
       conferir(jogador.grounded && jogador.hp===73 && jogador.weaponId===arma,'Perda de estado');
     }
+    const abrir=()=>{
+      run(.05,{keys:['KeyM']});
+      conferir(G.mapa.aberto && G.paused,'Mapa indisponível');
+    };
+    const fechar=()=>run(.05,{keys:['Escape']});
+    abrir();
+    G.mapa.guia.click();
+    conferir(G.mapa.folha.alvo.x===-830,'Guia do Círculo');
+    const folha=G.mapa.folha;
+    fechar();
     await atravessar(-830,150,'feeria');
+    abrir();
+    conferir(G.mapa.reino==='feeria'&&G.mapa.visitas.size===1&&!G.mapa.folha.alvo,'Mapa errado na chegada');
+    G.mapa.guia.click();
+    conferir(G.mapa.folha.alvo.z===104,'Guia do arco');
+    G.mapa.guia.click();
+    conferir(!G.mapa.folha.alvo,'Falha ao retirar a marca');
+    fechar();
     const nomes=[...G.world.pbr.nomes];
     conferir(G.light.cur===G.world.def.atmoFixed && !G.enemies.length && velhos.every(e=>!e.rig.root.parent),'Vazamento de Valdoria');
     conferir(jogador.spawn.z===97,'Renascimento fora de Feéria');
     run(.6,{keys:['KeyW']});
     conferir(jogador.pos.z<96,'Saída do arco bloqueada');
     await atravessar(0,104,'valdoria');
+    conferir(G.mapa.folha===folha && folha.visitas.size===2 && folha.alvo.x===-830,'Perda das descobertas');
     conferir(G.combat.ents===G.enemies && G.enemies.length===velhos.length &&
       velhos.every(e=>G.enemies.includes(e)&&e.rig.root.parent===G.scene),'Guarnição alterada');
     conferir(JSON.stringify(jogador.spawn)===origem && G.world.pbr.nomes.has('pedra_muro'),'Retorno incompleto');

@@ -1,10 +1,12 @@
-// O mapa é um menu de Valdoria. Só desenha ao abrir ou quando a vista muda.
+// O mapa guarda separadamente as descobertas de cada reino. Só desenha ao abrir ou quando a vista muda.
+import { Bussola } from './bussola.js';
 import { G } from './state.js';
 import { clamp } from './util.js';
 import { PLACES } from './realms/valdoria.js';
-import { pintarCarta, rosa, raio } from './cartografia.js';
+import { ARCO, TRONO } from './realms/feeria.js';
+import { pintarCarta, cartaFeeria, rosa } from './cartografia.js';
 
-const locais=[
+const valdoria=[
   ['Vale-Claro',PLACES.valeClaro,80,'vila'],
   ['Moinho Parado',{x:-67,z:643},39,'moinho'],
   ['Ponte',{x:-60+48*30/140,z:472},76,'ponte'],
@@ -13,7 +15,14 @@ const locais=[
   ['Círculo de Pedras',PLACES.circulo,70,'circulo'],
   ['Fortaleza de Cinzas',PLACES.fortaleza,117,'forte'],
 ];
+const atlas={
+  valdoria:{lugares:valdoria,pintar:pintarCarta,legenda:'Reino dos vivos'},
+  feeria:{lugares:[['Portal de Valdoria',ARCO,26,'arco'],['Trono de Prata',TRONO,41,'trono']],
+    pintar:cartaFeeria,legenda:'O crepúsculo que não termina'},
+};
 const desenhos={
+  arco:'M-8 9 V-1 A8 8 0 0 1 8 -1 V9 M-4 9 V-1 A4 4 0 0 1 4 -1 V9 M-10 9 H-2 M2 9 H10',
+  trono:'M-9 -6 L-4 -1 0 -10 4 -1 9 -6 7 5 -7 5 Z M-7 8 H7',
   vila:'M-10 1 L0 -9 10 1 M-7 -1 V8 H7 V-1 M-2 8 V2 H2 V8',
   forte:'M-9 8 V-6 H-6 V-3 H-3 V-8 H3 V-3 H6 V-6 H9 V8 Z M-2 8 V2 Q0 -1 2 2 V8',
   moinho:'M-5 9 L-3 -1 L3 -1 5 9 Z M-7 -9 L7 5 M-7 5 L7 -9 M-4 -8 L-6 -6 M4 -8 L6 -6',
@@ -29,24 +38,21 @@ const metros=n=>Math.round(n)+' m';
 export class Mapa {
   constructor() {
     this.aberto=false;
-    this.visitas=new Set();
-    this.nevoa=new OffscreenCanvas(520,520);
-    this.tinta=this.nevoa.getContext('2d');
-    this.tinta.fillStyle='#d7be946b'; this.tinta.fillRect(0,0,520,520);
-    this.tinta.globalCompositeOperation='destination-out';
-    this.xAnt=Infinity; this.zAnt=Infinity;
+    this.explorados=new Map();
+    this.bussola=new Bussola();
     this.el=document.createElement('section');
     this.el.id='mapa'; this.el.hidden=true;
-    this.el.setAttribute('aria-label','Mapa de Valdoria');
+
     this.el.innerHTML=`
       <aside>
         <div class="emblema">✦</div>
-        <h1>Valdoria</h1>
-        <p>Reino dos vivos</p>
+        <h1></h1><p></p>
         <div class="filete"></div>
         <h2>Locais descobertos <small></small></h2>
         <nav></nav>
-        <div class="acoes"><button class="centrar">Minha posição</button>
+        <div class="acoes">
+        <button class="guia"></button>
+        <button class="centrar">Minha posição</button>
         <button class="sair">Voltar ao jogo</button></div>
       </aside>
       <div class="carta">
@@ -54,10 +60,13 @@ export class Mapa {
         <footer></footer>
       </div>`;
     document.body.appendChild(this.el);
+    this.selecionar(G.world.def);
     this.tela=this.el.querySelector('canvas');
     this.ctx=this.tela.getContext('2d',{alpha:false});
     this.el.querySelector('.centrar').onclick=()=>this.centrar(G.player.pos);
     this.el.querySelector('.sair').onclick=()=>this.fechar();
+    this.guia=this.el.querySelector('.guia');
+    this.guia.onclick=()=>this.guiar();
     this.tela.onwheel=e=>{
       e.preventDefault(); e.stopPropagation();
       this.ampliar(1.25**-Math.sign(e.deltaY),e.offsetX,e.offsetY);
@@ -78,29 +87,71 @@ export class Mapa {
     this.tela.ondblclick=e=>this.ampliar(1.6,e.offsetX,e.offsetY);
     addEventListener('resize',()=>{if(this.aberto)this.dimensionar();});
   }
+  selecionar(def) {
+    this.reino=def.id;
+    const dados=atlas[def.id];
+    this.locais=dados.lugares;
+    this.raio=def.size;
+    let folha=this.explorados.get(def.id);
+    if(!folha) {
+      const nevoa=new OffscreenCanvas(520,520), tinta=nevoa.getContext('2d');
+      tinta.fillStyle=def.id==='feeria'?'#d7b4d86b':'#d7be946b';
+      tinta.fillRect(0,0,520,520);
+      tinta.globalCompositeOperation='destination-out';
+      folha={nevoa,tinta,visitas:new Set()};
+      this.explorados.set(def.id,folha);
+    }
+    this.folha=folha;
+    this.visitas=folha.visitas;
+    this.xAnt=this.zAnt=Infinity;
+    this.el.setAttribute('aria-label','Mapa de '+def.name);
+    this.el.querySelector('h1').textContent=def.name;
+    this.el.querySelector('p').textContent=dados.legenda;
+  }
   explorar(pos) {
+    const locais=this.locais,raio=this.raio;
     if(Math.abs(pos.x-this.xAnt)+Math.abs(pos.z-this.zAnt)<8) return;
     this.xAnt=pos.x; this.zAnt=pos.z;
     for(let i=0;i<locais.length;i++)
       if(distancia(locais[i][1],pos)<locais[i][2]) this.visitas.add(i);
-    const x=(pos.x+raio)/5, z=(pos.z+raio)/5, c=this.tinta;
+    const x=260*(1+pos.x/raio), z=260*(1+pos.z/raio), c=this.folha.tinta;
     const g=c.createRadialGradient(x,z,19,x,z,42);
     g.addColorStop(0,'#000'); g.addColorStop(1,'#0000');
     c.fillStyle=g; c.fillRect(x-42,z-42,84,84);
   }
+  atualizarGuia() {
+    this.guia.textContent=this.folha.alvo?'Remover guia':'Guiar até o portal';
+  }
+  guiar() {
+    const alvo=this.folha.alvo?null:(this.reino==='feeria'?ARCO:PLACES.circulo);
+    this.folha.alvo=alvo;
+    this.atualizarGuia();
+    if(alvo) {
+      // Enquadrar tanto o cavaleiro quanto o portal, mesmo em telas estreitas.
+      const p=G.player.pos;
+      this.x=(p.x+alvo.x)*.5; this.z=(p.z+alvo.z)*.5;
+      this.escala=clamp(Math.min((this.w-120)/(1+Math.abs(p.x-alvo.x)),
+        (this.h-128)/(1+Math.abs(p.z-alvo.z))),this.min,3.4*this.min);
+    }
+    G.audio.sfx('selecao');
+    this.desenhar();
+  }
   atualizar(inp,dt) {
-    if(G.mode!=='play' || G.world.def.id!=='valdoria') {
+    if(G.mode!=='play' || !atlas[G.world.id]) {
       if(this.aberto)this.fechar(false);
       return;
     }
+    if(this.reino!==G.world.id)this.selecionar(G.world.def);
     const alternar=inp.hit('KeyM')||inp.ghit('back');
     if(!this.aberto) {
       if(G.paused || G.player.dead) return;
       this.explorar(G.player.pos);
+      this.bussola.atualizar(G.camRig.yaw,G.player.pos,this.folha.alvo);
       if(alternar)this.abrir();
       return;
     }
     if(alternar || inp.hit('Escape') || inp.ghit('B')) return this.fechar();
+    if(inp.ghit('X'))this.guiar();
     if(inp.hit('Home') || inp.ghit('Y')) this.centrar(G.player.pos);
     if(inp.hit('Equal') || inp.ghit('RB'))this.ampliar(1.25);
     if(inp.hit('Minus') || inp.ghit('LB'))this.ampliar(.8);
@@ -118,7 +169,9 @@ export class Mapa {
     G.hud.showHud(false);
     G.audio.sfx('confirmar');
     this.el.hidden=false;
-    this.carta??=pintarCarta();
+    this.atualizarGuia();
+    const locais=this.locais;
+    this.folha.carta??=atlas[this.reino].pintar();
     const nav=this.el.querySelector('nav');
     nav.replaceChildren();
     this.el.querySelector('small').textContent=this.visitas.size+' / '+locais.length;
@@ -131,7 +184,7 @@ export class Mapa {
       nav.appendChild(botao);
     }
     this.el.querySelector('footer').innerHTML=G.input.lastDevice==='pad'?
-      '<span>Analógico esquerdo para mover</span><span>LB e RB para zoom</span><span>Y para centralizar</span><span>B para voltar</span>':
+      '<span>Analógico esquerdo para mover</span><span>LB e RB para zoom</span><span>X para guiar</span><span>Y para centralizar</span><span>B para voltar</span>':
       '<span>Arraste para mover</span><span>Roda do mouse para ampliar</span><span>M ou Esc para voltar</span>';
     this.x=G.player.pos.x; this.z=G.player.pos.z;
     this.dimensionar();
@@ -150,8 +203,8 @@ export class Mapa {
     this.w=this.tela.clientWidth; this.h=this.tela.clientHeight;
     this.tela.width=Math.round(this.w*d); this.tela.height=Math.round(this.h*d);
     this.ctx.setTransform(d,0,0,d,0,0);
-    this.min=Math.min(this.w,this.h)/(2*raio);
-    this.escala=Math.max(this.w/2320,this.min*1.3);
+    this.min=Math.min(this.w,this.h)/(2*this.raio);
+    this.escala=Math.max(this.w/(this.raio*1.8),this.min*(this.reino==='feeria'?2.25:1.3));
     this.desenhar();
   }
   centrar(pos) {
@@ -171,13 +224,14 @@ export class Mapa {
     this.pendente=requestAnimationFrame(()=>{this.pendente=0;if(this.aberto)this.desenhar();});
   }
   desenhar() {
+    const locais=this.locais,raio=this.raio;
     const c=this.ctx, s=this.escala, w=this.w,h=this.h;
     const a=Math.max(0,raio-w/(2*s)),b=Math.max(0,raio-h/(2*s));
     this.x=clamp(this.x,-a,a); this.z=clamp(this.z,-b,b);
     const u=w/2-this.x*s,v=h/2-this.z*s, r=raio*s;
     c.fillStyle='#242d2a'; c.fillRect(0,0,w,h);
-    c.drawImage(this.carta,u-r,v-r,2*r,2*r);
-    c.drawImage(this.nevoa,u-r,v-r,2*r,2*r);
+    c.drawImage(this.folha.carta,u-r,v-r,2*r,2*r);
+    c.drawImage(this.folha.nevoa,u-r,v-r,2*r,2*r);
     const vinheta=c.createRadialGradient(w/2,h/2,.28*h,w/2,h/2,Math.hypot(w,h)*.5);
     vinheta.addColorStop(0,'#331b0900'); vinheta.addColorStop(1,'#2b160944');
     c.fillStyle=vinheta; c.fillRect(0,0,w,h);
@@ -206,7 +260,7 @@ export class Mapa {
       if(!junto) {
         c.save();
         // A vila e o moinho ficam a 58 m um do outro. Evita sobrepor os selos na vista geral.
-        if(i<=1&&this.visitas.has(1-i)) {
+        if(this.reino==='valdoria'&&i<=1&&this.visitas.has(1-i)) {
           const k=clamp(s*1.57,.43,1);
           c.scale(k,k);
         }
@@ -224,6 +278,14 @@ export class Mapa {
       const desvio=junto&&Math.abs(y-pz)<26?(inverter?Math.min(0,px-x):Math.max(0,px-x)):0;
       const tx=(inverter?-1:1)*24+desvio;
       c.strokeText(nome,tx,0); c.fillText(nome,tx,0); c.restore();
+    }
+    const alvo=this.folha.alvo;
+    if(alvo) {
+      const ax=u+alvo.x*s,az=v+alvo.z*s;
+      c.save(); c.translate(ax,az); c.rotate(Math.PI/4);
+      c.fillStyle='#242d49'; c.strokeStyle='#9bf9fe'; c.lineWidth=2;
+      c.fillRect(-8,-8,16,16); c.strokeRect(-8,-8,16,16);
+      c.fillStyle='#a6ffff'; c.fillRect(-3,-3,6,6); c.restore();
     }
     c.save(); c.translate(px,pz); c.rotate(Math.PI-G.player.yaw);
     c.shadowBlur=7; c.shadowColor='#381f14';
