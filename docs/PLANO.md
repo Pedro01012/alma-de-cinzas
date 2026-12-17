@@ -143,7 +143,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - Dificuldade padrão e se haverá modo "história" mais fácil.
 - Tom do final principal (hoje: "A Travessia", agridoce).
 - Se o jogo terá vozes (hoje: só texto + sons procedurais).
-- Por onde a lógica começa (2026-12-17). Proposta do Claude: primeiro os **inimigos** (arqueiro, bruto, capitão, lobo, esqueleto) e os **chefes** a partir de Gorthak, que sempre foram da parte do Claude, enquanto o GPT manda o que já fez; depois o **esqueleto do jogo com o prólogo jogável** (salvar/continuar, cenas e diálogos, missões e Lanterna, Velas, Marca da Morte, Cinzas, elixires), aproveitando o que o GPT já tiver. A outra opção é começar pelo prólogo jogável.
+- ~~Por onde a lógica começa~~ — **decidido em 2026-12-17: prólogo primeiro.** O Claude faz o esqueleto do jogo com o prólogo jogável (salvar/continuar, cenas e diálogos, objetivo e Lanterna, Velas, Marca da Morte, Cinzas, elixires, eventos); desenho em `docs/superpowers/specs/2026-12-17-prologo-jogavel-design.md`, aguardando aprovação. Depois vêm os inimigos (arqueiro, bruto, capitão, lobo, esqueleto) e os chefes.
 
 ## 9. Próximos passos imediatos (nesta ordem)
 
