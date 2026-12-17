@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  aldren:{cam:[-80.75,712.48,1.16,-80,707,1.12],fov:40,sol:2.54,heroi:[-80.33,708.07,.23]},
+  cervo:{cam:[-79.8,717.95,1.26,-80,699,1.97],fov:44,sol:2.48,heroi:[-79.47,713.02,3.3]},
+  capela:{cam:[-79.7,697.7,1.43,-84,684,4.85],fov:59,sol:2.63},
   praca:{cam:[-79.2,719,1.62,-80,699,3.58],fov:54,sol:2.47,heroi:[-79,713,Math.PI]},
   veu:{cam:[-3,87.5,1.83,0,104,3.19],fov:54,feeria:true,heroi:[-1.9,93.6,-.1]},
   trono:{cam:[-.5,-82.2,1.68,0,-114,6.8],fov:58,feeria:true,heroi:[.4,-88.6,Math.PI]},

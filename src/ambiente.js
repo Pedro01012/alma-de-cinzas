@@ -2,6 +2,7 @@
 // O custo das luzes dinâmicas depende do preset, não da quantidade de janelas.
 import * as T from 'three';
 import { G } from './state.js';
+import { vestirCavaleiro } from './modelos/cavaleiro.js';
 import { smooth } from './util.js';
 
 const VERT=`
@@ -85,6 +86,10 @@ export class Ambiente {
     }
   }
   atualizar(dt,cam) {
+    if(this.cavaleiro!==G.player?.rig){
+      this.cavaleiro=G.player?.rig;
+      vestirCavaleiro(this.cavaleiro,G.settings.quality);
+    }
     const u=this.mat.uniforms;
     u.relogio.value+=dt;
     u.altura.value=G.renderer?.getDrawingBufferSize(this.res).y || 720;
