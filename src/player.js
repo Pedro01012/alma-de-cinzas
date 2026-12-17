@@ -8,7 +8,7 @@ import { clamp, damp, dampAngle, angDiff } from './util.js';
 import { Rig } from './rig.js';
 import { Animator, rollAnim, deathAnim, staggerAnim } from './anim.js';
 import { stepBody } from './body.js';
-import { getWeapon, equip } from './weapons.js';
+import { getWeapon, equip, poseBow, bowPose } from './weapons.js';
 import { PODERES, ORDEM, castClip } from './powers.js';
 
 export const ARMAS = ['espada', 'montante', 'lanca', 'adagas', 'martelo', 'arco'];
@@ -22,7 +22,9 @@ export const T = {
   heavyHold: 0.18, comboGap: 0.55, buffer: 0.4, chargeMax: 1.2,
   hpMax: 100, essMax: 100, respawnAfter: 3.6,
   parryWindow: 0.2, grace: 0.3, hurtDur: 0.5, essPerHit: 4,
+  draw: 0.75, nock: 0.32, quick: 0.26, quickPower: 0.4, minPower: 0.25, arrowStam: 6, aimYaw: 0.5,      // arco: tensão total (s), tempo de encaixar a próxima flecha, tiro rápido, flecha fraca, estamina por flecha, giro do corpo ao mirar (rad)
 };
+const _pt = new THREE.Vector3();
 
 // controles lidos a cada quadro (objeto reaproveitado)
 const C = { mx: 0, my: 0, sprint: false, jump: false, roll: false, block: false, atkHeld: false, lightTap: false, heavyStart: false, swap: -1, swapDir: 0, lock: false, cast: '' };
@@ -35,7 +37,7 @@ export class Player {
     this.rig = new Rig('knight'); this.rig.root.name = 'jogador'; G.scene.add(this.rig.root);
     this.team = 'player'; this.radius = T.radius; this.height = 1.85;      // contrato de entidade (docs/ARQUITETURA.md §9)
     if (this.rig.cape) this.rig.cape.ground = (x, z) => G.world.height(x, z);        // a capa repousa no chão quando o cavaleiro cai
-    this.an = new Animator(this.rig);
+    this.an = new Animator(this.rig); this.an.extra = (P) => this._bowPose(P);        // o arco ajusta o braço da corda e a inclinação da mira depois das outras camadas
     this.rollC = rollAnim(); this.deathC = deathAnim('fall'); this.staggerC = staggerAnim();
     // recursos
     this.maxHp = T.hpMax; this.hp = this.maxHp; this.maxStam = T.stamMax; this.stam = this.maxStam; this.maxEss = T.essMax; this.ess = this.maxEss;
@@ -53,6 +55,7 @@ export class Player {
     // poderes (powers.js): liberados, recargas (s), gesto em curso, alvo do poder, entrada guardada
     this.powers = {}; this.cd = {}; for (const id of ORDEM) { this.powers[id] = true; this.cd[id] = 0; }      // por ora todos liberados; na história cada um vem de um chefe
     this.cm = null; this.castId = ''; this.casted = false; this.castTarget = null; this.bufCast = ''; this.bufCastT = 0; this.essFlash = 0; this.camYaw = 0; this.shadowT = 0; this.healLeft = 0; this.healRate = 0; this.healFx = 0;
+    this.drawing = false; this.quick = false; this.drawT = 0; this.nockT = 0; this.drawK = 0; this.shootK = 0; this.aimPit = 0; this.aimFull = false;      // arco: tensionando (tiro rápido?), tempo de tensão, tempo até encaixar outra flecha, tensão 0..1 (visual), coice, inclinação da mira
     this.weapons = ARMAS.slice(); this.weaponId = ''; this.w = null;
     this.setWeapon('espada');
     this.teleport(spawn.x, spawn.z, this.yaw);
@@ -69,7 +72,7 @@ export class Player {
     this.an.setReady(this.w.ready, this.w.readyMask);
     this.an.grip = this.rig.equipped.grip2 ? 1 : 0;       // a mão esquerda já aparece no cabo, sem "puxar" ao trocar
     this.an.stopMove(); this.an.setHold(null, 0); this.an.holdW = 0;
-    this.m = null; this.kind = ''; this.combo = 0; this.comboT = 0; this.charging = false;
+    this.m = null; this.kind = ''; this.combo = 0; this.comboT = 0; this.charging = false; this._bowOff();
     if (this.state === 'attack') this.state = 'free';
   }
   _pickTarget(camYaw) {
@@ -176,16 +179,17 @@ export class Player {
     const guardWas = this.guard;
     this.guard = !!hold && c.block && g && !this.exhausted && !w.ranged;
     if (this.guard) this.guardT = guardWas ? this.guardT + dt : 0; else this.guardT = 99;
-    this.aiming = !!w.ranged && c.block && g;
+    this.aiming = !!w.ranged && (c.block || (this.drawing && this.quick)) && g;
     this.sprinting = c.sprint && this.moving && g && !this.guard && !this.aiming && this.stam > 0 && !this.exhausted;
     let sp = (this.sprinting ? T.sprint : T.walk) * w.moveMul * this.waterK;
     if (this.guard || this.aiming) sp *= 0.55;
     this.wx = this.dirX * sp * this.mag; this.wz = this.dirZ * sp * this.mag;
     this.k = g ? (this.moving ? T.accel : T.decel) : T.air;
     // para onde o corpo olha: guarda/mira → para onde a câmera olha; senão → para onde anda
-    if (this.guard || this.aiming) this.yaw = dampAngle(this.yaw, camYaw, T.turn, dt);
+    if (this.guard || this.aiming) this.yaw = dampAngle(this.yaw, w.ranged ? camYaw - T.aimYaw : camYaw, T.turn, dt);      // com o arco o corpo fica de lado: o ombro esquerdo (e o arco) aponta para a câmera
     else if (this.target && !this.sprinting) this.yaw = dampAngle(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z), T.turn, dt);
     else if (this.moving && g) this.yaw = dampAngle(this.yaw, Math.atan2(this.dirX, this.dirZ), T.turn, dt);
+    if (w.ranged) this._bow(dt, c);
     // ações
     if (g && this.bufRoll > 0 && this.stam > 4) { this._startRoll(); return; }
     if (g && this.bufCast) { const id = this.bufCast; this.bufCast = ''; this.bufCastT = 0; if (this._startCast(id)) return; }
@@ -194,7 +198,6 @@ export class Player {
       if (this.bufLight > 0 && !w.ranged) { if (this._startAttack(this._lightKind())) { this.bufLight = 0; return; } }
       if (c.heavyStart && w.heavyC) { if (this._startAttack('heavy')) return; }
     }
-    // o toque no botão com o arco não faz nada por enquanto — as flechas entram no M2
   }
   _lightKind() {
     const w = this.w;
@@ -209,7 +212,7 @@ export class Player {
     // direção da rolagem: a da entrada; sem entrada, para onde olha
     this.rollYaw = this.moving ? Math.atan2(this.dirX, this.dirZ) : this.yaw;
     this.yaw = this.rollYaw; this.state = 'roll'; this.stT = 0; this.bufRoll = 0; this.bufLight = 0;
-    this.an.stopMove(); this.m = null; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false;
+    this.an.stopMove(); this.m = null; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false; this._bowOff();
     this.an.playOvr(this.rollC, 1, false);
   }
   _roll(dt) {
@@ -279,6 +282,42 @@ export class Player {
     this.state = 'free'; this.m = null; this.charging = false; this.an.mspeed = 1;
   }
 
+  // ---------------------------------------------------------------- arco (arrows.js)
+  // Mira (botão direito / LT) + segurar o botão esquerdo (RT) tensiona a corda; soltar dispara. Toque no botão esquerdo sem mirar = tiro rápido (fraco).
+  // Largar a mira no meio da tensão relaxa a corda sem atirar. Dano e velocidade crescem com a tensão; a tensão total (`aimFull`) perfura.
+  _bow(dt, c) {
+    if (this.nockT > 0) this.nockT -= dt;
+    const want = c.block && this.grounded;
+    if (want) this.bufLight = 0;                                                       // com a mira levantada o botão esquerdo tensiona/solta; o toque não vira tiro rápido
+    if (!this.drawing) {
+      if (this.nockT <= 0 && this.stam > 0 && this.grounded) {
+        if (want && c.atkHeld) { this.drawing = true; this.quick = false; this.drawT = 0; }
+        else if (this.bufLight > 0) { this.bufLight = 0; this.drawing = true; this.quick = true; this.drawT = 0; }
+      }
+    } else {
+      this.drawT += dt;
+      if (this.quick) { if (this.drawT >= T.quick) this._shoot(); }
+      else if (!want) this._bowOff();
+      else if (!c.atkHeld) this._shoot();
+    }
+    this.aimFull = this.drawing && !this.quick && this.drawT >= T.draw;
+    let pit = 0;                                                                       // inclinação da mira: os braços acompanham a altura para onde a flecha vai
+    if (this.aiming && G.arrows && G.combat) {
+      const t = this.target; if (t && t.alive) t.chest(_pt); else G.arrows.aimPoint(this, _pt);
+      pit = clamp(Math.atan2(_pt.y - (this.pos.y + 1.35), Math.hypot(_pt.x - this.pos.x, _pt.z - this.pos.z)), -0.9, 0.9);
+    }
+    this.aimPit = damp(this.aimPit, pit, 12, dt);
+  }
+  _shoot() {
+    const k = this.quick ? T.quickPower : clamp(this.drawT / T.draw, 0, 1), power = Math.max(T.minPower, k), full = !this.quick && this.drawT >= T.draw;
+    this.drawing = false; this.quick = false; this.drawT = 0; this.aimFull = false; this.nockT = T.nock; this.shootK = 1;
+    this.stam = Math.max(0, this.stam - T.arrowStam); this.stamT = Math.max(this.stamT, T.stamDelay * 0.7);
+    if (G.arrows) G.arrows.fireFromPlayer(this, power, full);
+    if (G.camRig) G.camRig.shake(0.05 + 0.1 * power);
+  }
+  _bowOff() { this.drawing = false; this.quick = false; this.drawT = 0; this.aimFull = false; }
+  _bowPose(P) { const w = this.w; if (w.ranged) bowPose(P, w, this.an.holdW, this.drawK, this.aimPit, this.shootK); }      // braço da corda, inclinação da mira e coice (weapons.js)
+
   // ---------------------------------------------------------------- poderes (powers.js)
   // alvo de um poder: o inimigo travado ou, sem trava, o mais perto do centro da câmera (até 26 m)
   _castTarget() {
@@ -294,7 +333,7 @@ export class Player {
     const cm = castClip(pw, this.w);
     this.an.stopMove(); this.an.play(cm.c, 1); this.an.mspeed = 1;
     this.cm = cm; this.castId = id; this.casted = false; this.castTarget = this._castTarget();
-    this.state = 'cast'; this.stT = 0; this.m = null; this.kind = ''; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false; this.combo = 0; this.comboT = 0; this.bufLight = 0;
+    this.state = 'cast'; this.stT = 0; this.m = null; this.kind = ''; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false; this.combo = 0; this.comboT = 0; this.bufLight = 0; this._bowOff();
     return true;
   }
   _cast(dt, c) {
@@ -324,7 +363,7 @@ export class Player {
     if (this.guard && blk && blk.arc > 0 && !P.pierceGuard && Math.abs(angDiff(this.yaw, toAtt)) <= blk.arc / 2) {
       if (this.guardT <= T.parryWindow) {                                       // aparar: sem dano, o atacante fica aberto
         this.stam = Math.min(this.maxStam, this.stam + 6); this.graceT = 0.25;
-        if (att.stun) att.stun(1.3 + 0.2 * P.stagger);
+        if (att.stun && !P.proj) att.stun(1.3 + 0.2 * P.stagger);              // (flecha aparada não atordoa o arqueiro, que está longe)
         this.an.hit(angDiff(this.yaw, toAtt), 0.25); this.vel.x -= Math.sin(toAtt) * 2.2; this.vel.z -= Math.cos(toAtt) * 2.2;
         return 3;
       }
@@ -347,7 +386,7 @@ export class Player {
   }
   // golpe forte sem guarda: interrompe tudo por um instante (dá para cancelar com rolagem no fim)
   _stagger() {
-    this.state = 'hurt'; this.stT = 0; this.m = null; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false;
+    this.state = 'hurt'; this.stT = 0; this.m = null; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false; this._bowOff();
     this.an.stopMove(); this.an.mspeed = 1; this.an.playOvr(this.staggerC, 1, false);
   }
   _hurt(dt) {
@@ -378,7 +417,7 @@ export class Player {
     return true;
   }
   die() {
-    this.state = 'dead'; this.deadT = 0; this.target = null; this.guard = false; this.aiming = false; this.charging = false; this.m = null; this.graceT = 0; this.healLeft = 0;
+    this.state = 'dead'; this.deadT = 0; this.target = null; this.guard = false; this.aiming = false; this.charging = false; this.m = null; this.graceT = 0; this.healLeft = 0; this._bowOff();
     this.an.stopMove(); this.an.playOvr(this.deathC, 1, true);
     this.vel.x *= 0.4; this.vel.z *= 0.4;
   }
@@ -426,6 +465,10 @@ export class Player {
     this.landK = damp(this.landK, 0, 5, dt); this.crouchK = this.landK;
     an.update(dt, { speed: Math.hypot(v.x, v.z), vF, vS, crouch: this.landK * 0.8, air: this.grounded ? 0 : 1, stride: 1 });
     this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw;
+    if (this.w.ranged) {
+      this.drawK = this.drawing ? clamp(this.drawT / T.draw, 0, 1) : damp(this.drawK, 0, 26, dt); this.shootK = damp(this.shootK, 0, 9, dt);
+      poseBow(this.rig, an.holdW, this.aiming && this.nockT <= 0);
+    }
     this.rig.updateCape(dt, -vS, vF, v.y, an.pose.spine[0]);
     if (G.fx) G.fx.swing(this.rig, this.state === 'attack' ? this.m : null, an.moveTime);
   }

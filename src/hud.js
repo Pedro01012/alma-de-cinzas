@@ -47,6 +47,8 @@ const CSS = `
 #ui .slots em.on{border-color:#f0d78a;color:#1a1208;background:#e8cf86;box-shadow:0 0 10px #e8cf8688}
 #ui .cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;border:1px solid #fff9;opacity:0;transition:opacity .2s}
 #ui .cross.on{opacity:.8}
+#ui .cross::before{content:'';position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2px solid #dcecffdd;box-shadow:0 0 6px #9cc8ff66;opacity:calc(.2 + var(--d,0)*.8);transform:scale(calc(1 - var(--d,0)*.52))}
+#ui .cross.full::before{border-color:#ffe08a;box-shadow:0 0 12px #ffd35ccc,inset 0 0 7px #ffd35c88}
 #ui .scr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:auto;transition:opacity .6s}
 #ui .scr.off{opacity:0;pointer-events:none}
 #ui .title{justify-content:space-between;padding:7vh 0 3.2vh;box-sizing:border-box;background:radial-gradient(ellipse at 50% 60%,rgba(5,6,10,0) 30%,rgba(5,6,10,.7) 100%),linear-gradient(rgba(5,6,10,.6),rgba(5,6,10,0) 38%,rgba(5,6,10,0) 70%,rgba(5,6,10,.78));cursor:pointer}
@@ -171,6 +173,8 @@ export class Hud {
       this.slots.forEach((e, i) => e.classList.toggle('on', ARMAS[i] === p.weaponId));
     });
     this._set('aim', !!p.aiming, (v) => { this.cross.classList.toggle('on', v); });
+    this._set('draw', Math.round(p.drawK * 30), (v) => { this.cross.style.setProperty('--d', (v / 30).toFixed(3)); });        // arco: o anel fecha com a tensão e fica dourado na tensão total
+    this._set('full', !!p.aimFull, (v) => { this.cross.classList.toggle('full', v); });
     this._set('essbad', p.essFlash > 0, (v) => { this.es.classList.toggle('bad', v); });
     for (let i = 0; i < ORDEM.length; i++) {                                         // poderes: recarga (cortina escura que desce) e falta de Essência
       const id = ORDEM[i], pw = PODERES[id], w = this.pw[i];
