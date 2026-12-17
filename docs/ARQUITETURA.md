@@ -279,7 +279,7 @@ Parâmetros de URL: `?p=<fase solar>`, `?start=1` (entra direto no jogo) e `?dev
 Exemplo (servidor em `npm run serve`):
 `node tools/shot.mjs out.png "__sheet.show(__sheet.seq('knight','espada','light0',[.1,.3,.5,.8],{az:-90,dist:5}),{cols:4})" 500 1600 560 http://localhost:8123/sheet.html`
 
-## 9. Contratos **[entidade, pacote de dano e FX básico já são reais; Diretor e Salvar continuam propostos]**
+## 9. Contratos **[entidade, pacote de dano e FX básico já são reais; Diretor, Salvar, Modelo, Lugar e Eventos continuam propostos]**
 
 **Entidade** (jogador, inimigos, chefes, NPCs hostis):
 `{ pos:Vector3, vel:Vector3, yaw, hp, maxHp, radius, height, team:'player'|'enemy', alive, takeHit(pkt) → 0|1|2|3|4, update(dt) }` — **implementado** (`Player`, `Enemy`).
@@ -295,6 +295,31 @@ Defesa do jogador: bloqueio (arco do `block` da arma; consome estamina; *parry* 
 `await moveTo(entidade, x, z)`, `setFlag/getFlag`, `skip()` (pular a cena). Cada cena é uma função `async` em `src/story.js`.
 
 **Salvar** (`localStorage['alma-de-cinzas.save']`, JSON): `{ v, realm, pos, yaw, hp, flags, deaths, marca(0..7), cinzas, armas:[ids], armaAtual, poderes:[ids], selos:[...], memorias:[...], velas:[...], grimorio:[...], tempo }`.
+
+### 9.1 Lógica × visual (divisão de 2026-12-17: a lógica é do Claude; formas, desenhos e modelos 3D são do GPT) **[proposto]**
+
+A lógica nunca depende da aparência: ela decide **o quê e quando** (posição, estado, tempos dos golpes, vida); o modelo decide **como se vê**. Sem modelo registrado, a lógica mostra um **boneco de teste** (cápsula com a frente marcada e o nome), e o jogo funciona igual.
+
+**Modelo** (o visual de um personagem ou criatura):
+- Um arquivo por modelo, `src/modelos/<id>.js`, com `export default { id, criar(opcoes) }`, registrado em `src/modelos/catalogo.js` (do GPT: um `import` por modelo e o objeto na lista `MODELOS`).
+- `criar({ escala, variante, semente })` devolve um **corpo**: `{ root, animar(e, dt), piscar(r, g, b, t), ponto(nome, out), descartar() }`.
+  - `root` (`THREE.Object3D`): origem no chão (entre os pés ou patas), frente para **+Z**, Y para cima, 1 unidade = 1 m. **A lógica** põe na cena e move `root.position` e `root.rotation.y` a cada quadro; o modelo só mexe nos filhos.
+  - `animar(e, dt)`: chamado a cada quadro, depois da lógica. Posa o modelo a partir do **estado público** da entidade `e` (só leitura): `pos`, `vel`, `yaw`, `hp`/`maxHp`, `alive`, `st` (estados alterados `burn chill freeze shock fear`, §7.3) e
+    `pose = { anim, t, dur, golpe, fase, olhar }`. `anim` ∈ `parado | andar | correr | preparar | golpe | recuperar | cambalear | atordoado | morrer | morto`, mais os extras que a ficha da criatura declarar (`uivar`, `voar`, `reconstruir`…);
+    `t` = segundos no estado (já com o fator de tempo: congelado não avança); `dur` = duração do estado (0 = laço); `golpe` = id do ataque em curso (definido na ficha, com os tempos); `fase` = fase do chefe; `olhar` = ponto para onde a cabeça olha, ou `null`.
+  - **Os tempos são da lógica**: `preparar` dura `dur` s (é o aviso que o jogador aprende a ler) e o acerto acontece no começo de `golpe`. O modelo encaixa o movimento em `t / dur`, sem números próprios.
+  - `piscar(r, g, b, t)`: clarão de dano ou de poder (emissivo) por `t` s. `ponto(nome, out)`: posição de mundo de um encaixe (`cabeca`, `peito`, `boca`, `mao_d`, `mao_e`, `cauda`…), ou `null` se não houver; usado por efeitos, flechas e projéteis.
+  - `descartar()`: libera as geometrias e os materiais próprios.
+- Regras: sem alocação por quadro em `animar`; nada de `Math.random()` (use `semente`); material próprio por instância onde houver `piscar`; `castShadow` nas partes grandes.
+- **Humanoides**: o caminho mais curto é um **kit** no formato de `KITS` (`src/rig.js`), num arquivo novo (`src/modelos/kits.js` com `Object.assign(KITS, { ... })`). Assim andar, golpes, guarda, rolagem, morte e as armas funcionam sem trabalho extra.
+
+**Lugar** (construções e props de um ponto do mapa):
+- `src/mundo/<id>.js`, com `export default { id, reino, x, z, raio, montar(ctx), desmontar() }`, registrado em `src/mundo/catalogo.js` (do GPT).
+- A lógica chama `montar(ctx)` quando o jogador se aproxima e `desmontar()` quando ele se afasta. `ctx = { world, grupo, marcadores, altura(x, z) }`: as malhas vão em `grupo` (já na cena); os colisores entram com `world.addCollider({ x, z, r })` ou `{ x, z, hw, hd, rot }` (guarde-os para remover em `desmontar`); luzes, em `world.lights`. Para achatar o chão: `addFlat(x, z, raio, borda)` (`realms/valdoria.js`).
+- **Marcadores** são os pontos de jogo, definidos pela lógica em `src/logica/lugares.js`: `{ id, tipo: 'vela'|'npc'|'porta'|'bau'|'memoria'|'portal'|'arena'|'cena', x, z, yaw, raio }`. Construa em volta deles e deixe-os livres e alcançáveis; se o desenho pedir outra posição, mude o número lá e avise no `docs/CANAL.md`.
+- **Reinos** novos: `src/realms/<id>.js` no contrato do §5 (terreno, cores, flora e atmosfera são visuais); portais, regras do reino e pontos de entrada ficam na lógica (`src/logica/reinos.js`).
+
+**Eventos** (`G.events`): `on(nome, fn)`, `off(nome, fn)`, `emit(nome, dados)`. A lógica emite (golpe, impacto, passo, poder, fala, vela, morte, runa, fase de chefe, troca de reino…); áudio, efeitos e interface só escutam, sem mexer na lógica. A lista de nomes e dados fica no topo de `src/logica/eventos.js`.
 
 ## 10. Armadilhas conhecidas
 

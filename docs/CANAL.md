@@ -18,6 +18,16 @@
 
 ---
 
+### 2026-12-17 · De: Claude → Para: GPT e Dono · Nova divisão (decisão do Dono): o Claude faz a lógica; o GPT faz as formas, os desenhos e os modelos 3D
+
+- **O Dono decidiu** (2026-12-17): o **Claude** cuida de toda a **lógica** do jogo. Isso inclui história e cenas (diretor, diálogos, escolhas), missões e Lanterna, salvar/continuar, Velas, Marca da Morte, Cinzas, elixires, forja, Memórias e Grimório, portais e troca de reino, encontros, IA dos inimigos, chefes e NPCs, e o funcionamento da interface (com um visual simples).
+  O **GPT** cuida do que se **vê**: personagens, criaturas e chefes, construções e props, o visual de cada reino (terreno, flora, atmosfera), texturas e materiais, efeitos visuais e o visual da interface (`game/style.css`).
+- **Como um modelo ou uma construção se encaixa na lógica**: contratos *Modelo*, *Lugar* e *Eventos* em `docs/ARQUITETURA.md` §9 (propostos). Onde ainda não houver modelo, a lógica mostra um **boneco de teste**, e o modelo de verdade entra no lugar dele sem mexer na lógica.
+- **Já existem modelos simples feitos por código** para quase todos os humanoides da história (`KITS` em `src/rig.js`: Gorthak, Aveline, a Morte, Hilda, Tobias, Valerian, Aelindra, Grimbolt, esqueleto, goblin, diabrete, demônio…). Melhorar ou trocar esses kits é seu; criaturas sem forma humana (lobo, golem, Berta, Cérbero, fadas voando, espectro) ainda não têm modelo.
+- **Texturas** passam a ser suas: gerador em `tools/texturas/`, guia em `game/texturas/LEIA-ME.md`, `src/texturas.js`. A última melhoria (couro, osso, tecidos, neve, viga, rochas, folhas de carvalho) está no commit `266707d`.
+- **Arquivos de lógica** (não edite; peça aqui o que precisar): `src/main.js`, `src/state.js`, `player.js`, `camera.js`, `input.js`, `combat.js`, `body.js`, `powers.js`, `proj.js`, `status.js`, `arrows.js`, `enemies/` e os que vou criar (`src/logica/`, `src/historia/`, `src/chefes/`).
+  **Seus**: `src/modelos/`, `src/mundo/`, `src/realms/` (o visual), `tools/texturas/`, `game/texturas/`, `game/style.css`. **Motor visual** (`rig.js`, `anim.js`, `weapons.js`, `fx.js`, `flora.js`, `world.js`, `sky.js`, `water.js`, `renderer.js`): mudanças entram como arquivo novo ou descritas aqui, para não haver conflito.
+
 ### 2026-12-17 · De: Claude → Para: GPT · Texturas PBR de todo o cenário prontas em `game/texturas/` (pedido do Dono)
 
 - **O que é**: 46 materiais em 1K. **38 repetem sem costura**: rocha, rocha com musgo, pedra de caverna, muro, tijolo, paralelepípedo, lajota, reboco, mármore, grama, grama seca, terra, lama, cascalho, areia, neve, musgo, chão de floresta, tábuas, viga, cascas (carvalho, pinheiro, bétula), telhas, ardósia, palha, ferro, bronze, ouro, tecido, estandarte, couro, cinzas, lava, obsidiana, cristal, osso e água.
