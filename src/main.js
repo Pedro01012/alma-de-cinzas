@@ -17,6 +17,7 @@ import { spawn as spawnEnemy } from './enemies/index.js';
 import { Eventos } from './logica/eventos.js';
 import { criarSalvar } from './logica/salvar.js';
 import { escolherBackend } from './logica/backend.js';
+import { Palco } from './interface/palco.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -66,6 +67,7 @@ function boot() {
     const o = findOpen(cx, cz, 0.9, 20); spawnEnemy('soldado', o.x, o.z, 0.15 * i, 100 + i);
   });
   G.hud = new Hud(document.getElementById('ui'));
+  G.palco = new Palco(document.getElementById('ui'), G.camRig);   // depois do HUD (que reescreve #ui); o Palco se põe como primeiro filho, atrás dele
   G.mode = 'title';
   G.hud.showTitle(true);
   G.hud.onStart = () => start(true);
@@ -98,6 +100,7 @@ function boot() {
     const inp = G.input, cr = G.camRig, pl = G.player, cb = G.combat, fx = G.fx;
     G.time += dt;
     inp.poll();
+    if (!G.paused) G.palco.update(dt);                              // fala, cartão e fade das cenas (sai do trabalho quando não há nada na tela)
     if (G.mode === 'play' && !G.paused) {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
