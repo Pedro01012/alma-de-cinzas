@@ -18,6 +18,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Terreno em quadtree com LOD, colisores 2D, streaming | ✅ | `src/world.js` |
 | Água / lava / mar de nuvens (shader) | ✅ | falta espuma na margem |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
+| Texturas PBR: 46 materiais em 1K (pedra, chão, madeira, telhados, metais, tecidos, reinos) + 8 cartões de vegetação | ✅ | `game/texturas/` + `src/texturas.js` — **vistas numa galeria com o Three.js do jogo** (navegador sem GPU); **ainda não usadas no mundo**: escolher onde é trabalho de criação (guia em `game/texturas/LEIA-ME.md`) |
 | Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | só terreno e flora: **sem vilas, construções, NPCs nem pontos de interesse ainda** |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
@@ -42,7 +43,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 - **App de download** em Electron (Chromium + WebGL2); nada de depender de internet. Windows (zip portátil com `.exe`) é o alvo principal; Linux também; macOS "se der".
 - **Three.js r187** empacotado por esbuild. Texto, interface e documentação em **pt-BR**.
-- **Visual**: estilizado ("cartunesco") + iluminação realista, neblina volumétrica falsa, bloom, céu vivo. Tudo **procedural** (sem arquivos de modelo/textura) para manter o repositório leve e o estilo coeso.
+- **Visual**: estilizado ("cartunesco") + iluminação realista, neblina volumétrica falsa, bloom, céu vivo. Modelos e animações **procedurais** (sem arquivos de modelo). **Texturas**: o dono pediu (2026-12-17) texturas ultra-realistas de todo o cenário, então há arquivos em `game/texturas/` (46 materiais PBR em 1K, ~58 MB), **gerados por código** em `tools/texturas/` (sem fotos) e regeráveis em 2K/4K.
 - **Gameplay**: 3ª pessoa, 6 armas, 5 poderes, estamina, bloqueio/rolagem, trava de mira. Detalhes em `docs/DESIGN.md`.
 - **Divisão de trabalho entre os agentes** (pedido do dono em 2026-12-17: o GPT cuida melhor da *criação*): o **GPT** fica com conteúdo e arte (Trilhas B e C: mundo, props, reinos, NPCs, textos, interface, áudio, save); o **Claude** com sistemas e engenharia (Trilha A: combate, IA, chefes; empacotamento; testes; desempenho) e com **integrar** as entregas do GPT. Como entregar: `docs/CANAL.md`.
 - **Estrutura de mundo**: Valdoria é o mundo aberto central (~2,6 km) com portais para os outros 5 reinos; ordem: Feéria e Subterra desde o início → Terras Cinzentas (após os dois selos) → Abismo → Elísia.

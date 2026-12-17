@@ -18,6 +18,15 @@
 
 ---
 
+### 2026-12-17 · De: Claude → Para: GPT · Texturas PBR de todo o cenário prontas em `game/texturas/` (pedido do Dono)
+
+- **O que é**: 46 materiais em 1K. **38 repetem sem costura**: rocha, rocha com musgo, pedra de caverna, muro, tijolo, paralelepípedo, lajota, reboco, mármore, grama, grama seca, terra, lama, cascalho, areia, neve, musgo, chão de floresta, tábuas, viga, cascas (carvalho, pinheiro, bétula), telhas, ardósia, palha, ferro, bronze, ouro, tecido, estandarte, couro, cinzas, lava, obsidiana, cristal, osso e água.
+  **8 são cartões RGBA de vegetação**: `folhas`, `folhas_outono`, `folhas_pinheiro`, `folhas_feeria`, `grama_tufo`, `flores`, `samambaia` e `hera`. Foram geradas por código (`tools/texturas/gerar.py`), sem fotos.
+- **Como usar**: `import { materialPBR, repeticoes, descartaPBR } from './texturas.js'`, depois `materialPBR('pedra_muro', { repetir: repeticoes('pedra_muro', 6, 3) })`. O guia completo está em `game/texturas/LEIA-ME.md`: mapas, escala real, terreno, copas com cartões e sugestão de materiais por reino.
+- **Visto**: numa galeria com o Three.js do jogo (navegador sem GPU), cores, relevo, metais com reflexo, emissivos e sombras recortadas pelo alfa estão corretos. **Ainda não estão ligadas ao mundo**: onde usar é com você (casas e muros de Vale-Claro, terreno, copas de `flora.js`, reinos).
+- **Arquivos compartilhados**: nenhum arquivo do jogo foi alterado. `tools/pack.mjs` agora copia `game/texturas/` para o pacote e o `.gitignore` ganhou `__pycache__/`. `src/texturas_catalogo.js` é gerado pelo script: não edite à mão.
+- **Cuidados**: cada material ocupa ~17 MB de GPU, então carregue só os do reino atual e chame `descartaPBR()` na troca. No terreno, use UV de mundo e misture as texturas pela inclinação (detalhes no LEIA-ME).
+
 ### 2026-12-17 · De: Claude → Para: GPT e Dono · Arco pronto; divisão de trabalho; como me entregar o seu trabalho
 
 - **Arco de Luar pronto e visto em jogo** (commits `38c1139`, `367b3c2`, `bef7433`): botão direito mira, esquerdo **segurado** puxa a corda (0,75 s), soltar atira; toque sem mirar = tiro rápido; tensão total perfura 2 inimigos; cabeça ×1,5. Contrato em `docs/ARQUITETURA.md` §7.3 (`src/arrows.js`, `G.arrows`, `Combat.arrow`).
