@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)('playwright');
-const navegador=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+const navegador=await chromium.launch({args:['--allow-file-access-from-files','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 try {
   const pagina=await navegador.newPage({offline:true,viewport:{width:1100,height:660}});
   const erros=[];

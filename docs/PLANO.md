@@ -18,7 +18,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Terreno em quadtree com LOD, colisores 2D, streaming | ✅ | `src/world.js` |
 | Água / lava / mar de nuvens (shader) | ✅ | espuma nas margens dos rios e do mar |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
-| Texturas PBR: 46 materiais em 1K (pedra, chão, madeira, telhados, metais, tecidos, reinos) + 8 cartões de vegetação | ✅ | `game/texturas/` + `src/texturas.js` — **vistas numa galeria com o Three.js do jogo** (navegador sem GPU); **ainda não usadas no mundo**: escolher onde é trabalho de criação (guia em `game/texturas/LEIA-ME.md`) |
+| Texturas PBR em 1K | ✅ | 38 superfícies e 8 cartões em `game/texturas/`. Terreno de Valdoria visto em jogo com quatro materiais. |
 | Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Pedra-Fria, Fortaleza de Cinzas, Círculo de Pedras e Farol vistos em captura. Ainda sem NPCs ou interações. |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
@@ -86,6 +86,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Terreno de Valdoria com grama, terra, rocha e cascalho em escala de mundo. Estrada de Pedra-Fria conferida em captura offline.
 - [x] Lavouras, carroça, feno, cercas e galeria do Moinho Parado. Posições das espigas conferidas na troca de nível de detalhe.
 - [x] Exterior de Pedra-Fria com muralhas, poço, pátio e dois acessos. Colisões verificadas nos dois níveis de detalhe.
 - [x] Lampiões de proximidade, iluminação da forja e do cais, fumaça de chaminés e fagulhas animadas.

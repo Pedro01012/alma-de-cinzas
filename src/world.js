@@ -1,3 +1,4 @@
+import { TexturasDoReino, soloValdoria } from './pbr.js';
 // Mundo: terreno em quadtree com LOD, colisões 2D, vegetação por chunk, água e props estáticos.
 import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
@@ -67,6 +68,10 @@ export class World {
     this.statics = new THREE.Group(); this.group.add(this.statics);
     this.chunks = new Map();
     this.material = makeTerrainMaterial();
+    if (def.id==="valdoria" && typeof document!=="undefined") {
+      this.pbr=new TexturasDoReino();
+      soloValdoria(this.pbr,this.material);
+    }
     this.flora = new Flora(this);
     this.water = new Water(this);
     this.ambiente = new Ambiente(this.group);
@@ -285,6 +290,7 @@ export class World {
     for (const ch of [...this.chunks.values()]) this.disposeChunk(ch);
     this.flora.liberarRecursos();
     this.material.dispose();
+    this.pbr?.dispose();
     this.ambiente.dispose();
     this.water.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
