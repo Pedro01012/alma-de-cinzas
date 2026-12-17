@@ -270,6 +270,16 @@ Cinco poderes gastam **Essência** (`player.ess`; só se recarrega acertando: +4
 **Efeitos dos poderes** (`fx.js`): fogo `flame`, `fireball`, `explode`; gelo `crystals` (fileiras de cristais que brotam do chão: `crystals.add(...)`), `frost`, `iceMist`, `iceShell`/`releaseShell` (casca translúcida no corpo congelado), `shatter`; raio `lightning(a, b, grande)` (fitas serrilhadas
 sempre viradas para a câmera, com brilho azul e miolo branco), `zap`; sombra `shadowPuff`, `shadowTrail`, `wisp`; luz `holyPulse`, `heal`, `dazzle`; e `charge` (faíscas no gesto). Todos usam as piscinas de §7.2.
 
+## 7.4 Mapa de Valdoria
+
+`G.mapa.atualizar(inp, dt)` vem logo depois de `inp.poll()`. Durante a exploração, `M` abre a carta, pausa a ação com `G.paused` e solta o mouse. `M`, `Esc` ou o botão de retorno fecham a carta. O jogo só pede a captura de volta se estava ativa. O modo livre e o início de jogo também fecham a carta. O mapa não abre sobre o menu de pausa nem na tela de morte.
+
+A carta usa X para leste e −Z para norte. A escala é em pixels lógicos por metro. `src/cartografia.js` desenha o papel uma vez com os dados de Valdoria. A máscara de exploração e `G.mapa.visitas` vivem na memória. Ao implementar o save, use identificadores estáveis em vez dos índices da lista. Os botões de lugar aproximam a vista sem mover o personagem.
+
+- Mouse para arrastar, roda para ampliar e clique duplo para aproximar. Setas, `+`, `-` e `Home` também controlam a carta.
+- Controle previsto com View, analógico esquerdo, LB/RB, Y e B. Falta verificar em hardware.
+- Depois do build, `node tools/teste-mapa.mjs` usa Playwright sem rede. Verifica pausa, posição, descoberta, arraste, zoom, retomada do mouse e câmera livre.
+
 ## 8. Harness de desenvolvimento **[pronto]** (`src/main.js`)
 
 `window.__dev`: `G`, `THREE`, `T`, `CAM`, `cam(x,y,z,tx,ty,tz)` e `ground(x,z,offset,alvoX,alvoZ,altAlvo)` (câmera livre; entram em modo `dev`: sem título/HUD/jogador), `time(fase)`, `prep()` (pré-carrega chunks;

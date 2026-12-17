@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Player, T } from './player.js';
 import { CameraRig, CAM } from './camera.js';
 import { Hud } from './hud.js';
+import { Mapa } from './mapa.js';
 import { Fx } from './fx.js';
 import { Combat } from './combat.js';
 import { Powers } from './powers.js';
@@ -64,6 +65,7 @@ function boot() {
     const o = findOpen(cx, cz, 0.9, 20); spawnEnemy('soldado', o.x, o.z, 0.15 * i, 100 + i);
   });
   G.hud = new Hud(document.getElementById('ui'));
+  G.mapa = new Mapa();
   G.mode = 'title';
   G.hud.showTitle(true);
   G.hud.onStart = () => {
@@ -81,6 +83,7 @@ function boot() {
 
   // ---- estados do jogo ----
   function start(lock) {
+    if (G.mapa.aberto) G.mapa.fechar(false);
     G.mode = 'play'; G.paused = false; G.frozen = false;
     G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(true);
     G.player.rig.root.visible = true;
@@ -91,6 +94,7 @@ function boot() {
   function resume() { if (G.mode !== 'play') return; G.paused = false; G.hud.showPause(false); G.input.lock(); }
   // câmera livre para testes de cenário: esconde título/HUD/jogador e para de seguir
   function devMode() {
+    if (G.mapa.aberto) G.mapa.fechar(false);
     G.mode = 'dev'; G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(false); G.player.rig.root.visible = false;
   }
 
@@ -100,6 +104,7 @@ function boot() {
     const inp = G.input, cr = G.camRig, pl = G.player, cb = G.combat, fx = G.fx;
     G.time += dt;
     inp.poll();
+    G.mapa.atualizar(inp, dt);
     if (G.mode === 'play' && !G.paused) {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
@@ -165,7 +170,7 @@ function boot() {
   function frame(now) {
     const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;   // o timestamp do rAF pode vir antes de performance.now(): nunca negativo
     if (!G.frozen && dt > 0) simulate(dt);
-    render(dt, now);
+    if (!G.mapa.aberto) render(dt, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

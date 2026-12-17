@@ -34,7 +34,8 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
 | Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Música no primeiro clique. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium. Falta ligar os efeitos ao combate. |
-| Interface, menus, mapa, save | ⬜ | |
+| Mapa de Valdoria | ✅ | Tecla M. Sete lugares com descoberta por proximidade e distâncias em linha reta. Só nesta sessão. |
+| Menus completos e save | ⬜ | |
 | Empacotamento Windows/Linux (.exe / zip portátil) | ⬜ | plano em §6 |
 
 **Escopo realista**: Three.js + Electron produz um jogo 3D estilizado bom, não um AAA como *Crimson Desert*. A meta é
@@ -108,10 +109,12 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
+- [x] Mapa de Valdoria com descoberta gradual, sete locais, zoom, arraste e distâncias durante a partida. Teclado e mouse verificados offline.
 - [x] Contrato dos efeitos de áudio alinhado ao recado M2b. Os disparos de combate ficam com a Trilha A.
 - [x] Fontes embutidas (offline) em `game/fonts/` com licenças OFL. Cinzel nos títulos e Cormorant Garamond no texto, conferidas em captura local com `tools/shot.mjs` (texto de teste, sem HUD).
 - [ ] HUD: vida/estamina/essência, **Marca da Morte** (7 runas), bússola, barra de chefe, dica de interação, Cinzas.
-- [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, mapa, inventário/armas.
+- [ ] Menus: título, novo jogo/continuar, pausa, opções (qualidade, volume, teclas), Grimório, inventário/armas.
+- [ ] Persistir o mapa e integrar Velas, viagem rápida, NPCs e Memórias quando disponíveis.
 - [ ] Sistema de diálogo e cenas (`G.director`), legendas, pular cena.
 - [ ] Implementar o prólogo (praça, Corvino, Gorthak, Aveline), o Limbo e o pacto com a Morte, as cenas de cada reino e os 3 finais + final secreto (**diálogos em rascunho**: `docs/ROTEIRO.md` §8–§9).
 - [x] Iniciar o tema de Valdoria ao clicar na tela de título. Verificado offline no Chromium com o HUD atual.
