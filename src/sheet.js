@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Rig, KITS } from './rig.js';
 import { Animator, rollAnim, deathAnim, staggerAnim } from './anim.js';
-import { getWeapon, equip, WEAPONS } from './weapons.js';
+import { getWeapon, equip, WEAPONS, poseBow, bowPose } from './weapons.js';
 
 const D2R = Math.PI / 180;
 const app = document.getElementById('app'), lbl = document.getElementById('lbl');
@@ -49,7 +49,9 @@ function posar(r) {
   else if (a === 'block' || a === 'draw') { const h = w && (a === 'block' ? w.blockH : w.drawH); if (h) { an.setHold(h, 1); an.holdW = 1; } else nota = 'sem essa pose'; }
   else if (OVR[a]) { an.playOvr(OVR[a](), 1, true); an.ovrT = t; }
   else if (a !== 'ready') nota = 'anim desconhecida';
+  if (w && w.ranged) an.extra = (P) => bowPose(P, w, an.holdW, c.k ?? 1, c.pit ?? 0, c.kick ?? 0);      // arco: k = tensão 0..1, pit = inclinação da mira, kick = coice
   an.update(1e-4, st);
+  if (rig.equipped && rig.equipped.bow) poseBow(rig, an.holdW, a === 'draw' && c.arrow !== false);
   for (let i = 0; i < 40; i++) rig.updateCape(1 / 60, 0, vz, 0, an.pose.spine[0]); // assenta a capa
   return nota;
 }

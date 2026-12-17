@@ -102,23 +102,32 @@ const MESH = {
     B.e.add(box(0.008, 0.2, 0.03), M4(0.078, 0, 0.98), '#ffe56a', '#fff6c0'); B.e.add(box(0.008, 0.2, 0.03), M4(-0.078, 0, 0.98), '#ffe56a', '#fff6c0');
     return finish(B, { tip: 1.12, base: 0.84, len: 1.15 });
   },
-  arco() { // arco vertical; barriga voltada para -Z (o arco é disparado para +Z, a corda fica atrás)
-    const B = newB();
-    const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, y = (t - 0.5) * 1.15; pts.push(new THREE.Vector3(0, y, -0.2 * Math.pow(Math.abs(t - 0.5) * 2, 2.2) + 0.0)); }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const tube = new THREE.TubeGeometry(curve, 24, 0.018, 6, false);
-    B.m.add(tube, M4(0, 0, 0.1), '#9aa6c0', '#f4f8ff', 0.02);
-    B.m.add(cyl(0.025, 0.025, 0.16, 8), M4(0, 0, 0.1), LEATH[0], LEATH[1]);
-    for (const sd of [-1, 1]) B.g.add(sph(0.016, 5, 4), M4(0, sd * 0.58, -0.1 + 0.1 + 0.0 + 0.0 - 0.0), '#bfe4ff', '#ffffff');
-    // corda
-    B.g.add(box(0.004, 1.16, 0.004), M4(0, 0, -0.1 + 0.1 - 0.0 + 0.0 - 0.0 - 0.0), '#d8ecff', '#ffffff');
-    return finish(B, { tip: 0.6, base: -0.6, len: 1.2 });
+  arco() { // Arco de Luar: arco recurvo de prata-lunar. Vertical (Y), disparado para +Z; o cabo fica na origem (mão esquerda) e os braços se curvam
+    // para trás (−Z, para o arqueiro), onde passa a corda. userData.H = meia-altura; userData.z0 = profundidade das pontas (a corda repousa nelas).
+    const B = newB(), H = 0.6, Z0 = -0.12, N = 22, LO = new THREE.Color('#a9b5d2'), HI = new THREE.Color('#f2f6ff');
+    const zAt = (u) => { const a = Math.abs(u); return -0.25 * a * a + (a > 0.8 ? 0.13 * Math.pow((a - 0.8) / 0.2, 2) : 0); };      // curva dos braços, u em [-1, 1]; recurva nas pontas
+    const rAt = (u) => 0.012 + 0.03 * Math.pow(1 - Math.abs(u), 0.8);                                                                // afina do cabo para as pontas
+    for (let i = 0; i < 2 * N; i++) {
+      const u0 = i / N - 1, u1 = (i + 1) / N - 1, y0 = u0 * H, y1 = u1 * H, z0 = zAt(u0), z1 = zAt(u1), len = Math.hypot(y1 - y0, z1 - z0), ang = Math.atan2(z1 - z0, y1 - y0);
+      if (Math.abs(u0 + u1) < 0.2) continue;                                                                                          // o miolo é o cabo (couro), mais abaixo
+      const cc = LO.clone().lerp(HI, Math.abs(u0 + u1) / 2);                                                                        // mais claro nas pontas; cor única por segmento (sem faixas)
+      B.m.add(cyl(rAt(u1), rAt(u0), len * 1.02, 6), M4(0, (y0 + y1) / 2, (z0 + z1) / 2, ang, 0, 0), cc, cc, 0.02);
+      if (Math.abs(u0) > 0.16 && Math.abs(u0) < 0.88) B.g.add(cyl(0.0055, 0.0055, len * 1.02, 4), M4(0, (y0 + y1) / 2, (z0 + z1) / 2 + rAt(u0) * 0.78, ang, 0, 0), '#9fd6ff', '#dff2ff', 0);      // filete de luz na face
+    }
+    B.c.add(cyl(0.04, 0.04, 0.2, 8), M4(0, 0, 0), LEATH[0], LEATH[1]);                                                               // cabo de couro
+    for (let i = 0; i < 4; i++) B.c.add(tor(0.0415, 0.005, 4, 10), M4(0, -0.075 + i * 0.05, 0, Math.PI / 2, 0, 0), '#4a3220', '#7a5436');
+    for (const sd of [-1, 1]) B.m.add(tor(0.046, 0.011, 5, 12), M4(0, sd * 0.115, 0, Math.PI / 2, 0, 0), GOLD[0], GOLD[1]);
+    B.m.add(box(0.05, 0.05, 0.05), M4(0, 0, 0.045), STEEL[0], STEEL[1]);                                                              // janela do cabo (onde a flecha repousa)
+    B.e.add(sph(0.02, 6, 5), M4(0, 0.17, 0.035), '#9fe0ff', '#ffffff');                                                               // joia da lua
+    for (const sd of [-1, 1]) B.e.add(sph(0.018, 6, 5), M4(0, sd * H, Z0), '#bfe4ff', '#ffffff');                                     // pontas luminosas (a corda prende aqui)
+    return finish(B, { tip: 0.6, base: -0.6, len: 1.2, H, z0: Z0 });
   },
-  flecha() {
-    const B = newB();
-    addCyl(B.c, 0.007, 0.007, 0.8, 0.2, '#6a4a2a', '#a07a4a', 5);
-    B.m.add(cone(0.016, 0.07, 5), M4(0, 0, 0.64, Math.PI / 2, 0, 0), '#cfd6e0', '#ffffff');
-    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; B.c.add(box(0.002, 0.03, 0.1), M4(Math.cos(a) * 0.014, Math.sin(a) * 0.014, -0.15, 0, 0, a), '#f4f0e0', '#ffffff'); }
+  flecha(style) { // flecha de luz (style 'brasa': a flecha em brasa dos arqueiros da Legião); eixo +Z, ponta em 0.7, cauda em -0.2
+    const E_ = style === 'brasa', B = newB();
+    addCyl(B.g, 0.0065, 0.0065, 0.76, 0.18, E_ ? '#ff8a3a' : '#8fcfff', E_ ? '#ffd08a' : '#e6f5ff', 5);
+    B.e.add(cone(0.022, 0.12, 5), M4(0, 0, 0.64, Math.PI / 2, 0, 0), E_ ? '#ffb070' : '#cfeaff', E_ ? '#fff0d0' : '#ffffff');
+    B.e.add(sph(0.011, 5, 4), M4(0, 0, -0.205), E_ ? '#ffb070' : '#bfe4ff', '#ffffff');
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; B.g.add(box(0.002, 0.036, 0.13), M4(Math.cos(a) * 0.02, Math.sin(a) * 0.02, -0.12, 0, 0, a), E_ ? '#a03c14' : '#5f95d8', E_ ? '#ff9a50' : '#a8d4ff', 0); }
     return finish(B, { tip: 0.7, base: -0.2, len: 0.8 });
   },
   escudo(style) { // placa voltada para +Z; centro em (0,0,0). style 'legion': ferro negro, face carmesim e espetos no lugar do cervo
@@ -295,7 +304,7 @@ export const WEAPONS = {
     id: 'arco', nome: 'Arco de Luar', sub: 'Arco Longo', desc: 'Uma flecha de luz para cada vez que a corda é solta. Mantenha o inimigo à distância e mire com calma.',
     hands: 'bow', dano: 26, block: { arc: 0, absorb: 0, stam: 2 }, speedMul: 1.0, moveMul: 1.0, icon: '➶', ranged: true,
     light: [], heavy: null,
-    drawPose: { sL: Lf(1.55, 0.0), eL: E(0.05), sR: R(1.4, -1.1), eR: E(2.05), spine: Sp(0.0, 0.35), hips: Sp(0, 0.15), head: Sp(0, -0.35), hR: Hp(-0.2), hL: Hp(0.25) },
+    drawPose: { sL: Lf(1.55, 0.0), eL: E(0.05), sR: R(1.4, -1.1), eR: E(2.05), spine: Sp(0.0, 0.35), hips: Sp(0, 0.15), head: Sp(0.04, 0), hR: Hp(-0.2), hL: Hp(0.25) },
     blockPose: null,
   },
 };
@@ -317,6 +326,50 @@ export function getWeapon(id) {
 // o IK (Rig.reachGrip) escolhe o ponto do trecho mais próximo do ombro esquerdo, então a mão "desliza" pelo cabo como num golpe de verdade
 const GRIP2 = { montante: [-0.27, -0.13], lanca: [0.2, 0.75], martelo: [0.16, 0.5] };
 
+// ------------- arco em uso -------------
+const STRING_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.0, 2.8), toneMapped: false });
+const _Y = new THREE.Vector3(0, 1, 0), _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _su = new THREE.Vector3();
+// põe o ponto de encaixe da corda em (0, ny, nz) (coordenadas do arco); as duas pontas ficam fixas
+function setString(eq, ny, nz) {
+  for (let s = 0; s < 2; s++) {
+    const m = eq.string[s]; _sa.set(0, s ? -eq.bowH : eq.bowH, eq.bowZ); _sb.set(0, ny, nz); _su.subVectors(_sa, _sb);
+    const len = Math.max(1e-3, _su.length()); _su.multiplyScalar(1 / len); if (_su.y < 0) _su.negate();
+    m.position.addVectors(_sa, _sb).multiplyScalar(0.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(_Y, _su);
+  }
+}
+// pose da corda com a flecha encaixada (antes de tensionar); a tensão leva o braço da corda até a `drawPose` do arco
+const NOCK = { sR: R(1.5, -0.25), eR: E(0.5) }, NOCK_J = ['sR', 'eR'];
+// Pose do arco por cima das outras camadas do Animator (usar em `an.extra`): `hw` = peso da pose de mira (0..1), `k` = tensão (0..1), `pit` = inclinação da mira
+// (rad, + = para cima), `kick` = coice ao soltar (0..1). O braço da corda vai de "flecha encaixada" à tensão total; braços e tronco acompanham a mira.
+export function bowPose(P, w, hw, k, pit, kick) {
+  if (hw < 0.003 || !w.drawH) return;
+  const d = w.drawH.pose, a = hw * (1 - k);
+  for (let i = 0; i < NOCK_J.length; i++) { const j = NOCK_J[i], n = NOCK[j], q = d[j], b = P[j]; b[0] += a * (n[0] - q[0]); b[1] += a * (n[1] - q[1]); b[2] += a * (n[2] - q[2]); }
+  const p = pit * hw, c = kick * hw;
+  P.sL[0] -= p - 0.06 * c; P.sR[0] -= p; P.spine[0] -= p * 0.3;
+  P.eR[0] -= 0.7 * c; P.sR[0] += 0.25 * c;                                          // a mão da corda é jogada para trás ao soltar
+}
+// Arco em uso: chamar a cada quadro DEPOIS de animar o rig e de posicionar a raiz no mundo. Mantém o arco na vertical (contra-gira com o braço),
+// liga a corda à mão direita (`nock` 0..1) e mostra a flecha encaixada (`arrow`).
+export function poseBow(rig, nock, arrow) {
+  const eq = rig.equipped; if (!eq || !eq.bow) return;
+  const P = rig.pose, bow = eq.bow;
+  bow.rotation.x = Math.max(-0.4, Math.min(1.75, -(P.sL[0] + P.eL[0])));
+  let ny = 0, nz = eq.bowZ;
+  if (nock > 0.001) {
+    bow.updateWorldMatrix(true, false); rig.handR.updateWorldMatrix(true, false);
+    _sa.setFromMatrixPosition(rig.handR.matrixWorld); bow.worldToLocal(_sa);
+    ny = Math.max(-0.14, Math.min(0.14, _sa.y)) * nock; nz = eq.bowZ + (Math.max(-0.95, Math.min(_sa.z, eq.bowZ)) - eq.bowZ) * nock;
+  }
+  setString(eq, ny, nz);
+  eq.arrow.visible = !!arrow; if (arrow) eq.arrow.position.set(0, ny, nz + 0.2);
+}
+// posição do cabo do arco (onde a flecha sai) em coordenadas de mundo
+export function bowGrip(rig, out) {
+  const eq = rig.equipped; if (!eq || !eq.bow) { rig.handL.updateWorldMatrix(true, false); return out.setFromMatrixPosition(rig.handL.matrixWorld); }
+  eq.bow.updateWorldMatrix(true, false); return out.setFromMatrixPosition(eq.bow.matrixWorld);
+}
+
 // ------------- instâncias de malha -------------
 // Monta o modelo da arma na mão correta do rig. Devolve { objs: [], tips: [{obj, tip, base}] }
 // opts.style: variante visual ('legion'); opts.trail: cor [r,g,b] da trilha da lâmina
@@ -333,9 +386,13 @@ export function equip(rig, id, opts = {}) {
     const b = MESH.adaga(); mount(b, wl); out.trails.push({ obj: b, ...b.userData, hand: 'L' });
   } else if (id === 'arco') {
     const b = MESH.arco(); mount(b, wl, 0, 0, 0, 0, 0, 0.0);
+    // corda: dois segmentos finos presos às pontas e ao ponto de encaixe (a mão direita o arrasta ao tensionar — ver poseBow); flecha de luz encaixada (some quando não há)
+    const sgeo = () => new THREE.CylinderGeometry(0.0045, 0.0045, 1, 4, 1), str = [new THREE.Mesh(sgeo(), STRING_MAT), new THREE.Mesh(sgeo(), STRING_MAT)];
+    for (const m of str) { m.frustumCulled = false; b.add(m); }
+    const arrow = MESH.flecha(); arrow.visible = false; b.add(arrow);
+    Object.assign(out, { bow: b, string: str, arrow, bowH: b.userData.H, bowZ: b.userData.z0 }); setString(out, 0, out.bowZ);
     const q = new THREE.Group(); const qb = newB(); qb.c.add(cyl(0.07, 0.06, 0.5, 8), M4(0, 0, 0, 0.2, 0, 0.35), '#3a2616', '#6a4a30'); for (let i = 0; i < 5; i++) qb.c.add(box(0.004, 0.1, 0.03), M4(-0.02 + i * 0.012, 0.3 + i * 0.01, 0), '#f4f0e0', '#ffffff');
     const qm = finish(qb); mount(qm, rig.j.spine, 0, 0, 0, 0.0, 0.3, -0.17);
-    out.arrow = MESH.flecha();
   } else {
     const m = MESH[id](); mount(m, wr); out.trails.push({ obj: m, ...m.userData, hand: 'R' });
     if (GRIP2[id]) out.grip2 = { obj: m, z0: GRIP2[id][0], z1: GRIP2[id][1] };
@@ -347,5 +404,5 @@ export function unequip(rig) {
   for (const o of rig.equipped.objs) { o.parent && o.parent.remove(o); o.traverse((c) => { if (c.isMesh) c.geometry.dispose(); }); }
   rig.equipped = null;
 }
-export function arrowMesh() { return MESH.flecha(); }
+export function arrowMesh(style) { return MESH.flecha(style); }
 export function weaponMesh(id) { return MESH[id](); }
