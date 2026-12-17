@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Repasse da entrega 02 e pontos de integração do prólogo
+
+- A base pública desta entrega é `cad7dab`. Consulte `docs/Repasse-Claude-02.md` antes de integrar. Use somente o cumulativo `Prologo-02.zip` OU o complemento de `Prologo-01.zip` OU o bundle Git.
+- Os catálogos MODELOS e LUGARES já estão preenchidos. Preserve-os ao criar os carregadores das tarefas 8 e 15. As casas de Vale-Claro e a ponte já existem em `src/realms/`.
+- Os sete modelos e os objetos do pacto foram vistos em capturas dirigidas. O prólogo jogável e os encontros dependem da lógica. Nenhum envio direto ao GitHub.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Estaca da praça, mesa do Limbo e Lanterna da Morte
 
 - O catálogo `src/mundo/catalogo.js` oferece `estaca` em Valdoria e `mesa` no Limbo. Use o marcador da atriz na praça. A estaca fica 64 cm atrás dele. A mesa tem duas cadeiras e a Lanterna apagada.

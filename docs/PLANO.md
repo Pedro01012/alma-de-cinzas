@@ -10,7 +10,7 @@
 você controla o cavaleiro em 3ª pessoa: anda, corre, rola, pula, troca entre as 6 armas, golpeia (leves em combo, pesados com carga, golpe de corrida, pancada de escudo), bloqueia, **apara**, trava a mira, usa **cinco poderes** (`Q` fogo, `R` gelo, `F` raio, `C` Passo da Morte, `V` Luz) e atira **flechas** com o Arco de Luar (botão direito mira, esquerdo segurado puxa a corda);
 a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no máximo 2 atacam por vez), erguem o escudo, cambaleiam, morrem — e matam você: o jogador renasce e eles voltam para casa.
 Com M você abre a carta e pode escolher **Guiar até o portal**. No Círculo de Pedras, use E para entrar em Feéria. Siga os cristais até o salgueiro-catedral ou volte pelo arco.
-**Ainda faltam o arqueiro, os outros inimigos e chefes, história, interface completa, disparos de áudio pelos eventos e save.** A base técnica:
+**Ainda faltam a IA dos novos inimigos, o duelo com Gorthak, a história, a interface completa, a ligação do áudio aos eventos e o save.** Os sete modelos da entrega 02 já podem ser ligados à lógica. Consulte [o repasse](Repasse-Claude-02.md).
 
 | Área | Estado | Observação |
 |---|---|---|
@@ -31,6 +31,8 @@ Com M você abre a carta e pode escolher **Guiar até o portal**. No Círculo de
 | Combate: dano, guarda/aparar, poise, hit-stop, FX de impacto e trilhas | ✅ | `src/combat.js`, `src/fx.js`, `src/body.js` — **vistos em jogo** contra o Soldado da Legião (números e capturas); **faltam marcações de ataque de chefe (telegraph), luzes pontuais e flechas** |
 | Poderes (fogo, gelo, raio, sombra, luz) e estados alterados | ✅ | `src/powers.js`, `src/proj.js`, `src/status.js` — **os 5 vistos em jogo** contra o Soldado da Legião (números e capturas: dano, congelar/estilhaçar, raio em cadeia e na água, salto às costas, cura e Medo); **gamepad (`LB` + botões) nunca testado**; sem inimigo morto-vivo para a Luz ferir (testado com `cfg.tags` injetado) |
 | Arco e flechas (mira, tensão, disparo, perfuração, flechas cravadas) | ✅ | `src/arrows.js`, `Combat.arrow`, `weapons.js` — **visto em jogo** (mirar, meia tensão e tensão total com o anel dourado, soltar, rastro, impacto, flecha cravada) e por números (26 no peito, ×1,5 na cabeça, perfura 26 → 19,5, a guarda bloqueia); **gamepad (`LT`/`RT`/`RB`) nunca testado**; ainda **nenhum inimigo atira** |
+| Modelos do prólogo e da Legião | ✅ | Lobo, arqueiro, bruto, capitão, esqueleto, Gorthak e Silêncio vistos na vitrine. O catálogo ainda depende da integração com os encontros. |
+| Objetos do prólogo | ✅ | Estaca, Lanterna, mesa e duas cadeiras vistas em estúdio. Carregamento por marcador e descarte testados. |
 | Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
 | Feéria — cenário inicial e portal | ✅ | Círculo de Pedras, lagos, floresta violeta e Trono de Prata vistos no jogo. Faltam a Névoa do Esquecimento, os encontros e a história. |
 | Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | ainda sem cenários |
@@ -92,6 +94,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Repasse acumulado com módulos prontos, pontos de interação testados e limites da integração em docs/Repasse-Claude-02.md.
 - [x] Montagem e descarte de estaca e mesa via LUGARES, duas cadeiras, Lanterna com chama e apoio para Silêncio.
 - [x] Ferramenta de captura offline sem HUD, com enquadramentos verticais e horizontais.
 - [x] Entrega do trabalho anterior à nova divisão, conciliada com o plano do prólogo e as texturas da main em cad7dab.
