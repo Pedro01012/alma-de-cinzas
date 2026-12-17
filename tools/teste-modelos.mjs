@@ -24,11 +24,24 @@ for(const modelo of MODELOS){
   assert(proprios.size>0);
   let descartes=0;
   for(const mat of proprios)mat.addEventListener('dispose',()=>descartes++);
+  // Os dois só podem compartilhar materiais que não recebam o clarão.
+  const corAnterior=[...materiais].map(m=>m.emissive?.getHex());
   a.piscar(.9,.1,.02,.12);
   assert([...proprios].some(m=>m.emissive?.r>.4));
+  assert.deepEqual([...materiais].map(m=>m.emissive?.getHex()),corAnterior);
+  if(['arqueiro','bruto','capitao','gorthak','esqueleto'].includes(id)){
+    for(const ponto of ['mao_d','mao_e','arma'])assert.equal(a.ponto(ponto,v),v);
+  }
   const extras={lobo:['uivar'],esqueleto:['reconstruir'],silencio:['voar']};
   for(const anim of animacoes.concat(extras[id]||[])){
     pose.anim=anim;pose.dur=['andar','correr','parado','morto'].includes(anim)?0:1;
+    if(anim==='preparar'||anim==='golpe'||anim==='recuperar'){
+      for(const golpe of ['pesado','volta','']){
+        pose.golpe=golpe;pose.t=.6;a.animar(e,1/60);
+        grupo.updateMatrixWorld(true);
+        a.root.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)));
+      }
+    }
     vel.z=anim==='andar'?1.4:anim==='correr'?5:0;
     for(let k=0;k<=60;k++){
       pose.olhar=k<31?new Vector3(0,1.5,12):null;

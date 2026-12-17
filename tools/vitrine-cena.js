@@ -2,6 +2,14 @@
 import * as T from 'three';
 import { MODELOS } from '../src/modelos/catalogo.js';
 const quadros={
+  legiao:[
+    ['arqueiro','parado',.4,.59,0,'Arqueiro'],
+    ['bruto','parado',.35,.68,0,'Bruto'],
+    ['capitao','parado',.6,.4,0,'Capitão'],
+    ['arqueiro','preparar',.95,-1.04,0,'Flecha encaixada'],
+    ['bruto','preparar',.79,-.82,0,'Varredura'],
+    ['capitao','golpe',.19,-.6,0,'Corte horizontal'],
+  ],
   lobo:[
     ['lobo','parado',.5,.61,0,'Em alerta'],
     ['lobo','correr',.095,1.37,1,'Corrida'],
@@ -31,7 +39,8 @@ sol.position.set(-3,5,3); sol.castShadow=true;
 Object.assign(sol.shadow.camera,{near:.05,far:17,left:-2.1,right:2.1,top:2.1,bottom:-2.1});
 sol.shadow.mapSize.set(1024,1024);sol.shadow.normalBias=.007; sol.shadow.bias=-.0002;
 const contra=new T.DirectionalLight(0x93caff,3.32);contra.position.set(3,2,-3);
-cena.add(sol,contra);
+const rebatedor=new T.DirectionalLight(0xffeedc,1.28);
+rebatedor.position.set(3,2,4);cena.add(sol,contra,rebatedor);
 const w=innerWidth/cols,h=innerHeight/rows,cam=new T.PerspectiveCamera(29,w/h,.01,70);
 r.setScissorTest(true);
 const e={pos:new T.Vector3(),vel:new T.Vector3(),yaw:0,hp:100,maxHp:100,alive:true,st:{},pose:{anim:'parado',t:0,dur:1,golpe:'',fase:1,olhar:null}};
@@ -51,7 +60,7 @@ for(let i=0;i<modelos.length;i++) {
   const caixa=new T.Box3().setFromObject(m.root,true);
   const alvo=caixa.getCenter(new T.Vector3());
   const x=i%cols*w, y=Math.floor(i/cols)*h;
-  const d=id==='lobo'?(Math.abs(angulo)<.7?3.34:4.13):caixa.max.y*2.57;
+  const d=id==='lobo'?(Math.abs(angulo)<.7?3.34:4.13):caixa.max.y*2.39;
   const centro=id==='lobo'?new T.Vector3(0,anim==='morto'?.39:.573,.026):alvo;
   cam.position.set(d*Math.sin(angulo),centro.y+d*.157,d*Math.cos(angulo));
   cam.lookAt(centro); cam.updateProjectionMatrix();
