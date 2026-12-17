@@ -27,6 +27,9 @@ import { Npc, atualizarNpcs } from './logica/npcs.js';
 import { criarModelo } from './modelos/index.js';
 import { Menus } from './interface/menus.js';
 import { criarJogo, podeSalvar } from './logica/jogo.js';
+import { Objetivo } from './logica/objetivo.js';
+import { Lanterna } from './logica/lanterna.js';
+import { Hud2 } from './interface/hud2.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -76,6 +79,10 @@ function boot() {
   G.camRig.snap(G.player, 0);
   G.hud = new Hud(document.getElementById('ui'));
   G.palco = new Palco(document.getElementById('ui'), G.camRig);   // depois do HUD (que reescreve #ui); o Palco se põe como primeiro filho, atrás dele
+  G.objetivo = new Objetivo(G.events, () => G.prog);               // o objetivo da vez (desenho §5.5): a interface o escreve; grava `G.prog.objetivo`
+  G.lanterna = new Lanterna(G.scene, G.events, (x, z) => G.world.height(x, z));   // chama-guia (tecla G, só depois do pacto)
+  G.hud2 = new Hud2(G.hud.hud);                                    // objetivo, aviso do [E], Marca, Cinzas, frascos e barra de chefe: DENTRO de `.hud`, some junto com ele
+  const temLanterna = () => !!G.prog?.flags?.lanterna;
   // cenas (desenho §5.4): o Diretor liga e desliga o modo 'cutscene'; ao sair, o modo e o HUD voltam ao que eram
   let modoAntesDaCena = 'play';
   G.director = new Diretor(G.palco, G.events, {
@@ -123,6 +130,7 @@ function boot() {
     G.mode = 'play'; G.paused = false; G.frozen = false;
     G.menus.ocultar(); G.menus.ocultarMorte(); G.hud.showHud(true);
     G.player.rig.root.visible = true;
+    G.lanterna.acender(temLanterna());                                   // quem já fez o pacto continua com a Lanterna acesa (G apaga); no começo e no treino, apagada
     G.camRig.want = CAM.dist; G.camRig.snap(G.player, G.player.yaw);     // câmera atrás do cavaleiro, olhando para onde ele olha
     if (travar) { G.input.lock(); audio.music('valdoria'); void audio.initAudio(); }
   }
@@ -171,6 +179,7 @@ function boot() {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
       G.interacao.update(pl, inp);                                // depois do jogador (usa a posição e o giro deste quadro) e depois do Palco (o E que abre uma fala não a fecha)
+      if (inp.hit('KeyG') && temLanterna()) G.lanterna.acender(!G.lanterna.acesa);   // G liga e desliga a chama-guia (só depois do pacto)
       atualizarNpcs(G.npcs, sdt, pl);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(sdt);      // de trás para frente: um corpo que some sai da lista
       G.powers.update(sdt); G.arrows.update(sdt); cb.separate();
@@ -186,7 +195,10 @@ function boot() {
       G.director.update(dt);
       cr.update(dt, pl, null); fx.update(dt);
     } else if (G.mode === 'title') { G.dt = dt; pl.update(dt, null, cr.yaw); cr.title(dt, pl); fx.update(dt); }
+    // a chama-guia só guia no jogo, com o pacto feito e o cavaleiro vivo; em cena, no título, na câmera livre e na morte ela se apaga sozinha (e parada na pausa)
+    if (!G.paused) G.lanterna.update(dt, pl, G.mode === 'play' && !pl.dead && temLanterna() ? G.objetivo.alvoEm(G.reino) : null);
     G.hud.update(pl);
+    G.hud2.update(G);
     const morto = pl.dead && pl.deadT > 0.8;                         // tela de morte (PROVISÓRIO até a Tarefa 13, que escolhe o texto da runa)
     if (morto !== telaDeMorte) { telaDeMorte = morto; if (morto) G.menus.mostrarMorte({}); else G.menus.ocultarMorte(); }
     inp.endFrame();
