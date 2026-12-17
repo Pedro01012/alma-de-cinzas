@@ -56,6 +56,11 @@ export class Construcao {
     // O hash 2D gira no plano XZ no sentido inverso a rotation.y do Three.
     this.mundo.addCollider({ x:p.x, z:p.z, hw:largura/2, hd:fundo/2, rot:-this.angulo, low:baixo }, this.chunk);
   }
+  folhas(x,y,z,r,h,tinta) {
+    if (!this.chunk.copas) return;
+    const v=this.p.set(x,y,z).applyMatrix4(this.origem);
+    this.chunk.copas.push([v.x,v.y,v.z,r,h,tinta]);
+  }
   ponto(x, y, z, cor, potencia, raio) {
     if (!this.perto) return;
     const lampada = new T.PointLight(cor, potencia, raio);

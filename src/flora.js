@@ -1,3 +1,4 @@
+import { Folhagem } from './folhagem.js';
 // Vegetação e rochas: geometrias procedurais com cor por vértice, instanciadas por chunk, com 3 níveis de detalhe.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -91,9 +92,9 @@ function ramos(b, p, copas, seed) {
   for (const [x,y,z,r] of copas) {
     for(let i=0;i<10;i++) {
       const a=i*2.4+r, h=rng()*1.42-.71;
-      const d=r*Math.sqrt(1-h*h);
-      const t=r*(.27+rng()*.24);
-      b.add(folhas, M4(x+d*Math.cos(a),y+h*r*.88,z+d*Math.sin(a),.13,a,0,t,t*.9,t*.84),
+      const d=.79*r*Math.sqrt(1-h*h);
+      const t=r*(.18+rng()*.17);
+      b.add(folhas, M4(x+d*Math.cos(a),y+h*r*.72,z+d*Math.sin(a),.13,a,0,t,t*.9,t*.84),
         p.leafLo,p.leafHi,.19,i);
     }
   }
@@ -186,8 +187,8 @@ const BUILD = {
       const ramo=blobGeo(1,19,.28,0), rng=mulberry32(34);
       for(let i=0;i<25;i++){
         const a=i*2.4, x=Math.cos(a)*2.17, z=Math.sin(a)*2.17;
-        const h=.61+rng()*1.16;
-        b.add(ramo,M4(x,3.95-h*.76,z,0,a,.13,.45,h,.42),p.leafLo,p.leafHi,.16,i);
+        const h=.68+rng()*.91;
+        b.add(ramo,M4(x*.9,3.95-h*.75,z*.9,0,a,.13,.38,h,.34),p.leafLo,p.leafHi,.16,i);
       }
     }
     return { geo: b.build(), r: 0.5, h: 6.5 };
@@ -335,7 +336,9 @@ export class Flora {
     this.world = world; this.def = world.def.flora || null;
     this.geoCache = new Map(); this.mat = floraMaterial(1); this.matLow = floraMaterial(0.4);
     this.q = QUALITY[G.settings.quality] || QUALITY.alto;
-    this.grassG = grassGeo(this.q.grass>=1); this.grassM = grassMaterial();
+    this.folhas=this.q.grass>=.65?new Folhagem(windU.uTime):null;
+    this.grassG=this.folhas?.relva ?? grassGeo(false);
+    this.grassM=this.folhas?.capim ?? grassMaterial();
   }
   getSpecies(sp, lod) {
     const k = sp + lod;
@@ -351,6 +354,7 @@ export class Flora {
     const x0 = ch.x0, z0 = ch.z0, x1 = x0 + ch.size, z1 = z0 + ch.size;
     const m = new THREE.Matrix4(), cc = new THREE.Color();
     const seed = def.seed || 1;
+    if (this.folhas && (lod===0 || (lod===1 && this.q.grass>=1))) ch.copas=[];
     def.species.forEach((s, si) => {
       const cell = s.cell, keep = (s.keep || [1, 0.6, 0.25])[lod] * this.q.trees;
       if (lod > (s.maxLod ?? 2) || keep <= 0) return;
@@ -380,6 +384,13 @@ export class Flora {
         const r1 = hash2(it[3], it[4], seed + 3), r2 = hash2(it[3], it[4], seed + 4), r3 = hash2(it[3], it[4], seed + 5);
         const scl = lerp(sc[0], sc[1], r1) * lodBoost * (s.big && r3 > 0.93 ? 1.9 : 1);
         m.compose(_P.set(it[0], it[1] - 0.15 * scl, it[2]), _Q.setFromEuler(_E.set((r2 - 0.5) * 0.08, r2 * 6.283, (r3 - 0.5) * 0.08)), _S.set(scl * (0.9 + r3 * 0.2), scl, scl * (0.9 + r2 * 0.2)));
+        if (ch.copas) {
+          const x=it[0], y=it[1], z=it[2], k=scl;
+          if (s.sp==='oak') ch.copas.push([x,y+4.95*k,z,3.51*k,2.8*k,0x8ab844]);
+          if (s.sp==='birch') ch.copas.push([x,y+5.07*k,z,2.39*k,2.13*k,0xafd85b]);
+          if (s.sp==='willow') ch.copas.push([x,y+3.59*k,z,3.19*k,2.51*k,0x83b146]);
+          if (s.sp==='bush' && lod===0) ch.copas.push([x,y+.41*k,z,1.19*k,.78*k,0x73a83e]);
+        }
         mesh.setMatrixAt(i, m); if (gmesh) gmesh.setMatrixAt(i, m);
         cc.setHSL(0, 0, 0.9 + r2 * 0.2); if (s.tint) cc.lerp(s.tint, r3 * 0.25); mesh.setColorAt(i, cc);
         if (lod === 0 && sp.r > 0.01) world.addCollider({ x: it[0], z: it[2], r: sp.r * scl * 0.9 }, ch);
@@ -406,7 +417,7 @@ export class Flora {
         gm.castShadow = false; gm.receiveShadow = this.q.grass>=1;
         const lo = g.lo || new THREE.Color('#fff'), hi = g.hi || lo;
         items.forEach((it, i) => {
-          const sc = 0.8 + it[3] * 0.9;
+          const sc = .76 + it[3] * .79;
           m.compose(_P.set(it[0], it[1] - 0.04, it[2]), _Q.setFromEuler(_E.set(0, it[4] * 6.283, 0)), _S.set(sc, sc * (0.8 + it[4] * 0.6), sc));
           gm.setMatrixAt(i, m);
           cc.copy(lo).lerp(hi, it[3]); gm.setColorAt(i, cc);
@@ -417,12 +428,21 @@ export class Flora {
     }
     // props de POI do chunk (definidos pelo reino)
     if (lod <= 1 && world.def.chunkProps) world.def.chunkProps(world, ch, group, lod);
+    this.folhas?.montar(ch,group);
     ch.flora = group; world.group.add(group);
   }
   dispose(ch) {
     if (!ch.flora) return;
     ch.flora.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
     this.world.group.remove(ch.flora); ch.flora = null;
+  }
+  liberarRecursos() {
+    this.folhas?.dispose();
+    if(!this.folhas) { this.grassG.dispose(); this.grassM.dispose(); }
+    for (const {geo,glow} of this.geoCache.values()) { geo.dispose(); glow?.dispose(); }
+    this.geoCache.clear();
+    this.mat.dispose();
+    this.matLow.dispose();
   }
   update(dt) { windU.uTime.value += dt; }
 }

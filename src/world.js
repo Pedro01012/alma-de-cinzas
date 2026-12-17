@@ -277,6 +277,8 @@ export class World {
   }
   dispose() {
     for (const ch of [...this.chunks.values()]) this.disposeChunk(ch);
+    this.flora.liberarRecursos();
+    this.material.dispose();
     this.water.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     G.scene.remove(this.group);

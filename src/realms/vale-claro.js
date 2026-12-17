@@ -34,6 +34,7 @@ function telhado(p, w, d, y, h, cor) {
 
 function floreira(p,x,y,z) {
   p.caixa(x,y,z,1.35,0.24,0.38,ripas);
+  for(const s of lados) p.folhas(x+s*.36,y+.21,z,.45,.24,0x79a039);
   p.caixa(x,y+0.12,z,1.44,0.06,0.42,madeira);
   for(let i=-3; i<=3; i++) {
     p.rocha(x+i*0.18,y+0.21,z,0.23,0.19,0.25,i%2?0x587d30:0x39653e);
@@ -413,8 +414,9 @@ function arvore(p,altura,semente) {
     const x=r*Math.cos(a), z=r*Math.sin(a), y=altura*((i>8?.96:.65)+.2*rng());
     p.viga(0,altura*.38,0,x,y,z,.217,madeira);
     p.rocha(x,y,z,2,1.43+rng()*.53,2,verde[i>8?2:1],a);
+    p.folhas(x,y,z,2.62,1.96,i>8?0xaec850:0x88ab3d);
     if(!p.perto) continue;
-    for(let k=0;k<14;k++) {
+    for(let k=0;k<(p.chunk.copas?5:14);k++) {
       const b=k*2.4+a, h=folhas()*2.7-1.25;
       const d=(1.85+folhas()*.44)*Math.sqrt(1-h*h/2.42);
       const u=x+Math.sin(b)*d, v=z+Math.cos(b)*d;
@@ -438,6 +440,7 @@ function jardim(p,n) {
   for (let i=0;i<n;i++) {
     const x=(i-n/2)*.44, z=rng()-.5;
     p.rocha(x,.13,z,.61,.27+rng()*.17,.52,i%2?0x426225:0x608039,rng()*PI);
+    p.folhas(x,.25,z,.62,.38,0x7d9e36);
     p.rocha(x,.04,.59,.32,.15,.25,i%2?0x897767:0x72614e,rng()*PI);
     for(let j=0;j<7;j++) {
       const u=x+rng()*.64-.32, v=z+.55*rng(),h=.29+rng()*.37;

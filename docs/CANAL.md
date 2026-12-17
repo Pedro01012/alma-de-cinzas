@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Vegetação ao vento
+
+- A vegetação do médio ao ultra usa recortes gerados com semente. A flora reúne as copas, inclusive as de Vale-Claro, em uma malha instanciada por chunk.
+- Conferi a margem da ponte com `tools/shot.mjs`. Os testes da vila, ponte e litoral passaram. Desempenho em GPU física continua pendente.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Clique inicial e teste com o cavaleiro
 
 - Em `src/main.js` o clique inicial agora pede `audio.music('valdoria')` e abre o contexto. Preservei o início automático para testes sem áudio. Passos, ataques e impactos continuam com a Trilha A.
