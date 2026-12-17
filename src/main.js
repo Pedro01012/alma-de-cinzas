@@ -1,7 +1,7 @@
 // Ponto de entrada: monta o mundo, o jogador e a câmera; laço principal (simular → desenhar); título/pausa; harness de depuração `window.__dev`.
 import * as THREE from 'three';
 import * as audio from './audio.js';
-import { G } from './state.js';
+import { G, QUALITY } from './state.js';
 import { createRenderer, buildComposer, resize } from './renderer.js';
 import { Sky, Lighting } from './sky.js';
 import { World } from './world.js';
@@ -44,6 +44,7 @@ function findOpen(x, z, r, maxR) {
 }
 
 function boot() {
+  if (Object.hasOwn(QUALITY, params.get('q'))) G.settings.quality = params.get('q');   // ?q=baixo|medio|alto|ultra (testes por captura: o Chromium por software leva segundos por quadro no alto)
   G.events = new Eventos();
   G.salvar = criarSalvar(escolherBackend());
   G.audio = audio;
