@@ -147,6 +147,7 @@ function boot() {
     const p = G.player;
     p.target = null; p.guard = false; p.aiming = false; p.charging = false; p.sprinting = false;
     p.respawn();                                                          // vida, estamina e Essência cheias, parado, câmera atrás
+    if (G.prog) p.aplicarProgresso(G.prog); else p.liberarTudo();         // jogo de verdade: só as armas, poderes e vida do progresso; campo de treino e título: tudo liberado
     if (onde) { G.world.preload(onde.x, onde.z); p.teleport(onde.x, onde.z, onde.yaw ?? p.yaw); }
   }
   // grupo da Legião perto do ponto de partida, virado para o sul (PROVISÓRIO, para testar o combate: a colocação real de acampamentos e patrulhas é do mundo — Trilha B)

@@ -10,6 +10,7 @@ import { Animator, rollAnim, deathAnim, staggerAnim } from './anim.js';
 import { stepBody } from './body.js';
 import { getWeapon, equip, poseBow, bowPose } from './weapons.js';
 import { PODERES, ORDEM, castClip } from './powers.js';
+import { beberElixir, ELIXIR_CURA } from './logica/progresso.js';
 
 export const ARMAS = ['espada', 'montante', 'lanca', 'adagas', 'martelo', 'arco'];
 
@@ -20,14 +21,14 @@ export const T = {
   rollDur: 0.62, rollSpeed: 9.4, rollStam: 16, inv: [0.06, 0.42],
   stamMax: 100, stamRegen: 26, stamDelay: 0.75, sprintCost: 9, jumpCost: 10, exhaustAt: 30,
   heavyHold: 0.18, comboGap: 0.55, buffer: 0.4, chargeMax: 1.2,
-  hpMax: 100, essMax: 100, respawnAfter: 3.6,
+  hpMax: 100, essMax: 100, respawnAfter: 3.6, drinkDur: 0.8,      // drinkDur: beber um Elixir de Vela (s)
   parryWindow: 0.2, grace: 0.3, hurtDur: 0.5, essPerHit: 4,
   draw: 0.75, nock: 0.32, quick: 0.26, quickPower: 0.4, minPower: 0.25, arrowStam: 6, aimYaw: 0.5,      // arco: tensão total (s), tempo de encaixar a próxima flecha, tiro rápido, flecha fraca, estamina por flecha, giro do corpo ao mirar (rad)
 };
 const _pt = new THREE.Vector3();
 
 // controles lidos a cada quadro (objeto reaproveitado)
-const C = { mx: 0, my: 0, sprint: false, jump: false, roll: false, block: false, atkHeld: false, lightTap: false, heavyStart: false, swap: -1, swapDir: 0, lock: false, cast: '' };
+const C = { mx: 0, my: 0, sprint: false, jump: false, roll: false, block: false, atkHeld: false, lightTap: false, heavyStart: false, swap: -1, swapDir: 0, lock: false, cast: '', drink: false };
 const _mv = { x: 0, y: 0 };
 
 export class Player {
@@ -42,6 +43,7 @@ export class Player {
     // recursos
     this.maxHp = T.hpMax; this.hp = this.maxHp; this.maxStam = T.stamMax; this.stam = this.maxStam; this.maxEss = T.essMax; this.ess = this.maxEss;
     this.stamT = 0; this.exhausted = false; this.hurtT = 0; this.deadT = 0; this.invuln = false;
+    this.danoMul = 1; this.hpPiso = 0;       // multiplicador do dano dos golpes (a espada partida dá metade); fração da vida máxima abaixo da qual a vida não desce (o duelo do prólogo)
     // movimento
     this.state = 'free'; this.stT = 0; this.grounded = true; this.guard = false; this.aiming = false; this.sprinting = false; this.moving = false;
     this.dirX = 0; this.dirZ = 1; this.mag = 0; this.speed = 0; this.waterK = 1; this.crouchK = 0; this.landK = 0; this.rollYaw = 0;
@@ -88,6 +90,23 @@ export class Player {
     return e ? Math.atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z) : null;
   }
   nextWeapon(d) { const i = this.weapons.indexOf(this.weaponId); this.setWeapon(this.weapons[(i + d + this.weapons.length) % this.weapons.length]); }
+  // Aplica o progresso do jogo (G.prog): só as armas e os poderes que o cavaleiro já tem, a arma em mãos, a vida salva e o dano da espada partida.
+  // Copia e filtra, para um save com arma desconhecida, repetida ou lista vazia nunca deixar o cavaleiro sem arma; zera o piso de vida (quem o põe é o duelo).
+  aplicarProgresso(prog) {
+    const armas = [...new Set(Array.isArray(prog.armas) ? prog.armas : [])].filter((id) => ARMAS.includes(id));
+    this.weapons = armas.length ? armas : [ARMAS[0]];
+    const poderes = Array.isArray(prog.poderes) ? prog.poderes : [];
+    for (const id of ORDEM) this.powers[id] = poderes.includes(id);
+    this.setWeapon(this.weapons.includes(prog.armaAtual) ? prog.armaAtual : this.weapons[0]);
+    this.hp = Number.isFinite(prog.hp) ? clamp(prog.hp, 1, this.maxHp) : this.maxHp;
+    this.hpPiso = 0; this.danoMul = prog.flags && prog.flags.espadaPartida ? 0.5 : 1;
+  }
+  // Tudo liberado, como no campo de treino e no título: todas as armas e poderes, sem piso de vida nem dano reduzido.
+  liberarTudo() {
+    this.weapons = ARMAS.slice();
+    for (const id of ORDEM) this.powers[id] = true;
+    this.hpPiso = 0; this.danoMul = 1;
+  }
   get dead() { return this.state === 'dead'; }
   get alive() { return this.state !== 'dead'; }
   // posição do peito (para alvos/inimigos)
@@ -96,7 +115,7 @@ export class Player {
   // ---------------------------------------------------------------- entrada → controles
   _read(inp, dt) {
     const c = C;
-    c.mx = c.my = 0; c.sprint = c.jump = c.roll = c.block = c.atkHeld = c.lightTap = c.heavyStart = c.lock = false; c.swap = -1; c.swapDir = 0; c.cast = '';
+    c.mx = c.my = 0; c.sprint = c.jump = c.roll = c.block = c.atkHeld = c.lightTap = c.heavyStart = c.lock = c.drink = false; c.swap = -1; c.swapDir = 0; c.cast = '';
     if (!inp || inp.uiOpen) { this.atkArm = false; return c; }
     inp.move(_mv); c.mx = _mv.x; c.my = _mv.y;
     const shift = inp.down('ShiftLeft') || inp.down('ShiftRight') || inp.gdown('LS');
@@ -107,6 +126,7 @@ export class Player {
     c.block = inp.mdown(2) || inp.gdown('LT');
     c.atkHeld = inp.mdown(0) || inp.gdown('RT');
     c.lock = inp.hit('Tab') || inp.mhit(1) || inp.ghit('RS');
+    c.drink = inp.hit('KeyX') || (inp.ghit('Y') && !lb);                  // Elixir de Vela (no controle, Y; com LB o Y é de poder)
     // ataque: toque no botão esquerdo = leve (ao soltar); segurar = pesado; no controle, RB = leve e RT = pesado
     if (inp.mhit(0)) { this.atkArm = true; this.atkT = 0; }
     if (this.atkArm) {
@@ -160,6 +180,7 @@ export class Player {
       case 'roll': this._roll(dt, c); break;
       case 'attack': this._attack(dt, c); break;
       case 'cast': this._cast(dt, c); break;
+      case 'drink': this._drink(dt); break;
       case 'hurt': this._hurt(dt, c); break;
       case 'dead': this._dead(dt); break;
     }
@@ -193,6 +214,7 @@ export class Player {
     // ações
     if (g && this.bufRoll > 0 && this.stam > 4) { this._startRoll(); return; }
     if (g && this.bufCast) { const id = this.bufCast; this.bufCast = ''; this.bufCastT = 0; if (this._startCast(id)) return; }
+    if (g && c.drink && this._startDrink()) return;
     if (g && c.jump && this.stam >= 4) { this.stam = Math.max(0, this.stam - T.jumpCost); this.stamT = T.stamDelay * 0.6; this.vel.y = T.jumpV; this.grounded = false; this.pos.y += 0.02; return; }
     if (g && this.stam > 0) {
       if (this.bufLight > 0 && !w.ranged) { if (this._startAttack(this._lightKind())) { this.bufLight = 0; return; } }
@@ -258,7 +280,7 @@ export class Player {
     if (tA >= m.hit[0] && tA <= m.hit[1] && !this.charging && G.combat) {
       if (m.multi && tA - this.multiT >= m.multi) { this.hitSet.length = 0; this.multiT = tA; }
       const bonus = this.kind === 'heavy' ? 1 + 0.6 * Math.min(1, this.chargeT / T.chargeMax) : 1;      // segurar o pesado aumenta o dano
-      G.combat.melee(this, m, this.w.dano * bonus, this.hitSet);
+      G.combat.melee(this, m, this.w.dano * bonus * this.danoMul, this.hitSet);
     }
     // virar antes do golpe sair: para o alvo (travado ou à frente) ou, sem alvo, para onde o jogador aponta
     if (tA < m.hit[0] - 0.08) {
@@ -353,6 +375,28 @@ export class Player {
     }
   }
 
+  // ---------------------------------------------------------------- Elixir de Vela (logica/progresso.js)
+  // X (no controle, Y) gasta um frasco de G.prog e cura ELIXIR_CURA de vida em 1 s. Só em `free`, no chão, com frascos e a vida incompleta; senão não acontece nada.
+  // Beber leva T.drinkDur: o cavaleiro anda devagar e não golpeia, rola nem lança poder. Um golpe forte o interrompe, mas a cura já começada continua.
+  _startDrink() {
+    const prog = G.prog;
+    if (this.state !== 'free' || !this.grounded || !prog || !prog.elixires || this.hp >= this.maxHp || !beberElixir(prog)) return false;
+    this.state = 'drink'; this.stT = 0; this.bufRoll = 0; this.bufLight = 0;
+    this.m = null; this.kind = ''; this.charging = false; this.guard = false; this.aiming = false; this.sprinting = false; this.combo = 0; this.comboT = 0; this._bowOff();
+    this.an.stopMove();
+    this.heal(ELIXIR_CURA, 1);
+    if (G.events) G.events.emit('elixir', { restam: prog.elixires.n });
+    return true;
+  }
+  _drink(dt) {
+    this.stT += dt;
+    const f = 0.5 * T.walk * this.w.moveMul * this.waterK;                        // anda à metade da velocidade
+    this.wx = this.dirX * f * this.mag; this.wz = this.dirZ * f * this.mag; this.k = 9;
+    if (this.target) this.yaw = dampAngle(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z), T.turn, dt);
+    else if (this.moving) this.yaw = dampAngle(this.yaw, Math.atan2(this.dirX, this.dirZ), T.turn, dt);
+    if (this.stT >= T.drinkDur) { this.state = 'free'; this.stT = 0; }
+  }
+
   // ---------------------------------------------------------------- dano recebido
   // Pacote de dano vindo de combat.js. Devolve: 0 ignorado (morto ou invulnerável), 1 sofreu o golpe, 2 bloqueou, 3 aparou, 4 morreu.
   takeHit(P) {
@@ -370,7 +414,7 @@ export class Player {
       const cost = dmg * blk.stam;
       if (this.stam >= cost) {                                                  // bloqueio: absorve parte do dano e custa estamina
         this.stam -= cost; this.stamT = T.stamDelay + 0.4;
-        this.hp = Math.max(1, this.hp - dmg * (1 - blk.absorb));
+        this._perderVida(dmg * (1 - blk.absorb), 1);
         this.an.hit(angDiff(this.yaw, toAtt), 0.5); this.vel.x -= Math.sin(toAtt) * (1.8 + P.stagger * 0.7); this.vel.z -= Math.cos(toAtt) * (1.8 + P.stagger * 0.7);
         this.graceT = 0.12; if (G.camRig) G.camRig.shake(0.18 + dmg / 80);
         return 2;
@@ -406,10 +450,17 @@ export class Player {
     this.hp += h; this.healLeft = this.healLeft - h < 0.01 ? 0 : this.healLeft - h;
     if (G.fx && (this.healFx -= dt) <= 0) { this.healFx = 0.05; G.fx.heal(this.pos.x, this.pos.y, this.pos.z); }
   }
+  // Tira `amount` de vida sem passar do piso: `hpPiso` (fração da vida máxima) ou o `minimo` fixo, o que for maior. Quem já está abaixo do piso não é curado por isso.
+  // Se o golpe levaria a vida ao piso ou abaixo dele (e há um `hpPiso`), avisa `jogador:piso` a cada golpe assim: o duelo do prólogo corta para a cena da espada partida.
+  _perderVida(amount, minimo = 0) {
+    const piso = Math.max(minimo, this.hpPiso * this.maxHp), antes = this.hp;
+    this.hp = Math.max(Math.min(antes, piso), antes - amount);
+    if (this.hpPiso > 0 && antes - amount <= piso && G.events) G.events.emit('jogador:piso', {});
+  }
   // dano direto (queda, testes). Devolve true se o dano foi aplicado.
   damage(amount, fromYaw = 0, power = 1) {
     if (this.state === 'dead' || this.invuln || amount <= 0) return false;
-    this.hp = Math.max(0, this.hp - amount); this.hurtT = 0.35;
+    this._perderVida(amount); this.hurtT = 0.35;
     this.an.hit(fromYaw - this.yaw, power); this.rig.flash(1, 0.25, 0.18, 0.16);
     if (G.grade) G.grade.uHurt.value = Math.max(G.grade.uHurt.value, Math.min(1, 0.4 + amount / 60));
     if (G.camRig) G.camRig.shake(0.5 + amount / 40);
@@ -417,21 +468,25 @@ export class Player {
     return true;
   }
   die() {
+    if (this.state === 'dead') return;                                            // morrer de novo não conta outra morte
     this.state = 'dead'; this.deadT = 0; this.target = null; this.guard = false; this.aiming = false; this.charging = false; this.m = null; this.graceT = 0; this.healLeft = 0; this._bowOff();
     this.an.stopMove(); this.an.playOvr(this.deathC, 1, true);
     this.vel.x *= 0.4; this.vel.z *= 0.4;
+    if (G.events) G.events.emit('jogador:morreu', { x: this.pos.x, z: this.pos.z });
   }
   _dead(dt) {
     this.deadT += dt; this.wx = this.wz = 0; this.k = 6;
     if (this.deadT >= T.respawnAfter) this.respawn();
   }
   respawn() {
+    const reviveu = this.state === 'dead';                                       // só quem estava morto "reviveu" (o jogo também usa respawn() para repor o cavaleiro vivo)
     this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = ''; this.shadowT = 0; this.healLeft = 0;
     for (const id of ORDEM) this.cd[id] = 0;
     this.state = 'free'; this.stT = 0; this.m = null; this.an.clearOvr(); this.an.stopMove();
     this.teleport(this.spawn.x, this.spawn.z, this.spawn.yaw);
     if (G.camRig) G.camRig.snap(this, this.spawn.yaw);          // câmera atrás do cavaleiro (yaw da câmera = para onde ela olha)
     this.rig.root.visible = true;
+    if (reviveu && G.events) G.events.emit('jogador:reviveu', {});
   }
 
   // ---------------------------------------------------------------- física (compartilhada com os inimigos: src/body.js)

@@ -63,7 +63,7 @@ export function textoDaMorte({ runa = null, cobrou = false } = {}) {
 
 const TECLAS = [
   ['W A S D', 'mover'], ['Shift', 'correr'], ['Espaço', 'rolar'], ['Shift + Espaço', 'pular'],
-  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q  R  F  C  V', 'poderes: fogo · gelo · raio · sombra · luz'], ['1 – 6', 'trocar de arma'], ['E', 'interagir'], ['G', 'Lanterna'], ['M', 'mapa'], ['Esc', 'pausa'],
+  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q  R  F  C  V', 'poderes: fogo · gelo · raio · sombra · luz'], ['1 – 6', 'trocar de arma'], ['E', 'interagir'], ['X', 'elixir'], ['G', 'Lanterna'], ['M', 'mapa'], ['Esc', 'pausa'],
 ];
 
 function el(classe, pai, tag = 'div', texto = '') {
