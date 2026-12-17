@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Vegetação ribeirinha em Valdoria
+
+- A cota do leito determina o que cresce na margem. O setor próximo reúne as peças em uma malha sem colisores ou texturas novas.
+- A distribuição evita estradas e varia de densidade conforme a qualidade. A lógica da travessia está preservada.
+- Build e teste-margens passaram. Conferi os enquadramentos margem e lirios no jogo.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Acabamento do cavaleiro em jogo
 
 - O ambiente instala os acabamentos uma vez por Rig. A capa usa a malha original com UV e bordado local da Casa do Cervo.

@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  margem:{cam:[-74.2,512.9,1.27,-54,474,3.31],sol:2.48,fov:52,paisagem:true},
+  lirios:{cam:[-68.1,504.4,.69,-59.3,486.1,1.76],sol:2.64,fov:48,absoluta:true},
   aldren:{cam:[-80.75,712.48,1.16,-80,707,1.12],fov:40,sol:2.54,heroi:[-80.33,708.07,.23]},
   cervo:{cam:[-79.8,717.95,1.26,-80,699,1.97],fov:44,sol:2.48,heroi:[-79.47,713.02,3.3]},
   capela:{cam:[-79.7,697.7,1.43,-84,684,4.85],fov:59,sol:2.63},
@@ -26,7 +28,7 @@ const fotos={
 const pedidos=process.argv.slice(2);
 if(!pedidos.length||pedidos.some(n=>!Object.hasOwn(fotos,n)))throw new Error('Escolha entre '+Object.keys(fotos).join(', '));
 
-async function fotografar({cam,fov,sol,feeria,heroi,elenco=[]}){
+async function fotografar({cam,fov,sol,feeria,heroi,elenco=[],absoluta}){
   const {G,THREE}=window.__dev;
   await G.world.pbr.pronto;
   __dev.start();__dev.freeze();__dev.clear();
@@ -37,7 +39,9 @@ async function fotografar({cam,fov,sol,feeria,heroi,elenco=[]}){
     __dev.run(.8);
   }else __dev.time(sol);
   if(G.world.id!==(feeria?'feeria':'valdoria')||G.world.pbr.falha)throw new Error('O cenário não ficou pronto.');
-  __dev.ground(...cam);__dev.prep();
+  if(absoluta)__dev.cam(cam[0],cam[2],cam[1],cam[3],cam[5],cam[4]);
+  else __dev.ground(...cam);
+  __dev.prep();
   G.camera.fov=fov;G.camera.updateProjectionMatrix();
   if(heroi){
     G.player.teleport(...heroi);G.player.rig.root.visible=true;

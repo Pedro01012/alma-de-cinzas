@@ -1,3 +1,4 @@
+import { margens } from './margens.js';
 import { cultivo, semear } from './campos.js';
 import { dentroDaVila, pedraFria } from './pedra-fria.js';
 import { ponte, pisoPonte } from './ponte.js';
@@ -244,6 +245,7 @@ export default {
     marcos(mundo, chunk, grupo, lod, PLACES);
     litoral(mundo,chunk,grupo,lod,PLACES.farol);
     ponte(mundo,chunk,grupo,lod);
+    margens(mundo,chunk,grupo,lod,riverD,roadD);
     pedraFria(mundo,chunk,grupo,lod,PLACES.pedraFria);
   },
   dayCycle: true,
