@@ -12,7 +12,7 @@ const [,, js = 'true', esperaMs = '300', url = 'http://localhost:8123/index.html
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox'],
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 const erros = [];
 let paginaComErro = false;
 page.on('console', (m) => {
@@ -26,7 +26,7 @@ page.on('pageerror', (e) => {
 
 let saida = 1;
 try {
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });   // o evento load espera as texturas PBR; __ready basta
   await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   // `await` na expressão: embrulha numa função assíncrona dentro da página
   const r = await page.evaluate(async (codigo) => {

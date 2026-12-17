@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: +W, height: +H }, device
 const logs = [];
 page.on('console', m => { const t = m.text(); if (!/GPU stall|GL Driver|ReadPixels/.test(t)) logs.push(`[${m.type()}] ${t}`); });
 page.on('pageerror', e => logs.push(`[pageerror] ${e.message}\n${(e.stack||'').split('\n').slice(0,5).join('\n')}`));
-await page.goto(url, { waitUntil: 'load' });
+await page.goto(url, { waitUntil: 'domcontentloaded' });   // o evento load espera as texturas PBR, que chegam aos poucos com o jogo já rodando; __ready basta
 await page.waitForFunction(() => window.__ready, null, { timeout: 60000 }).catch(() => logs.push('[timeout] __ready'));
 if (js) { try { const r = await page.evaluate(js); if (r !== undefined) logs.push('[eval] ' + JSON.stringify(r)); } catch (e) { logs.push('[evalerr] ' + e.message); } }
 await page.waitForTimeout(+wait);
