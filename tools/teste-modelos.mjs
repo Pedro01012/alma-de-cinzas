@@ -32,7 +32,7 @@ for(const modelo of MODELOS){
   if(['arqueiro','bruto','capitao','gorthak','esqueleto'].includes(id)){
     for(const ponto of ['mao_d','mao_e','arma'])assert.equal(a.ponto(ponto,v),v);
   }
-  const extras={lobo:['uivar'],esqueleto:['reconstruir'],silencio:['voar']};
+  const extras={lobo:['uivar'],esqueleto:['reconstruir'],silencio:['voar','pousar','observar','grasnar']};
   for(const anim of animacoes.concat(extras[id]||[])){
     pose.anim=anim;pose.dur=['andar','correr','parado','morto'].includes(anim)?0:1;
     if(anim==='preparar'||anim==='golpe'||anim==='recuperar'){

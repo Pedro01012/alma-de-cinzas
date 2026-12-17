@@ -5,4 +5,5 @@ import bruto from './bruto.js';
 import capitao from './capitao.js';
 import esqueleto from './esqueleto.js';
 import gorthak from './gorthak.js';
-export const MODELOS=[lobo,arqueiro,bruto,capitao,esqueleto,gorthak];
+import silencio from './silencio.js';
+export const MODELOS=[lobo,arqueiro,bruto,capitao,esqueleto,gorthak,silencio];

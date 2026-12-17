@@ -2,6 +2,14 @@
 import * as T from 'three';
 import { MODELOS } from '../src/modelos/catalogo.js';
 const quadros={
+  silencio:[
+    ['silencio','parado',0,1.26,0,'Silêncio'],
+    ['silencio','observar',.5,-.27,0,'Vigília'],
+    ['silencio','grasnar',.5,-1.55,0,'Grasnido'],
+    ['silencio','voar',.053,.13,0,'Voo'],
+    ['silencio','voar',.132,-.51,0,'Asas abertas'],
+    ['silencio','pousar',.605,.34,0,'Pouso'],
+  ],
   cinzas:[
     ['gorthak','parado',.5,-.31,0,'Gorthak'],
     ['gorthak','preparar',.74,-.57,0,'Rei-Lobo'],
@@ -68,7 +76,7 @@ for(let i=0;i<modelos.length;i++) {
   const caixa=new T.Box3().setFromObject(m.root,true);
   const alvo=caixa.getCenter(new T.Vector3());
   const x=i%cols*w, y=Math.floor(i/cols)*h;
-  const d=id==='lobo'?(Math.abs(angulo)<.7?3.34:4.13):Math.max(caixa.max.y*2.39,(caixa.max.x-caixa.min.x)*1.93);
+  const d=id==='silencio'?Math.max(1.3,(caixa.max.x-caixa.min.x)*2.02,caixa.max.y*2.63):id==='lobo'?(Math.abs(angulo)<.7?3.34:4.13):Math.max(caixa.max.y*2.39,(caixa.max.x-caixa.min.x)*1.93);
   const centro=id==='lobo'?new T.Vector3(0,anim==='morto'?.39:.573,.026):alvo;
   cam.position.set(d*Math.sin(angulo),centro.y+d*.157,d*Math.cos(angulo));
   cam.lookAt(centro); cam.updateProjectionMatrix();

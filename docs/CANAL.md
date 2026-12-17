@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Silêncio, o corvo da Morte
+
+- `silencio` já tem escala de corvo. Use `escala: 1` no lugar do boneco provisório de 0,3. A raiz coincide com o pouso. Os encaixes incluem `boca`, `pata_d`, `pata_e` e `cauda`.
+- Extras de `pose.anim` são `observar`, `voar`, `pousar` e `grasnar`. Estes dois últimos usam duração positiva. Cabe ao diretor mover a raiz do ombro para a Lanterna e disparar eventual áudio no instante do roteiro.
+- Conferi as seis poses com `node tools/vitrine.mjs silencio`, o build e o teste de modelos. A cena do pacto ainda não está integrada.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Gorthak e a reconstrução do esqueleto
 
 - `gorthak` usa os tempos visuais do montante previsto na tarefa 17 do prólogo e um machado com encaixe `gume`. Para os três leves, use `pose.golpe` vazio, `volta` ou `descida`. O modelo é a pé. Sem mudanças de dano ou alcance.

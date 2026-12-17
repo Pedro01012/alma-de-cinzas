@@ -70,6 +70,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 > Desde 2026-12-17 (§2): a **lógica** de todas as trilhas é do Claude; o **visual** (modelos, construções, reinos, texturas, visual da interface) é do GPT. As trilhas abaixo continuam valendo como lista do que falta.
 
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
+- [x] Modelo de Silêncio com asas, pés, bico e olhar articulados no catálogo.
 - [x] Gorthak com machado, máscara e pele de lobo. Esqueleto articulado com reconstrução. Falta o duelo na lógica.
 - [x] Kits da Legião e poses do arco, do malho e da espada com escudo no catálogo. IA pendente.
 - [x] Lobo cinzento articulado no catálogo de modelos, com mordida, uivo e apoio das patas. Falta ligá-lo à IA.
