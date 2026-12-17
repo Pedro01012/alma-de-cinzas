@@ -1,4 +1,5 @@
 // Feéria — o caminho de musgo une o arco e o Trono de Prata entre dois lagos.
+import { salgueiro } from './trono.js';
 import { veu, vagalumes } from './encantos.js';
 import { Vector3 } from 'three';
 import { C, fbm, gauss, lerp, noise2, smooth } from '../util.js';
@@ -16,7 +17,7 @@ function altura(x,z) {
   const vale=19*gauss(x,z,48,-30,48)+18*gauss(x,z,-46,36,47);
   const serra=smooth(152,385,r)*(71+65*fbm(x*.006,z*.006,4));
   const ilhas=13*gauss(x,z,49,-32,9)+14*gauss(x,z,-44,46,12);
-  const margem=1.15+2.55*smooth(52,96,Math.abs(z));
+  const margem=1.15+2.55*smooth(36,73,Math.abs(z));
   return lerp(margem,bosques+serra+ilhas-vale,smooth(0,15,Math.min(d-4.6,clareira(x,z))));
 }
 
@@ -77,6 +78,7 @@ function farolete(p) {
 function chunkProps(mundo,ch,grupo,lod) {
   vagalumes(mundo,ch,grupo,lod);
   const p=new Construcao(mundo,ch,grupo,lod);
+  p.colocar(TRONO.x,TRONO.z,0,salgueiro);
   p.colocar(ARCO.x,ARCO.z,0,retorno);
   for(let i=-4;i<=5;i++) {
     const z=i*16+3;

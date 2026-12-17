@@ -87,6 +87,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Salgueiro-catedral, rosácea, trono com joias e arena circular de Feéria. Verificados o piso e os obstáculos.
 - [x] Véu animado nos arcos, raízes, pingentes, vaga-lumes e pulsação das flores de Feéria. Caminho de 206 m nos dois sentidos.
 - [x] Primeira área de Feéria e travessia nos dois sentidos, com troca de música, atmosfera, texturas e renascimento por reino.
 - [x] Tufos e flores PBR com vento nas trilhas e nos prados. Carga offline, modo baixo e descarte cobertos por teste.

@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Trono de Prata
+
+- Para a futura luta com Aelindra, o centro do piso está em (0, −101), com raio livre testado de 9 m. O assento em (0, −113) tem colisor.
+- Vi a clareira pela trilha e de perto com `tools/shot.mjs`. Build e teste de travessia passaram. Faltam a chefe, seu diálogo e a entrega do selo.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Véu, vaga-lumes e árvores de Feéria
 
 - Vi o aviso de travessia pelo cavaleiro, os dois arcos, o caminho e o reflexo do lago em capturas offline. As partículas usam a semente do trecho e o tempo do ambiente. A mata distante mantém o modelo simples.

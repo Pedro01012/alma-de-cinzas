@@ -22,6 +22,14 @@ for(const lado of [-1,1]) {
     assert(Math.abs(pos.x-eixo(pos.z))<.01 && Math.abs(pos.z-z-.1*lado)<.01,'Obstáculo em '+z);
   }
 }
+mundo.preload(0,-104);
+assert(mundo.blockedAt(0,-113,.42),'Assento sem colisor');
+for(let i=0;i<32;i++) {
+  const a=i*Math.PI/16;
+  const x=9*Math.sin(a),z=-101+9*Math.cos(a);
+  assert(!mundo.blockedAt(x,z,.42),'Arena bloqueada');
+  assert(Math.abs(mundo.height(x,z)-3.7)<1e-6,'Piso da arena irregular');
+}
 mundo.preload(0,104);
 const trechos=[...mundo.chunks.values()].filter(ch=>ch.flora);
 const objetos=trechos.flatMap(ch=>ch.flora.children);
