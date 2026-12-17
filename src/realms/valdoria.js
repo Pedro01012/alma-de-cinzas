@@ -1,3 +1,4 @@
+import { dentroDaVila, pedraFria } from './pedra-fria.js';
 import { ponte, pisoPonte } from './ponte.js';
 import { litoral, pisoCais } from './litoral.js';
 import { marcos } from './marcos.js';
@@ -64,10 +65,12 @@ export function clearFlats() { LAND.length = 0; }
 
 const centro = PLACES.valeClaro;
 addFlat(centro.x, centro.z, 44, 24);
+addFlat(PLACES.pedraFria.x, PLACES.pedraFria.z,68,28);
 addFlat(centro.x+13, centro.z-57, 6, 9);
 addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
 addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
-const areaConstruida = (x,z) => (x+400)**2+(z-1000)**2 < 21**2 ||
+const areaConstruida = (x,z) => dentroDaVila(x-480,z-420) ||
+  (x+400)**2+(z-1000)**2 < 21**2 ||
   (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
   (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
   (x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52 ||
@@ -157,6 +160,10 @@ export function color(x, z, h, ny, out, size) {
   // estradas
   const rd = roadD(x, z);
   if (rd < 7) out.lerp(_t.copy(cRoad).lerp(cRoadDk, n2), (1 - smooth(2.4, 6.5, rd)) * 0.92);
+  if (dentroDaVila(x-480,z-420)) {
+    const peso=1-smooth(36,58,Math.hypot(x-480,z-420));
+    out.lerp(_t.copy(cRockLo).lerp(cRoadDk,n2),.45+.52*peso);
+  }
   const prac = Math.hypot(x-centro.x,z-centro.z);
   if ((x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52) {
     const dist = Math.hypot(x-PLACES.fortaleza.x, z-PLACES.fortaleza.z);
@@ -234,6 +241,7 @@ export default {
     marcos(mundo, chunk, grupo, lod, PLACES);
     litoral(mundo,chunk,grupo,lod,PLACES.farol);
     ponte(mundo,chunk,grupo,lod);
+    pedraFria(mundo,chunk,grupo,lod,PLACES.pedraFria);
   },
   dayCycle: true,
 };

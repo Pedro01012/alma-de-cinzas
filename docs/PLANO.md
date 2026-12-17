@@ -19,7 +19,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Água / lava / mar de nuvens (shader) | ✅ | espuma nas margens dos rios e do mar |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Texturas PBR: 46 materiais em 1K (pedra, chão, madeira, telhados, metais, tecidos, reinos) + 8 cartões de vegetação | ✅ | `game/texturas/` + `src/texturas.js` — **vistas numa galeria com o Three.js do jogo** (navegador sem GPU); **ainda não usadas no mundo**: escolher onde é trabalho de criação (guia em `game/texturas/LEIA-ME.md`) |
-| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Fortaleza de Cinzas, Círculo de Pedras e Farol vistos em captura. Ainda sem NPCs ou interações. |
+| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Pedra-Fria, Fortaleza de Cinzas, Círculo de Pedras e Farol vistos em captura. Ainda sem NPCs ou interações. |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
 | Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
@@ -85,6 +85,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Exterior de Pedra-Fria com muralhas, poço, pátio e dois acessos. Colisões verificadas nos dois níveis de detalhe.
 - [x] Lampiões de proximidade, iluminação da forja e do cais, fumaça de chaminés e fagulhas animadas.
 - [x] Casco curvo, velas costuradas, cabos de amarração, rede de pesca e estacas do cais apoiadas no leito.
 - [x] Reflexos da cena no rio e no mar nos presets alto e ultra, com ondulação e recorte na linha da água.
@@ -94,7 +95,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
 - [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Faltam o evento do Selo de Sangue e a travessia para Feéria.
 - [x] Exterior do Farol com lanterna, enseada, casa, barco e cais caminhável. Faltam Joaquim, interior e Memória.
-- [ ] Valdoria: Pedra-Fria, Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
+- [ ] Valdoria: Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
 - [x] Ponte na estrada ao norte de Vale-Claro. Seis travessias com a física do jogador, em ambas as direções.
 - [ ] Ruínas com colisores e luzes.
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).

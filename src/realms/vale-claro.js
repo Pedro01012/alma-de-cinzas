@@ -253,7 +253,7 @@ function capela(p) {
   p.caixa(0,5.8,8.61,0.48,0.48,0.1,ouro,PI/4);
 }
 
-function barril(p,x,z) {
+export function barril(p,x,z) {
   p.cilindro(x,0.26,z,0.38,0.56,ripas,0.48);
   p.cilindro(x,0.81,z,0.48,0.56,0x845233,0.38);
   for(const y of [0.15,0.54,0.96]) p.cilindro(x,y,z,y===0.54?0.5:0.43,0.085,ferro);
@@ -377,7 +377,7 @@ function praca(p) {
   p.cilindro(0,0.044,0,0.41,0.025,0xd8ac61);
 }
 
-function carroca(p) {
+export function carroca(p) {
   p.colisor(0,0,2.24,3.34,true);
   p.caixa(0,0.89,0,1.91,0.28,3.21,madeira);
   for (const s of lados) {
@@ -423,7 +423,7 @@ function haste(p) {
 }
 
 // Bordas baixas, ramos e grupos de folhas quebram o contorno das copas.
-function arvore(p,altura,semente) {
+export function arvore(p,altura,semente) {
   const rng=mulberry32(semente), folhas=mulberry32(semente+38);
   p.colisor(0,0,0.68,0.68);
   p.cilindro(0,altura*.3,0,.51,altura*.68,madeira,.18);

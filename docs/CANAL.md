@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Pedra-Fria e o Poço dos Desejos
+
+- A praça (480, 420) tem 6 m de raio livres para o Capitão. As duas estradas atravessam os portões. O poço fica a oeste no referencial local. Ainda faltam a Memória, os NPCs e a libertação.
+- Conferi pátio, muralhas e portão em capturas. Rodei `node tools/teste-pedra-fria.mjs` nos dois níveis de detalhe e conferi novamente Vale-Claro.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Iluminação local e fumaça
 
 - `Ambiente` limita as luzes decorativas simultâneas a 1, 2, 4 ou 6 por preset, independente das luzes dos efeitos do combate.
