@@ -100,7 +100,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 ### Infra / entrega (arquivos: `tools/`, `electron/`, `package.json`) — de quem estiver livre, com commits pequenos
 - [ ] Ícone final e metadados do app.
-- [ ] Script de empacotamento (`tools/pack.mjs`): baixar o Electron win32-x64/linux-x64 (`@electron/get`), copiar o app para `resources/app`, renomear o executável, ajustar ícone/versão (`resedit`), zipar.
+- [x] Script de empacotamento (`tools/pack.mjs`, `node tools/pack.mjs [win] [linux]`): baixa o Electron (`@electron/get`), copia o jogo para `resources/app`, renomeia o executável, ajusta ícone/versão no `.exe` (`resedit`) e zipa em `release/` (ignorada pelo git). **Pacote Linux aberto e capturado (xvfb); pacote Windows só montado, nunca aberto num Windows.**
 - [ ] Testar o pacote Linux aqui (xvfb); o Windows só pode ser conferido em um Windows real — **dizer isso nas notas de versão**.
 - [ ] Aviso do SmartScreen (executável sem assinatura): documentar "Mais informações → Executar assim mesmo".
 
