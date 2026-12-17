@@ -1,4 +1,5 @@
-// HUD mínimo e telas de título / pausa / morte. PROVISÓRIO: a interface completa (menus, mapa, diálogos, Marca da Morte…) é da Trilha C (`ui.js`).
+// HUD mínimo: barras, armas, poderes, mira e barras dos inimigos. PROVISÓRIO: a interface completa (Marca da Morte, Cinzas, objetivo…) vem do `src/interface/`.
+// Título, pausa, confirmação e tela de morte estão em `src/interface/menus.js`; fala e cartões das cenas em `src/interface/palco.js`.
 // Tudo em DOM dentro de #ui; estilo injetado aqui mesmo para não colidir com `game/style.css`. Textos em pt-BR.
 import { G } from './state.js';
 import { WEAPONS } from './weapons.js';
@@ -49,25 +50,6 @@ const CSS = `
 #ui .cross.on{opacity:.8}
 #ui .cross::before{content:'';position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2px solid #dcecffdd;box-shadow:0 0 6px #9cc8ff66;opacity:calc(.2 + var(--d,0)*.8);transform:scale(calc(1 - var(--d,0)*.52))}
 #ui .cross.full::before{border-color:#ffe08a;box-shadow:0 0 12px #ffd35ccc,inset 0 0 7px #ffd35c88}
-#ui .scr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:auto;transition:opacity .6s}
-#ui .scr.off{opacity:0;pointer-events:none}
-#ui .skip{margin-top:26px;padding:9px 28px;border:1px solid rgba(216,192,138,.55);color:#d8c08a;font-size:14px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer}
-#ui .skip:hover{background:rgba(216,192,138,.16);color:#fff3d2}
-#ui .skip.off{display:none}
-#ui .title{justify-content:space-between;padding:7vh 0 3.2vh;box-sizing:border-box;background:radial-gradient(ellipse at 50% 60%,rgba(5,6,10,0) 30%,rgba(5,6,10,.7) 100%),linear-gradient(rgba(5,6,10,.6),rgba(5,6,10,0) 38%,rgba(5,6,10,0) 70%,rgba(5,6,10,.78));cursor:pointer}
-#ui .title .k{font-size:clamp(11px,1.3vw,16px);letter-spacing:.5em;text-transform:uppercase;opacity:.75;margin-bottom:1.2vh;text-shadow:0 2px 10px #000}
-#ui .title h1{margin:0;font-weight:normal;font-size:clamp(42px,8.2vw,120px);letter-spacing:.14em;line-height:1;color:#f3e6c4;text-shadow:0 0 28px rgba(240,190,90,.45),0 4px 18px #000}
-#ui .title .s{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:2.2vh;font-size:clamp(12px,1.6vw,20px);letter-spacing:.46em;color:#d8c08a;text-shadow:0 2px 8px #000}
-#ui .title .s i{display:block;width:clamp(40px,10vw,150px);height:1px;background:linear-gradient(90deg,transparent,#d8c08a,transparent)}
-#ui .title .go{margin-bottom:3.4vh;font-size:clamp(14px,1.7vw,22px);letter-spacing:.3em;text-transform:uppercase;animation:pulso 2.4s ease-in-out infinite;text-shadow:0 2px 10px #000}
-#ui .title .keys{display:flex;flex-wrap:wrap;gap:6px 26px;justify-content:center;padding:0 5vw;font-size:clamp(11px,1.05vw,14px);opacity:.8;text-shadow:0 1px 6px #000}
-#ui .title .keys b{display:inline-block;min-width:1.4em;padding:1px 7px;margin-right:6px;border:1px solid rgba(216,192,138,.6);border-radius:3px;background:rgba(8,8,12,.55);color:#f0e2bd;font-weight:normal}
-#ui .pause{background:rgba(5,6,10,.55)}
-#ui .pause h2,#ui .dead h2{margin:0;font-weight:normal;letter-spacing:.3em;text-transform:uppercase;font-size:clamp(26px,4vw,56px);text-shadow:0 4px 18px #000}
-#ui .pause p{letter-spacing:.24em;text-transform:uppercase;opacity:.75;margin-top:2.4vh;font-size:clamp(12px,1.3vw,17px)}
-#ui .dead{background:radial-gradient(ellipse at 50% 50%,rgba(40,0,4,.15),rgba(10,0,2,.85));pointer-events:none}
-#ui .dead h2{color:#b31d26;letter-spacing:.42em;font-size:clamp(30px,5.4vw,78px)}
-#ui .dead p{opacity:.65;letter-spacing:.3em;text-transform:uppercase;margin-top:2vh;font-size:clamp(11px,1.2vw,16px)}
 #ui .foes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #ui .fb{position:absolute;left:0;top:0;width:70px;margin:-8px 0 0 -35px;will-change:transform}
 #ui .fb.off{display:none}
@@ -79,13 +61,7 @@ const CSS = `
 #ui .fb em{display:none;margin-top:3px;font-style:normal;font-size:10px;letter-spacing:.14em;text-align:center;text-transform:uppercase;text-shadow:0 1px 3px #000;white-space:nowrap}
 #ui .fb.lock em{display:block}
 #ui .fb.lock::before{content:'';position:absolute;left:50%;top:-17px;width:8px;height:8px;margin-left:-6px;border:2px solid #f0d78a;transform:rotate(45deg);box-shadow:0 0 8px #f0d78a99}
-@keyframes pulso{0%,100%{opacity:.35}50%{opacity:1}}
 `;
-
-const KEYS = [
-  ['W A S D', 'mover'], ['Shift', 'correr'], ['Espaço', 'rolar'], ['Shift + Espaço', 'pular'],
-  ['Botão esquerdo', 'golpe leve (segure: pesado)'], ['Botão direito', 'guarda'], ['Q  R  F  C  V', 'poderes: fogo · gelo · raio · sombra · luz'], ['1 – 6', 'trocar de arma'], ['M', 'mapa'], ['Esc', 'pausa'],
-];
 
 const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -104,37 +80,16 @@ export class Hud {
           <div class="bar es"><i></i></div>
         </div>
         <div class="arm"><b></b><span></span><div class="slots">${ARMAS.map((_, i) => `<em>${i + 1}</em>`).join('')}</div></div>
-      </div>
-      <div class="scr title off">
-        <div class="top">
-          <div class="k">Uma lenda de cinzas e juramentos</div>
-          <h1>ALMA DE CINZAS</h1>
-          <div class="s"><i></i><span>O PACTO DA MORTE</span><i></i></div>
-        </div>
-        <div class="bot">
-          <div class="go">Clique para começar</div>
-          <div class="keys">${KEYS.map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('')}</div>
-        </div>
-      </div>
-      <div class="scr pause off"><h2>Pausado</h2><p>Clique para continuar</p><div class="skip off">Pular cena</div></div>
-      <div class="scr dead off"><h2>Você morreu</h2><p>As cinzas se lembram de você</p></div>`;
+      </div>`;
     const q = (s) => root.querySelector(s);
-    this.hud = q('.hud'); this.title = q('.title'); this.pauseEl = q('.pause'); this.deadEl = q('.dead'); this.cross = q('.cross');
+    this.hud = q('.hud'); this.cross = q('.cross');
     this.hp = q('.bar.hp'); this.st = q('.bar.st'); this.es = q('.bar.es');
     this.hpI = this.hp.querySelector('i'); this.hpU = this.hp.querySelector('u'); this.stI = this.st.querySelector('i'); this.stU = this.st.querySelector('u'); this.esI = this.es.querySelector('i');
     this.armN = q('.arm b'); this.armS = q('.arm span'); this.slots = root.querySelectorAll('.slots em');
     this.foesEl = q('.foes'); this.fb = []; this.fbN = 0;
     this.pw = [...root.querySelectorAll('.pw .p')].map((el) => ({ el, u: el.querySelector('u') }));
-    this.skipEl = q('.skip');
-    this.onStart = null; this.onResume = null; this.onSkip = null;
-    this.title.addEventListener('click', () => { if (this.onStart) this.onStart(); });
-    this.pauseEl.addEventListener('click', () => { if (this.onResume) this.onResume(); });
-    this.skipEl.addEventListener('click', (e) => { e.stopPropagation(); if (this.onSkip) this.onSkip(); });   // não retoma por cima: o pulo já retoma
   }
-  show(el, on) { el.classList.toggle('off', !on); }
-  showTitle(on) { this.show(this.title, on); }
-  showPause(on, cena = false) { this.show(this.pauseEl, on); this.skipEl.classList.toggle('off', !cena); }   // `cena`: há uma cena tocando, então o menu oferece pular
-  showHud(on) { this.show(this.hud, on); }
+  showHud(on) { this.hud.classList.toggle('off', !on); }
   _set(k, v, fn) { if (this.last[k] !== v) { this.last[k] = v; fn(v); } }
   // barras de vida flutuantes dos inimigos em combate (até 8, a 30 m) e marca do alvo travado; chamar depois de a câmera se mover
   foes(cam, list, lock) {
@@ -163,7 +118,6 @@ export class Hud {
   // chamado a cada quadro com o jogador
   update(p) {
     if (!p) return;
-    this.show(this.deadEl, p.dead && p.deadT > 0.8);
     // larguras proporcionais ao máximo (a vida cresce com melhorias): 2,4 px por ponto
     this._set('hpW', p.maxHp, (v) => { this.hp.style.width = v * 2.4 + 'px'; });
     this._set('stW', p.maxStam, (v) => { this.st.style.width = v * 2.4 + 'px'; });

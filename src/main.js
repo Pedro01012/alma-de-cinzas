@@ -1,4 +1,4 @@
-// Ponto de entrada: monta o mundo, o jogador e a câmera; laço principal (simular → desenhar); título/pausa; harness de depuração `window.__dev`.
+// Ponto de entrada: monta o mundo, o jogador e a câmera; laço principal (simular → desenhar); liga o fluxo do jogo (src/logica/jogo.js) e os menus; harness de depuração `window.__dev`.
 import * as THREE from 'three';
 import * as audio from './audio.js';
 import { G, QUALITY } from './state.js';
@@ -25,6 +25,8 @@ import { Diretor } from './logica/diretor.js';
 import { Interacao, escolher } from './logica/interacao.js';
 import { Npc, atualizarNpcs } from './logica/npcs.js';
 import { criarModelo } from './modelos/index.js';
+import { Menus } from './interface/menus.js';
+import { criarJogo, podeSalvar } from './logica/jogo.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -72,11 +74,6 @@ function boot() {
   G.player = new Player(spawn);
   G.camRig = new CameraRig(G.camera);
   G.camRig.snap(G.player, 0);
-  // grupo da Legião perto do ponto de partida, virado para o sul (PROVISÓRIO, para testar o combate: a colocação real de acampamentos e patrulhas é do mundo — Trilha B)
-  [[0, 0], [3.4, 2.2], [-3.0, 3.1]].forEach(([dx, dz], i) => {
-    const cx = spawn.x + 6 + dx, cz = spawn.z - 34 + dz; G.world.preload(cx, cz);
-    const o = findOpen(cx, cz, 0.9, 20); spawnEnemy('soldado', o.x, o.z, 0.15 * i, 100 + i);
-  });
   G.hud = new Hud(document.getElementById('ui'));
   G.palco = new Palco(document.getElementById('ui'), G.camRig);   // depois do HUD (que reescreve #ui); o Palco se põe como primeiro filho, atrás dele
   // cenas (desenho §5.4): o Diretor liga e desliga o modo 'cutscene'; ao sair, o modo e o HUD voltam ao que eram
@@ -96,37 +93,69 @@ function boot() {
   G.mapa = new Mapa();
   G.portais = new Portais();
   G.mode = 'title';
-  G.hud.showTitle(true);
-  G.hud.onStart = () => {
-    start(true);
-    audio.music('valdoria');
-    void audio.initAudio();
-  };
-  G.hud.onResume = () => resume();
-  G.hud.onSkip = () => { G.director.pular(); resume(); };            // "Pular cena" do menu de pausa
+  // menus (título, pausa, pergunta, morte): anexados ao #ui depois do HUD e do Palco, por cima de tudo. O fluxo mora em src/logica/jogo.js.
+  G.menus = new Menus(document.getElementById('ui'), {
+    novoJogo: () => G.jogo.novoJogo(),
+    continuar: () => G.jogo.continuar(),
+    campoDeTreino: () => G.jogo.campoDeTreino(),
+    sair: window.native?.quit ? () => window.native.quit() : null,   // só no app
+    retomar: () => resume(),
+    salvar: () => G.jogo.salvarAgora('manual'),
+    pularCena: () => { G.director.pular(); resume(); },              // "Pular cena" do menu de pausa
+    voltarAoTitulo: async () => {
+      if (G.prog && !(await G.menus.confirmar('Voltar ao título? O progresso desde o último salvamento será perdido.'))) return;
+      await G.jogo.voltarAoTitulo();
+    },
+  });
+  G.jogo = criarJogo({ G, menus: G.menus, iniciar, aoTitulo, reporJogador, montarCampoDeTreino });
   G.onLockLost = () => pause();
   addEventListener('blur', () => pause());
+  let telaDeMorte = false;                                            // PROVISÓRIO até a Tarefa 13 (morte.js decide o texto da runa)
 
   const cam = G.camera;
   cam.position.set(PLACES.valeClaro.x, 40, PLACES.valeClaro.z + 120);
   cam.lookAt(PLACES.valeClaro.x, 12, PLACES.valeClaro.z - 200);
 
-  // ---- estados do jogo ----
-  function start(lock) {
+  // ---- estados do jogo (o fluxo — novo jogo, continuar, treino, título — é de src/logica/jogo.js; aqui só o que toca o motor) ----
+  // põe o cavaleiro em jogo. `travar` é o começo de verdade (menu): trava o mouse e liga o áudio; o `__dev.start()` e o `?start=1` não
+  function iniciar(travar) {
     if (G.mapa.aberto) G.mapa.fechar(false);
     G.mode = 'play'; G.paused = false; G.frozen = false;
-    G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(true);
+    G.menus.ocultar(); G.menus.ocultarMorte(); G.hud.showHud(true);
     G.player.rig.root.visible = true;
     G.camRig.want = CAM.dist; G.camRig.snap(G.player, G.player.yaw);     // câmera atrás do cavaleiro, olhando para onde ele olha
-    if (lock) G.input.lock();
+    if (travar) { G.input.lock(); audio.music('valdoria'); void audio.initAudio(); }
+  }
+  // volta ao título: nada de HUD, pausa nem morte na tela; o mouse fica solto para os menus (o modo vem antes: perder o mouse em `title` não pausa)
+  function aoTitulo() {
+    if (G.mapa.aberto) G.mapa.fechar(false);
+    G.mode = 'title'; G.paused = false; G.frozen = false;
+    G.menus.ocultar(); G.menus.ocultarMorte(); G.hud.showHud(false);
+    G.camRig.lock = null;
+    G.input.unlock();
+  }
+  // o cavaleiro vivo, sem alvo e sem gesto no ar, no ponto de partida ou em `onde` ({ x, z, yaw })
+  function reporJogador(onde) {
+    const p = G.player;
+    p.target = null; p.guard = false; p.aiming = false; p.charging = false; p.sprinting = false;
+    p.respawn();                                                          // vida, estamina e Essência cheias, parado, câmera atrás
+    if (onde) { G.world.preload(onde.x, onde.z); p.teleport(onde.x, onde.z, onde.yaw ?? p.yaw); }
+  }
+  // grupo da Legião perto do ponto de partida, virado para o sul (PROVISÓRIO, para testar o combate: a colocação real de acampamentos e patrulhas é do mundo — Trilha B)
+  function montarCampoDeTreino() {
+    const sp = G.player.spawn;
+    [[0, 0], [3.4, 2.2], [-3.0, 3.1]].forEach(([dx, dz], i) => {
+      const cx = sp.x + 6 + dx, cz = sp.z - 34 + dz; G.world.preload(cx, cz);
+      const o = findOpen(cx, cz, 0.9, 20); spawnEnemy('soldado', o.x, o.z, 0.15 * i, 100 + i);
+    });
   }
   // a pausa vale no jogo e em cena (em cena o menu oferece "Pular cena"); nada avança enquanto G.paused
-  function pause() { if ((G.mode !== 'play' && G.mode !== 'cutscene') || G.paused) return; G.paused = true; G.hud.showPause(true, G.mode === 'cutscene'); }
-  function resume() { if (G.mode !== 'play' && G.mode !== 'cutscene') return; G.paused = false; G.hud.showPause(false); G.input.lock(); }
-  // câmera livre para testes de cenário: esconde título/HUD/jogador e para de seguir
+  function pause() { if ((G.mode !== 'play' && G.mode !== 'cutscene') || G.paused) return; G.paused = true; G.menus.mostrarPausa({ podeSalvar: podeSalvar(G), emCena: G.mode === 'cutscene' }); }
+  function resume() { if (G.mode !== 'play' && G.mode !== 'cutscene') return; G.paused = false; G.menus.ocultar(); G.input.lock(); }
+  // câmera livre para testes de cenário: esconde menus/HUD/jogador e para de seguir
   function devMode() {
     if (G.mapa.aberto) G.mapa.fechar(false);
-    G.mode = 'dev'; G.hud.showTitle(false); G.hud.showPause(false); G.hud.showHud(false); G.player.rig.root.visible = false;
+    G.mode = 'dev'; G.menus.ocultar(); G.menus.ocultarMorte(); G.hud.showHud(false); G.player.rig.root.visible = false;
   }
 
   // ---- um passo da lógica do jogo (sem desenhar) ----
@@ -158,6 +187,8 @@ function boot() {
       cr.update(dt, pl, null); fx.update(dt);
     } else if (G.mode === 'title') { G.dt = dt; pl.update(dt, null, cr.yaw); cr.title(dt, pl); fx.update(dt); }
     G.hud.update(pl);
+    const morto = pl.dead && pl.deadT > 0.8;                         // tela de morte (PROVISÓRIO até a Tarefa 13, que escolhe o texto da runa)
+    if (morto !== telaDeMorte) { telaDeMorte = morto; if (morto) G.menus.mostrarMorte({}); else G.menus.ocultarMorte(); }
     inp.endFrame();
   }
   // ---- desenhar ----
@@ -180,7 +211,10 @@ function boot() {
     prep() { const t0 = performance.now(); G.world.preload(cam.position.x, cam.position.z); return Math.round(performance.now() - t0); },
     info() { return { chunks: G.world.chunks.size, calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles }; },
     // --- jogo ---
-    start() { start(false); return snap(); },                    // entra no jogo sem travar o mouse
+    start() { G.jogo.campoDeTreino({ travar: false }); return snap(); },   // entra no campo de treino (o jogo de antes do prólogo) sem travar o mouse; síncrono
+    prog() { return G.prog; },                                   // o progresso do jogo em curso (null no campo de treino)
+    salvar(motivo = 'dev') { return G.jogo.salvarAgora(motivo); },   // grava G.prog → Promise<boolean>
+    carregar() { return G.salvar.carregar(); },                  // o que há no disco: { ok, prog, origem } | { ok: false, motivo }; só consulta, não aplica
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
     criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena
@@ -212,7 +246,7 @@ function boot() {
     foes() { return G.enemies.map((e) => ({ id: e.id, x: Math.round(e.pos.x * 10) / 10, z: Math.round(e.pos.z * 10) / 10, hp: Math.round(e.hp), poise: Math.round(e.poise), state: e.state, guard: e.guarding, aggro: e.aggro, stun: e.stunned, alive: e.alive })); },
     get enemies() { return G.enemies; }, get combat() { return G.combat; }, get powers() { return G.powers; }, get arrows() { return G.arrows; },
   };
-  if (params.has('dev')) devMode(); else if (params.has('start')) start(false);
+  if (params.has('dev')) devMode(); else if (params.has('start')) G.jogo.campoDeTreino({ travar: false }); else void G.jogo.voltarAoTitulo();   // sem parâmetro: o título
 
   let last = performance.now();
   function frame(now) {

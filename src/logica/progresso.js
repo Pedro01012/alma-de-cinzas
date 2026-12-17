@@ -7,6 +7,10 @@ export const MARCA_MAX = 7;        // na 7ª runa a Morte cobra
 export const ELIXIR_MAX = 3;       // frascos que a primeira Vela libera
 export const ELIXIR_CURA = 45;     // vida que um frasco devolve (em 1 s)
 export const ALIVIO_RUNA = true;   // uma Memória nova ou uma Vela nova apagam uma runa (fácil de desligar)
+// O que um jogo salvo pode dizer: um capítulo ou reino fora destas listas é um arquivo que este jogo não entende
+// (o `validar` do salvar só confere o tipo). Capítulos na ordem do desenho §5.1; reinos: `src/logica/reinos.js` (Tarefa 14).
+export const CAPITULOS_VALIDOS = ['ponte', 'praca', 'duelo', 'limbo', 'vale', 'livre'];
+export const REINOS_VALIDOS = ['valdoria', 'limbo'];
 
 // Prog = { v, capitulo, reino, retorno: {reino,x,z,yaw}|null, flags: {}, marca, mortes, cinzas,
 //   sombra: {reino,x,z,cinzas}|null, elixires: {n,max}, armas: string[], armaAtual, poderes: string[],
