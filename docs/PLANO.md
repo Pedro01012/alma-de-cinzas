@@ -86,6 +86,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Cartões PBR nas árvores de folhas largas e nos pinheiros próximos. Conferidos no moinho e nas encostas.
 - [x] Reboco, pedra, vigas, paralelepípedos e coberturas de telha, ardósia e palha com PBR nas vilas.
 - [x] Terreno de Valdoria com grama, terra, rocha e cascalho em escala de mundo. Estrada de Pedra-Fria conferida em captura offline.
 - [x] Lavouras, carroça, feno, cercas e galeria do Moinho Parado. Posições das espigas conferidas na troca de nível de detalhe.

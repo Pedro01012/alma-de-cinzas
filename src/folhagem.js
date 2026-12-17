@@ -74,12 +74,12 @@ function textura(tipo) {
 // As normais seguem o volume da copa em vez de cada plano individual.
 function geometria(copa) {
   const pos=[], uv=[], normal=[], cores=[], idx=[], rng=mulberry32(617);
-  const n=copa?22:3;
+  const n=copa?32:3;
   for(let i=0;i<n;i++) {
     const y=copa?2*(i+.5)/n-1:0, h=Math.sqrt(1-y*y);
     const a=i*(copa?2.4:Math.PI/3), c=Math.cos(a), s=Math.sin(a);
     const raio=copa?.78+rng()*.18:0;
-    const larg=copa?.49+rng()*.23:.78, alt=copa?larg:.76;
+    const larg=copa?.55+rng()*.22:.78, alt=copa?larg:.76;
     const incl=copa?y*.78:0, escala=Math.sqrt(1-incl*incl);
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
       const t=(u*2-1)*larg, b=copa?(v*2-1)*alt:v*alt;
@@ -102,11 +102,45 @@ function geometria(copa) {
   return g;
 }
 
-function material(copa,tempo,trigo=false) {
-  const mat=new T.MeshStandardMaterial({
+// Espirais de ramos. A raiz do cartão fica junto ao tronco e a ponta se curva para fora.
+function ramosDePinheiro() {
+  const pos=[],normais=[],uv=[],cores=[],idx=[],rng=mulberry32(7181);
+  for(let i=0;i<114;i++) {
+    const t=i/114, a=i*2.4, c=Math.cos(a), s=Math.sin(a);
+    const y=2.58+5.79*t, raio=(2.84-2.29*t)*(.88+rng()*.26);
+    const torcao=(i%2?1:-1)*(.26+rng()*.52), queda=1.02-1.48*t+.36*rng();
+    const n=new T.Vector3(c*.71,.93,s*.71).normalize();
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
+      const l=(u-.5)*raio*1.17, r=raio*v;
+      pos.push(c*r-s*l,y-queda*v+torcao*l,s*r+c*l);
+      normais.push(n.x,n.y,n.z);
+      uv.push(u,v);
+      const f=.47+.38*t+.39*v;
+      cores.push(f,f,f);
+    }
+    const b=i*4;
+    idx.push(b,b+1,b+2,b,b+2,b+3);
+  }
+  const g=new T.BufferGeometry();
+  for(const [nome,d,n] of [['position',pos,3],['color',cores,3],['normal',normais,3],['uv',uv,2]])
+    g.setAttribute(nome,new T.Float32BufferAttribute(d,n));
+  g.setIndex(idx);
+  return g;
+}
+
+function material(copa,tempo,trigo=false,cartao=null) {
+  const mat=cartao??new T.MeshStandardMaterial({
     vertexColors:true, side:T.DoubleSide, roughness:1,
     map:textura(trigo?2:copa?0:1), alphaTest:copa?.37:.28,
   });
+  if(cartao) {
+    mat.vertexColors=true;
+    mat.alphaTest=.41;
+    mat.normalScale.setScalar(.45);
+    // O albedo do ramo já é verde. O tom por instância distingue as espécies.
+    mat.color.setRGB(8.2,5.75,9.2);
+    mat.aoMapIntensity=.48;
+  }
   mat.customProgramCacheKey=()=>trigo?'trigo':copa?'folha':'relva';
   mat.onBeforeCompile=sh=>{
     sh.uniforms.uVento=tempo;
@@ -131,9 +165,14 @@ function material(copa,tempo,trigo=false) {
 }
 
 export class Folhagem {
-  constructor(tempo) {
+  constructor(tempo,pbr) {
     this.geo=geometria(true);
-    this.mat=material(true,tempo);
+    this.mat=material(true,tempo,false,pbr?.cartao('folhas'));
+    if(pbr) {
+      this.agulhas=material(true,tempo,false,pbr.cartao('folhas_pinheiro'));
+      this.agulhas.color.setRGB(3.4,3.15,3.2);
+      this.ramos=ramosDePinheiro();
+    }
     this.relva=geometria(false);
     this.capim=material(false,tempo);
     this.trigo=material(false,tempo,true);
@@ -156,27 +195,35 @@ export class Folhagem {
     grupo.add(mes);
   }
   montar(chunk,grupo) {
-    const lista=chunk.copas;
+    this.agrupar(grupo,chunk.copas,this.mat,'Folhas ao vento');
+    this.agrupar(grupo,chunk.pinheiros,this.agulhas,'Ramos de pinheiro',this.ramos);
+    chunk.copas=chunk.pinheiros=null;
+  }
+  agrupar(grupo,lista,mat,nome,geo=this.geo) {
     if(!lista?.length) return;
-    const folhas=new T.InstancedMesh(this.geo,this.mat,lista.length);
-    folhas.name='Folhas ao vento';
-    const m=new T.Matrix4(), cor=new T.Color();
+    const folhas=new T.InstancedMesh(geo,mat,lista.length);
+    folhas.name=nome;
+    const m=new T.Matrix4(), cor=new T.Color(), escala=new T.Vector3();
     for(let i=0;i<lista.length;i++) {
-      const [x,y,z,r,h,tinta]=lista[i];
-      folhas.setMatrixAt(i,m.makeScale(r,h,r).setPosition(x,y,z));
+      const [x,y,z,r,h,tinta,giro]=lista[i];
+      m.makeRotationY(giro||0).scale(escala.set(r,h,r));
+      folhas.setMatrixAt(i,m.setPosition(x,y,z));
       folhas.setColorAt(i,cor.set(tinta));
     }
     folhas.receiveShadow=true;
+    folhas.castShadow=geo===this.ramos;
     folhas.computeBoundingSphere();
     folhas.boundingSphere.radius+=.5;
     grupo.add(folhas);
-    chunk.copas=null;
+
   }
   dispose() {
     this.geo.dispose();
+    this.ramos?.dispose();
     this.relva.dispose();
-    for(const m of [this.mat,this.capim,this.trigo]) {
-      m.map.dispose();
+    for(const m of [this.mat,this.agulhas,this.capim,this.trigo]) {
+      if(!m)continue;
+      if(!m.normalMap)m.map.dispose();
       m.dispose();
     }
   }

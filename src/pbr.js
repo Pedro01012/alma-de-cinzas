@@ -2,7 +2,7 @@
 // amostradores, mesmo nas GPUs que limitam o fragmento a 16 unidades.
 import * as T from 'three';
 import { MATERIAIS } from './texturas_catalogo.js';
-import { descartaPBR } from './texturas.js';
+import { materialPBR, prontoPBR, descartaPBR } from './texturas.js';
 
 export class TexturasDoReino {
   constructor() {
@@ -12,6 +12,17 @@ export class TexturasDoReino {
     this.nomes=new Set();
   }
   get pronto() { return Promise.all(this.cargas); }
+  cartao(nome) {
+    const original=materialPBR(nome);
+    this.nomes.add(nome);
+    this.cargas.push(prontoPBR(original).catch(erro=>{
+      if(this.ativas) {
+        this.falha=erro;
+        console.error(erro);
+      }
+    }));
+    return original.clone();
+  }
   carregar(nomes,instalar) {
     for(const nome of nomes)this.nomes.add(nome);
     const carregar=async arq=>{

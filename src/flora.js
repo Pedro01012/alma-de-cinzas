@@ -122,12 +122,13 @@ const BUILD = {
     if (L===0) ramos(b,p,blobs,55);
     return { geo: b.build(), r: 0.5, h: 7 };
   },
-  pine(p, lod) {
+  pine(p, lod, agulhas) {
     const b = new Builder(), L = lod, seg = L === 0 ? 9 : 6;
     b.add(cyl(0.2, 0.34, 2.2, 5), M4(0, 1.1, 0), p.barkLo, p.barkHi);
     const tiers = L === 2 ? [[2.4, 5, 3.2]] : [[2.3, 2.8, 2.5], [1.9, 2.5, 4.0], [1.5, 2.2, 5.4], [1.05, 2.0, 6.7], [0.6, 1.5, 7.8]];
-    tiers.forEach((t, i) => b.add(cone(t[0], t[1], seg), M4(0, t[2], 0, 0, i * 0.6, 0), p.leafLo, p.leafHi, 0.09, i));
-    if (L===0) {
+    if (agulhas) b.add(cyl(.049,.203,6.42,6),M4(0,5.17,0),p.barkLo,p.barkHi);
+    else tiers.forEach((t, i) => b.add(cone(t[0], t[1], seg), M4(0, t[2], 0, 0, i * 0.6, 0), p.leafLo, p.leafHi, 0.09, i));
+    if (L===0 && !agulhas) {
       const ramo=cone(.31,1.3,5);
       for (const [r,h,y] of tiers) for(let j=0;j<9;j++) {
         const a=j*2.4+y;
@@ -336,14 +337,14 @@ export class Flora {
     this.world = world; this.def = world.def.flora || null;
     this.geoCache = new Map(); this.mat = floraMaterial(1); this.matLow = floraMaterial(0.4);
     this.q = QUALITY[G.settings.quality] || QUALITY.alto;
-    this.folhas=this.q.grass>=.65?new Folhagem(windU.uTime):null;
+    this.folhas=this.q.grass>=.65?new Folhagem(windU.uTime,world.pbr):null;
     this.grassG=this.folhas?.relva ?? grassGeo(false);
     this.grassM=this.folhas?.capim ?? grassMaterial();
   }
   getSpecies(sp, lod) {
     const k = sp + lod;
     let v = this.geoCache.get(k);
-    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod); this.geoCache.set(k, v); }
+    if (!v) { v = BUILD[sp](pal(sp, this.def?.palette), lod, !!this.folhas?.agulhas && (lod===0||lod===1&&this.q.grass>=1)); this.geoCache.set(k, v); }
     return v;
   }
   populate(ch) {
@@ -355,6 +356,7 @@ export class Flora {
     const m = new THREE.Matrix4(), cc = new THREE.Color();
     const seed = def.seed || 1;
     if (this.folhas && (lod===0 || (lod===1 && this.q.grass>=1))) ch.copas=[];
+    if(ch.copas && this.folhas.agulhas) ch.pinheiros=[];
     def.species.forEach((s, si) => {
       const cell = s.cell, keep = (s.keep || [1, 0.6, 0.25])[lod] * this.q.trees;
       if (lod > (s.maxLod ?? 2) || keep <= 0) return;
@@ -386,6 +388,7 @@ export class Flora {
         m.compose(_P.set(it[0], it[1] - 0.15 * scl, it[2]), _Q.setFromEuler(_E.set((r2 - 0.5) * 0.08, r2 * 6.283, (r3 - 0.5) * 0.08)), _S.set(scl * (0.9 + r3 * 0.2), scl, scl * (0.9 + r2 * 0.2)));
         if (ch.copas) {
           const x=it[0], y=it[1], z=it[2], k=scl;
+          if (s.sp==='pine' && ch.pinheiros) ch.pinheiros.push([x,y-.15*k,z,k,k,0xd7f4de,r2*6.283]);
           if (s.sp==='oak') ch.copas.push([x,y+4.95*k,z,3.51*k,2.8*k,0x8ab844]);
           if (s.sp==='birch') ch.copas.push([x,y+5.07*k,z,2.39*k,2.13*k,0xafd85b]);
           if (s.sp==='willow') ch.copas.push([x,y+3.59*k,z,3.19*k,2.51*k,0x83b146]);

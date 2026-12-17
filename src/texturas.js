@@ -16,16 +16,21 @@ const PASTA = 'texturas/';
 const carregador = new THREE.TextureLoader();
 const imagens = new Map(); // url -> { base, filhos }: cada arquivo é carregado e enviado à GPU uma vez só
 const prontos = new Map(); // chave das opções -> material
+const cargas = new Map();
 const criadas = []; // todas as Texture criadas aqui (para descartaPBR)
 
 function textura(url, cor, rx, ry) {
   let e = imagens.get(url);
   if (!e) {
     e = { base: null, filhos: [] };
+    let fim;
+    const pronto = new Promise(resolve => { fim = resolve; });
     e.base = carregador.load(url, () => {
       for (const f of e.filhos) f.needsUpdate = true;
       e.filhos.length = 0;
-    });
+      fim(true);
+    }, undefined, () => fim(false));
+    cargas.set(e.base.source, pronto);
     e.base.wrapS = e.base.wrapT = THREE.RepeatWrapping;
     e.base.anisotropy = 8;
     if (cor) e.base.colorSpace = THREE.SRGBColorSpace;
@@ -98,10 +103,18 @@ export function repeticoes(nome, largura, altura = largura) {
 
 export const NOMES_TEXTURAS = Object.keys(MATERIAIS);
 
+// Espera cópias do material sem depender do gerenciador global de carregamento.
+export async function prontoPBR(m) {
+  const resultados = await Promise.all([m.map, m.normalMap, m.aoMap, m.emissiveMap, m.displacementMap]
+    .filter(Boolean).map(t => cargas.get(t.source)));
+  if (!resultados.every(Boolean)) throw new Error('Falha ao carregar ' + m.name);
+}
+
 /** Libera da GPU todos os materiais e texturas criados aqui (ex.: ao trocar de reino). */
 export function descartaPBR() {
   for (const m of prontos.values()) m.dispose();
   for (const t of criadas) t.dispose();
+  cargas.clear();
   prontos.clear();
   imagens.clear();
   criadas.length = 0;
