@@ -15,7 +15,7 @@
    "uso": "Penhascos, rochedos, montanhas, Pico do Alvorecer, círculo de pedras. Ótima com projeção triplanar.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.2417,
+   "relevo_m": 0.2426,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -26,11 +26,11 @@
   "rocha_musgo": {
    "categoria": "rocha",
    "tamanho_m": 3.0,
-   "descricao": "Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas.",
+   "descricao": "Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas; a pedra fica escura e úmida em volta do musgo.",
    "uso": "Florestas, Feéria, beira de rio, Pântano, ruínas antigas. Misture com \"rocha\" para variar.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.2046,
+   "relevo_m": 0.2091,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -236,11 +236,11 @@
   "neve": {
    "categoria": "chao",
    "tamanho_m": 2.0,
-   "descricao": "Neve fofa com montinhos moldados pelo vento, crosta e cristais que cintilam.",
-   "uso": "Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno.",
+   "descricao": "Neve moldada pelo vento: cristas (sastrugi), ondulações finas, crosta de gelo lisa, sombras azuladas e cristais que cintilam.",
+   "uso": "Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno. O vento corre no sentido do U.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.084,
+   "relevo_m": 0.0689,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -296,11 +296,11 @@
   "madeira_viga": {
    "categoria": "madeira",
    "tamanho_m": 2.0,
-   "descricao": "Madeira bruta de viga/tronco lavrado: veios longos, marcas de enxó, rachaduras e pátina.",
+   "descricao": "Viga lavrada a enxó: veio longo quase reto, conchas rasas das batidas da enxó, rachaduras de secagem, nós e pátina cinza.",
    "uso": "Enxaimel (com reboco), vigas, postes, escoras da mina, palanques, cercas grossas, pontes, mesas rústicas. Veio no sentido do U.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.0212,
+   "relevo_m": 0.0201,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -446,11 +446,11 @@
   "tecido": {
    "categoria": "tecido",
    "tamanho_m": 0.3,
-   "descricao": "Linho/lã rústica tecida à mão (tela), fios irregulares e fiapos.",
+   "descricao": "Linho/lã rústica tecida à mão (tela): fios grossos e irregulares, cor mesclada, fiapos e manchas.",
    "uso": "Roupas de camponeses, sacos, toldos, velas, cortinas, tendas, panos de mesa. Pode tingir com material.color.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.0012,
+   "relevo_m": 0.0022,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -461,11 +461,11 @@
   "tecido_estandarte": {
    "categoria": "tecido",
    "tamanho_m": 0.3,
-   "descricao": "Sarja de lã clara (diagonais) para estandartes, bandeiras, capas e tapeçarias — feita para tingir.",
+   "descricao": "Sarja de lã clara (diagonais bem marcadas) com dobras leves, para estandartes, bandeiras, capas e tapeçarias — feita para tingir.",
    "uso": "Estandartes da Legião, bandeiras de Valdoria, capas, tapeçarias, tendas nobres. Albedo quase branco: use material.color para a cor.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.0009,
+   "relevo_m": 0.0027,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -476,11 +476,11 @@
   "couro": {
    "categoria": "tecido",
    "tamanho_m": 0.5,
-   "descricao": "Couro curtido com grão, vincos, poros, partes gastas mais claras e brilhantes.",
+   "descricao": "Couro curtido com grão em relevo, vincos de dobra, rugas finas, partes gastas mais claras e lisas e arranhões.",
    "uso": "Selas, arreios, cintos, bainhas, botas, bolsas, encadernações, escudos de couro, cadeiras.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.0027,
+   "relevo_m": 0.003,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",
@@ -675,11 +675,11 @@
   "osso": {
    "categoria": "reino",
    "tamanho_m": 0.5,
-   "descricao": "Osso velho: superfície porosa, fibras longitudinais, rachaduras e manchas amareladas.",
+   "descricao": "Osso velho: marfim amarelado, fibras longitudinais, rachaduras ao longo da fibra, poros alongados, descamação e manchas de terra.",
    "uso": "Terras Cinzentas (pilhas de ossos, tronos e arcos de ossos), esqueletos, relíquias, cabos de armas. Fibras no sentido do U.",
    "cartao_alfa": false,
    "metalico": false,
-   "relevo_m": 0.0031,
+   "relevo_m": 0.0067,
    "arquivos": {
     "albedo": "albedo.jpg",
     "normal": "normal.jpg",

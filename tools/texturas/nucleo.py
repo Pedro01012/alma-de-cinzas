@@ -499,7 +499,10 @@ def folha_sp(c, L, W, ang, forma='oval', curva=0.0, serra=0.0, pecíolo=0.12):
     if forma == 'lanca':
         prof = np.clip(np.sin(np.pi * q ** 0.75), 0, 1) ** 1.1
     elif forma == 'lobada':
-        prof = np.clip(np.sin(np.pi * q), 0, 1) ** 0.7 * (0.78 + 0.22 * np.cos(q * TAU * 3.5)) * (1 - 0.2 * q)
+        # carvalho: mais larga depois do meio, 4–5 pares de lobos redondos com recortes fundos, alternados nos dois lados
+        env = np.clip(np.sin(np.pi * q ** 1.25), 0, 1) ** 0.55
+        lob = 0.5 + 0.5 * np.cos(q * TAU * 4.5 - np.pi + np.where(t2 < 0, 0.9, 0.0))
+        prof = env * (0.4 + 0.6 * np.clip(lob, 0, 1) ** 0.4)
     elif forma == 'coracao':
         prof = np.clip(np.sin(np.pi * q ** 1.25), 0, 1) ** 0.6 * (1 + 0.25 * (1 - q) ** 6)
     elif forma == 'redonda':

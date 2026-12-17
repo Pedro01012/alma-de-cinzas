@@ -24,7 +24,7 @@ pinheiro, Feéria, grama alta, flores, samambaia e hera).
 | `emissivo.jpg` (só `cinzas`, `lava`, `cristal`, `folhas_feeria`) | brilho próprio | sRGB | `emissiveMap`, `emissive: 0xffffff`, `emissiveIntensity` 2–4 (bloom) |
 
 `catalogo.json` lista tudo (categoria, tamanho real, `relevo_m`, descrição, uso, arquivos). `src/texturas_catalogo.js` é a mesma lista
-como módulo JS: o jogo roda em `file://` (Electron), onde `fetch()` de JSON local não funciona. Os dois são gerados; não edite à mão.
+como módulo JS, para o catálogo já estar pronto quando o jogo carrega, sem esperar um `fetch()` (que também funciona no Electron em `file://`: testado no Electron do jogo). Os dois são gerados; não edite à mão.
 
 ## Usar no jogo
 
@@ -92,7 +92,7 @@ descartaPBR(); // ao trocar de reino: libera da GPU tudo o que foi carregado
 | Material | 1 repetição | O que é | Onde usar |
 |---|---|---|---|
 | `rocha` | 3 m | Rocha de penhasco/rochedo cinza-amarronzada, com faces lascadas, fraturas e líquen. | Penhascos, rochedos, montanhas, Pico do Alvorecer, círculo de pedras. Ótima com projeção triplanar. |
-| `rocha_musgo` | 3 m | Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas. | Florestas, Feéria, beira de rio, Pântano, ruínas antigas. Misture com "rocha" para variar. |
+| `rocha_musgo` | 3 m | Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas; a pedra fica escura e úmida em volta do musgo. | Florestas, Feéria, beira de rio, Pântano, ruínas antigas. Misture com "rocha" para variar. |
 | `pedra_caverna` | 3 m | Rocha escura de caverna/mina, em camadas, úmida, com veios finos de quartzo. | Subterra, Mina de Valdoria, grutas, masmorras naturais. Partes úmidas brilham (rugosidade baixa). |
 
 ### Construção: muros, pisos e paredes
@@ -116,7 +116,7 @@ descartaPBR(); // ao trocar de reino: libera da GPU tudo o que foi carregado
 | `lama` | 2 m | Lama molhada com poças rasas que refletem, bolhas e marcas. | Pântano, estradas depois da chuva, curral, margem de rio. As poças têm rugosidade quase zero. |
 | `cascalho` | 1 m | Cascalho/brita solta: pedrinhas arredondadas e lascadas de tamanhos e cores variados. | Caminhos de jardim, leito seco de rio, pátios, beira de estrada, fundo de poço raso. 1 repetição = 1 m. |
 | `areia` | 2 m | Areia fina com ondulações do vento, grãos brilhantes e conchinhas/pedrinhas raras. | Praias, margens, dunas, arena, leito de rio. 1 repetição = 2 m. |
-| `neve` | 2 m | Neve fofa com montinhos moldados pelo vento, crosta e cristais que cintilam. | Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno. |
+| `neve` | 2 m | Neve moldada pelo vento: cristas (sastrugi), ondulações finas, crosta de gelo lisa, sombras azuladas e cristais que cintilam. | Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno. O vento corre no sentido do U. |
 | `musgo` | 1 m | Tapete de musgo em almofadas, com fios finos e cápsulas avermelhadas. | Chão da Feéria, florestas úmidas, pedras e troncos caídos, telhados velhos, Pântano. 1 repetição = 1 m. |
 | `chao_floresta` | 2 m | Chão de floresta: folhas secas de vários tipos e cores, gravetos, agulhas de pinheiro e terra escura. | Florestas de Valdoria, trilhas no bosque, arredores da Árvore Morta (outono). 1 repetição = 2 m. |
 
@@ -125,7 +125,7 @@ descartaPBR(); // ao trocar de reino: libera da GPU tudo o que foi carregado
 | Material | 1 repetição | O que é | Onde usar |
 |---|---|---|---|
 | `madeira_tabuas` (metal) | 2 m | Assoalho/parede de tábuas com veios, nós, frestas, pregos e desgaste. | Pisos e paredes de casas, tavernas, celeiros, pontes, docas, carroças, baús, portas. Tábuas no sentido do U. |
-| `madeira_viga` | 2 m | Madeira bruta de viga/tronco lavrado: veios longos, marcas de enxó, rachaduras e pátina. | Enxaimel (com reboco), vigas, postes, escoras da mina, palanques, cercas grossas, pontes, mesas rústicas. Veio no sentido do U. |
+| `madeira_viga` | 2 m | Viga lavrada a enxó: veio longo quase reto, conchas rasas das batidas da enxó, rachaduras de secagem, nós e pátina cinza. | Enxaimel (com reboco), vigas, postes, escoras da mina, palanques, cercas grossas, pontes, mesas rústicas. Veio no sentido do U. |
 | `casca` | 1 m | Casca de árvore (carvalho/castanheira): sulcos verticais profundos, placas fibrosas, líquen e musgo. | Troncos de árvores caducas de Valdoria, Árvore Morta (escurecida), toras, lenha. Sulcos no sentido do V. |
 | `casca_pinheiro` | 1 m | Casca de pinheiro: placas grossas em camadas, laranja-avermelhadas por dentro, fendas escuras. | Pinheiros e abetos (Pedra-Fria, encostas), toras de pinho, paliçadas. |
 | `casca_betula` | 1 m | Casca de bétula: branca-creme, lenticelas escuras horizontais, cicatrizes pretas e lascas descascando. | Bétulas claras (bosques de Valdoria, Feéria pálida), toras decorativas. Lenticelas no sentido do U. |
@@ -150,9 +150,9 @@ descartaPBR(); // ao trocar de reino: libera da GPU tudo o que foi carregado
 
 | Material | 1 repetição | O que é | Onde usar |
 |---|---|---|---|
-| `tecido` | 0,3 m | Linho/lã rústica tecida à mão (tela), fios irregulares e fiapos. | Roupas de camponeses, sacos, toldos, velas, cortinas, tendas, panos de mesa. Pode tingir com material.color. |
-| `tecido_estandarte` | 0,3 m | Sarja de lã clara (diagonais) para estandartes, bandeiras, capas e tapeçarias — feita para tingir. | Estandartes da Legião, bandeiras de Valdoria, capas, tapeçarias, tendas nobres. Albedo quase branco: use material.color para a cor. |
-| `couro` | 0,5 m | Couro curtido com grão, vincos, poros, partes gastas mais claras e brilhantes. | Selas, arreios, cintos, bainhas, botas, bolsas, encadernações, escudos de couro, cadeiras. |
+| `tecido` | 0,3 m | Linho/lã rústica tecida à mão (tela): fios grossos e irregulares, cor mesclada, fiapos e manchas. | Roupas de camponeses, sacos, toldos, velas, cortinas, tendas, panos de mesa. Pode tingir com material.color. |
+| `tecido_estandarte` | 0,3 m | Sarja de lã clara (diagonais bem marcadas) com dobras leves, para estandartes, bandeiras, capas e tapeçarias — feita para tingir. | Estandartes da Legião, bandeiras de Valdoria, capas, tapeçarias, tendas nobres. Albedo quase branco: use material.color para a cor. |
+| `couro` | 0,5 m | Couro curtido com grão em relevo, vincos de dobra, rugas finas, partes gastas mais claras e lisas e arranhões. | Selas, arreios, cintos, bainhas, botas, bolsas, encadernações, escudos de couro, cadeiras. |
 
 ### Reinos
 
@@ -162,7 +162,7 @@ descartaPBR(); // ao trocar de reino: libera da GPU tudo o que foi carregado
 | `lava` (emissivo) | 2 m | Lava: crosta de basalto escuro rachada em placas, com fendas incandescentes e poças derretidas. | Abismo (reino de Belzamor), vulcões, forjas infernais. Use o emissivo com emissiveIntensity 2–4 para o bloom. |
 | `obsidiana` | 1 m | Obsidiana: vidro vulcânico preto com fraturas conchoidais, arestas vivas e brilho arroxeado. | Abismo (trono, altares, espinhos, pilares), lâminas, portais sombrios. Bem lisa: reflete o ambiente. |
 | `cristal` (emissivo) | 1 m | Cristal facetado translúcido (azul-ciano) com brilho interno nas arestas e veios. | Subterra (veios de cristal, lanternas), Feéria (tinja o emissivo de violeta/rosa), portais, relíquias. |
-| `osso` | 0,5 m | Osso velho: superfície porosa, fibras longitudinais, rachaduras e manchas amareladas. | Terras Cinzentas (pilhas de ossos, tronos e arcos de ossos), esqueletos, relíquias, cabos de armas. Fibras no sentido do U. |
+| `osso` | 0,5 m | Osso velho: marfim amarelado, fibras longitudinais, rachaduras ao longo da fibra, poros alongados, descamação e manchas de terra. | Terras Cinzentas (pilhas de ossos, tronos e arcos de ossos), esqueletos, relíquias, cabos de armas. Fibras no sentido do U. |
 | `agua` | 4 m | Ondulações de água (use só o normal; role dois deslocamentos em sentidos diferentes para animar). | Rios, lagos, Pântano, poças, fontes, mar de nuvens (Elísia) com cor clara. Albedo/orm são neutros. |
 
 ### Cartões de vegetação (RGBA, com alfa)

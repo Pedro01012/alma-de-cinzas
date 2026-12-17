@@ -77,29 +77,55 @@ def madeira_tabuas(c):
     return dict(albedo=alb, h=h, rough=rough, metal=metal)
 
 
-@material('madeira_viga', 'madeira', 2.0, 'Madeira bruta de viga/tronco lavrado: veios longos, marcas de enxó, rachaduras e pátina.',
+def rachas_veio(c, n, comp, larg, prof, rng):
+    """Rachaduras de secagem desenhadas uma a uma: quase retas no sentido do U, afinando nas pontas.
+    Devolve (máscara 0..1, profundidade em px-1024)."""
+    X = c.U * 1024
+    Y = c.V * 1024
+    m = c.zeros()
+    d = c.zeros()
+    for _ in range(n):
+        x0, y0 = rng.uniform(0, 1024), rng.uniform(0, 1024)
+        L = rng.uniform(*comp)
+        w = rng.uniform(*larg)
+        dx = (X - x0) % 1024
+        t = dx / L
+        dentro = (t < 1).astype(F)
+        ond = 5 * np.sin(t * rng.uniform(2, 5) + rng.uniform(0, 6)) + 2 * np.sin(t * rng.uniform(9, 15))
+        dy = (Y - y0 - ond - rng.uniform(-14, 14) * t + 512) % 1024 - 512
+        ww = w * np.clip(np.sin(np.pi * np.clip(t, 0, 1)), 0, 1) ** 0.6
+        q = clamp01(1 - np.abs(dy) / np.maximum(ww, 0.3)) * dentro
+        m = np.maximum(m, q)
+        d = np.maximum(d, q * F(prof) * (0.6 + 0.4 * np.sin(np.pi * np.clip(t, 0, 1))))
+    return m, d
+
+
+@material('madeira_viga', 'madeira', 2.0, 'Viga lavrada a enxó: veio longo quase reto, conchas rasas das batidas da enxó, rachaduras de secagem, nós e pátina cinza.',
           'Enxaimel (com reboco), vigas, postes, escoras da mina, palanques, cercas grossas, pontes, mesas rústicas. Veio no sentido do U.')
 def madeira_viga(c):
-    R = (c.V * 1024 + 50 * c.perlin(c.u, c.v, 2, 2) + 16 * c.perlin(c.u, c.v, 5, 3) + 5 * c.perlin(c.u, c.v, 11, 5)) / F(8)
+    deform, nucleo = nos_madeira(c, 3, 10, 20)
+    R = (c.V * 1024 + 14 * c.perlin(c.u, c.v, 1, 2) + 5 * c.perlin(c.u, c.v, 3, 3) + 2.5 * c.perlin(c.u, c.v, 7, 5)) / F(5.5) + deform * 1.2
     f = R - np.floor(R)
-    tardio = smooth(0.62, 0.86, f) * (1 - smooth(0.9, 1.0, f))
-    fib = c.perlin(c.u, c.v, 4, 300) * 0.6 + c.perlin(c.u, c.v, 8, 600) * 0.45 + c.perlin(c.u, c.v, 2, 120) * 0.5
-    s = c.U * 11 + c.perlin(c.u, c.v, 3, 2) * 0.35 + c.perlin(c.u, c.v, 2, 6) * 0.15
-    fs = s - np.floor(s)
-    enxo = (2 * fs - 1) ** 2 * 3.0 * (0.6 + 0.4 * n01(c.perlin(c.u, c.v, 7, 5)))
-    rv = np.abs(c.perlin(c.u, c.v, 2, 26) + 0.4 * c.perlin(c.u, c.v, 4, 52))
-    racha = (1 - smooth(0.0, 0.03, rv)) * smooth(0.55, 0.7, n01(c.fbm(3, 3)))
-    racha2 = (1 - smooth(0.0, 0.02, np.abs(c.perlin(c.u, c.v, 3, 60)))) * smooth(0.6, 0.75, n01(c.fbm(4, 3)))
-    deform, nucleo = nos_madeira(c, 4, 8, 18)
-    h = enxo + tardio * 0.6 + fib * 0.5 + c.fbm(6, 3) * 2 - racha * 8 - racha2 * 4 - nucleo * 1.0 + deform * 0.4
+    tardio = smooth(0.6, 0.85, f) * (1 - smooth(0.9, 1.0, f))
+    fib = c.perlin(c.u, c.v, 3, 300) * 0.6 + c.perlin(c.u, c.v, 6, 600) * 0.4 + c.perlin(c.u, c.v, 2, 90) * 0.5
+    # enxó: cada batida deixa uma concha rasa (mais funda no começo do golpe) com aresta viva entre as conchas
+    uw, vw = c.warp(6, 0.01)
+    vo = c.voronoi(16, u=uw, v=vw, relax=1)
+    fundo = clamp01(1 - (vo['f1'] / 0.62) ** 2) * (1 + 0.45 * np.clip(vo['cx'] / 0.5, -1, 1))
+    enxo = c.blur(-fundo * por_id(c, vo['id'], 1.2, 2.6, 256), 1.0)
+    r = c.rng
+    racha, prof1 = rachas_veio(c, 7, (250, 700), (1.8, 3.4), 9, r)
+    racha2, prof2 = rachas_veio(c, 14, (80, 260), (0.8, 1.6), 4, r)
+    h = enxo + tardio * 0.5 + fib * 0.5 + c.fbm(4, 3) * 2.5 - prof1 - prof2 - nucleo * 1.2 + deform * 0.3
     cav = c.cav(h, 4, 1.5)
-    base = ramp(n01(c.fbm(4, 4) * 0.4 + c.perlin(c.u, c.v, 2, 20) * 0.6), [(0, (88, 64, 44)), (0.5, (104, 76, 52)), (1, (118, 88, 62))])
-    cor = base * (1 - 0.36 * tardio + 0.1 * fib)[..., None]
-    patina = smooth(0.5, 0.85, n01(c.fbm(5, 4) + 0.3 * c.fbm(16, 3) + 0.5 * c.perlin(c.u, c.v, 3, 30)))
-    cor = mixc(cor, rgb(112, 104, 94) * (0.8 + 0.25 * n01(fib))[..., None], patina * 0.3)
-    cor = mixc(cor, rgb(56, 40, 28), smooth(0.35, 0.8, nucleo))
-    alb = cor * (1 - 0.45 * cav - 0.6 * racha - 0.4 * racha2)[..., None]
-    rough = 0.78 + 0.08 * patina + 0.1 * racha
+    base = ramp(n01(c.fbm(3, 4) * 0.6 + c.perlin(c.u, c.v, 1, 12) * 0.4), [(0, (106, 75, 50)), (0.5, (120, 86, 58)), (1, (134, 98, 66))])
+    cor = base * (1 - 0.28 * tardio + 0.1 * fib)[..., None]
+    patina = smooth(0.48, 0.82, n01(c.fbm(4, 4) + 0.3 * c.fbm(16, 3) + 0.4 * c.perlin(c.u, c.v, 2, 24)))
+    cor = mixc(cor, rgb(124, 116, 104) * (0.82 + 0.25 * n01(fib))[..., None], patina * 0.38)
+    cor = mixc(cor, rgb(60, 42, 28), smooth(0.35, 0.8, nucleo))
+    cor = cor * (1 + 0.06 * clamp01(c.cvx(h, 2, 3)))[..., None]
+    alb = cor * (1 - 0.22 * cav - 0.75 * racha - 0.5 * racha2)[..., None]
+    rough = 0.74 + 0.1 * patina + 0.14 * racha + 0.04 * c.fbm(20, 3)
     return dict(albedo=alb, h=h, rough=rough)
 
 

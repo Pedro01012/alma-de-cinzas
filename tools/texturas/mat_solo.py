@@ -189,22 +189,51 @@ def areia(c):
     return dict(albedo=alb, h=lay.h, rough=rough)
 
 
-@material('neve', 'chao', 2.0, 'Neve fofa com montinhos moldados pelo vento, crosta e cristais que cintilam.',
-          'Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno.')
+@material('neve', 'chao', 2.0, 'Neve moldada pelo vento: cristas (sastrugi), ondulações finas, crosta de gelo lisa, sombras azuladas e cristais que cintilam.',
+          'Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno. O vento corre no sentido do U.')
 def neve(c):
     N = c.N
-    u, v = c.warp(3, 0.06)
-    h = c.fbm(2, 5, u=u, v=v) * 45 + c.fbm(6, 4, u=u, v=v) * 12
-    vento = c.perlin(u, v, 3, 16) * 5 + c.fbm(4, 4, u=u, v=v, ridged=True) * 14 + c.perlin(u, v, 6, 30) * 2
-    h = c.blur(h + vento, 1.5) + c.fbm(40, 3) * 0.8 + c.perlin(c.u, c.v, 300) * 0.3 + c.perlin(c.u, c.v, 600) * 0.15
+    u, v = c.warp(2, 0.07)
+    base = c.fbm(2, 5, u=u, v=v) * 34 + c.fbm(5, 4, u=u, v=v) * 8
+    # sastrugi: cristas afiadas e alongadas na direção do vento
+    crista = c.fbm(2, 4, u=u, v=v, fy=6, ridged=True) * 22 + c.fbm(4, 3, u=u, v=v, fy=12, ridged=True) * 7
+    # ondulações finas atravessadas ao vento, só em algumas áreas
+    fase = c.U * 30 + 1.6 * c.perlin(c.u, c.v, 3, 3) + 0.6 * c.perlin(c.u, c.v, 9, 9) + 0.25 * c.perlin(c.u, c.v, 20, 20)
+    onda = (1 - np.abs(np.sin(np.pi * fase))) ** 2 * (0.6 + 0.4 * n01(c.perlin(c.u, c.v, 6, 14)))
+    zona_onda = smooth(0.5, 0.75, n01(c.fbm(3, 3)))
+    h = c.blur(base + crista, 1.2) + onda * 1.1 * zona_onda + c.fbm(40, 3) * 0.7 + c.perlin(c.u, c.v, 300) * 0.25
+    # crosta de gelo: placas mais lisas
+    gelo = smooth(0.7, 0.78, n01(c.fbm(4, 4) + 0.3 * c.fbm(14, 3)))
+    h = h * (1 - 0.15 * gelo) + gelo * c.perlin(c.u, c.v, 60) * 0.2
     cav = c.cav(h, 14, 2.5)
-    alb = ramp(n01(c.fbm(5, 3)), [(0, (224, 230, 238)), (1, (244, 247, 251))])
-    alb = mixc(alb, rgb(186, 204, 230), cav * 0.9)
-    brilho = smooth(0.990, 1.0, c.rng.random((N, N), dtype=F))
-    alb = alb + brilho[..., None] * 0.2
-    gelo = smooth(0.72, 0.82, n01(c.fbm(5, 4)))
-    rough = 0.7 - 0.3 * gelo + 0.06 * c.fbm(30, 3) - 0.55 * brilho
-    return dict(albedo=alb, h=h, rough=rough)
+    cav2 = c.cav(h, 4, 1.5)
+    alb = ramp(n01(c.fbm(5, 3)), [(0, (226, 232, 240)), (1, (246, 248, 252))])
+    alb = mixc(alb, rgb(168, 194, 232), clamp01(cav * 1.1))
+    alb = mixc(alb, rgb(196, 214, 238), clamp01(cav2 * 0.8))
+    alb = mixc(alb, rgb(214, 226, 240), gelo * 0.5)
+    # cristais: pontinhos de 2 px (na resolução de cálculo) muito lisos e claros
+    m = N // 2
+    sp = (c.rng.random((m, m)) > 0.9965).astype(F)
+    sp = np.kron(sp, np.ones((2, 2), F))
+    alb = alb + sp[..., None] * 0.08
+    rough = 0.72 - 0.4 * gelo + 0.05 * c.fbm(30, 3) - 0.6 * sp + 0.08 * cav
+    lay = Layer(N, r0=0.7, wrap=True)
+    lay.rgb[:] = alb
+    lay.h[:] = h
+    lay.r[:] = rough
+    r = c.rng
+    # sujeira rara: agulhas de pinheiro e pontinhos de terra trazidos pelo vento
+    for _ in range(26):
+        a, sr, tr, x0, y0 = haste(c, r.uniform(10, 22), r.uniform(1.0, 1.6), r.uniform(0, TAU), r.normal(0, 0.1), afina=0.4)
+        x, y = int(r.uniform(0, N)), int(r.uniform(0, N))
+        col = np.broadcast_to(rgb(92, 76, 52) * F(r.uniform(0.7, 1.2)), sr.shape + (3,))
+        lay.put(x + x0, y + y0, a * 0.75, col, lay.h[y % N, x % N] * np.ones_like(a), 0.8)
+    for _ in range(60):
+        a, domo, x0, y0 = seixo_sp(c, r.uniform(0.8, 1.6), r.uniform(0.8, 1.6), 0)
+        x, y = int(r.uniform(0, N)), int(r.uniform(0, N))
+        col = np.broadcast_to(rgb(110, 102, 92) * F(r.uniform(0.6, 1.2)), domo.shape + (3,))
+        lay.put(x + x0, y + y0, a * 0.6, col, lay.h[y % N, x % N] * np.ones_like(a), 0.8)
+    return dict(albedo=lay.rgb, h=lay.h, rough=lay.r)
 
 
 @material('musgo', 'chao', 1.0, 'Tapete de musgo em almofadas, com fios finos e cápsulas avermelhadas.',

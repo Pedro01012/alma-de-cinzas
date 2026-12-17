@@ -1,5 +1,6 @@
 # Materiais dos reinos: cinzas (Terras Cinzentas), lava e obsidiana (Abismo), cristal (Subterra/Feéria), osso, agua.
 from nucleo import *
+from mat_madeira import rachas_veio
 from mat_solo import grao, pedrinhas, gravetos
 
 
@@ -102,22 +103,41 @@ def cristal(c):
     return dict(albedo=alb, h=h, rough=rough, emis=emis)
 
 
-@material('osso', 'reino', 0.5, 'Osso velho: superfície porosa, fibras longitudinais, rachaduras e manchas amareladas.',
+@material('osso', 'reino', 0.5, 'Osso velho: marfim amarelado, fibras longitudinais, rachaduras ao longo da fibra, poros alongados, descamação e manchas de terra.',
           'Terras Cinzentas (pilhas de ossos, tronos e arcos de ossos), esqueletos, relíquias, cabos de armas. Fibras no sentido do U.')
 def osso(c):
-    u, v = c.warp(4, 0.02)
-    fib = c.perlin(c.u, c.v, 4, 120) * 0.6 + c.perlin(c.u, c.v, 8, 260) * 0.35 + c.perlin(c.u, c.v, 2, 40) * 0.5
-    vo = c.voronoi(60, u=u, v=v, relax=1)
-    rr = por_id(c, vo['id'], 0.05, 0.25, 3600)
-    poro = (1 - smooth(0.7, 1.0, vo['f1'] / rr)) * (por_id(c, vo['id'], 0, 1, 3600) > 0.55)
-    rach = (1 - smooth(0, 0.02, np.abs(c.perlin(c.u, v, 2, 22)))) * smooth(0.6, 0.72, n01(c.fbm(5, 3))) * smooth(0.4, 0.6, n01(c.perlin(c.u, c.v, 8, 3)))
-    h = c.fbm(3, 4) * 6 + fib * 0.6 - poro * 1.2 - rach * 3 + c.fbm(30, 3) * 0.5
+    u, v = c.warp(4, 0.015)
+    fib = c.perlin(u, v, 3, 90) * 0.5 + c.perlin(u, v, 6, 200) * 0.35 + c.perlin(u, v, 12, 420) * 0.2
+    forma = c.fbm(2, 4) * 10 + c.perlin(c.u, c.v, 1, 4) * 6
+
+    def linhas(fx, fy, w):
+        n = c.perlin(c.u, c.v, fx, fy) + 0.15 * c.perlin(c.u, c.v, fx * 2, fy * 2)
+        return 1 - smooth(0.0, w, np.abs(n))
+    # rachaduras de intemperismo: longas, retas e paralelas à fibra; poucas transversais
+    r = c.rng
+    rl, p1 = rachas_veio(c, 6, (300, 800), (1.4, 2.6), 6, r)
+    rl2, p2 = rachas_veio(c, 12, (90, 300), (0.7, 1.3), 3, r)
+    rt = linhas(16, 2, 0.02) * smooth(0.86, 0.94, n01(c.fbm(4, 3))) * smooth(0.4, 0.7, n01(c.perlin(c.u, c.v, 2, 9)))
+    # descamação: placas onde a camada de fora já saiu (degrau e superfície mais áspera)
+    fl = n01(c.fbm(5, 4) + 0.3 * c.fbm(20, 3) + 0.15 * fib)
+    desc = smooth(0.7, 0.74, fl)
+    # poros alongados no sentido da fibra (canais vasculares)
+    vo = c.voronoi(24, 110, u=u, v=v)
+    rr = por_id(c, vo['id'], 0.12, 0.3, 24 * 110)
+    poro = (1 - smooth(0.55, 1.0, vo['f1'] / rr)) * (por_id(c, vo['id'], 0, 1, 24 * 110) > 0.75)
+    h = forma + fib * 0.8 - p1 - p2 - rt * 1.5 - desc * 2.2 - poro * 1.3 + c.fbm(40, 3) * 0.4 + desc * c.fbm(30, 3) * 0.8
     cav = c.cav(h, 5, 1.6)
-    cor = ramp(n01(c.fbm(5, 4) + 0.3 * fib + 0.2 * c.fbm(20, 3)), [(0, (186, 170, 136)), (0.5, (208, 194, 164)), (1, (224, 214, 190))])
-    mancha = smooth(0.55, 0.85, n01(c.fbm(6, 4) + 0.4 * c.fbm(18, 3)) + cav * 0.5)
-    cor = mixc(cor, rgb(156, 128, 88), mancha * 0.35)
-    cor = cor * (1 + 0.05 * fib)[..., None] * (1 - 0.45 * cav - 0.25 * poro - 0.45 * rach)[..., None]
-    rough = 0.58 + 0.12 * mancha + 0.05 * c.fbm(20, 3)
+    cor = ramp(n01(c.fbm(4, 4) * 0.7 + fib * 0.25), [(0, (192, 176, 142)), (0.5, (212, 198, 168)), (1, (226, 218, 194))])
+    cor = cor * (1 + 0.06 * fib)[..., None]
+    giz = smooth(0.55, 0.85, n01(c.fbm(3, 4) + 0.3 * c.fbm(10, 3)))
+    cor = mixc(cor, rgb(212, 210, 200), giz * 0.35)
+    mancha = smooth(0.5, 0.85, n01(c.fbm(5, 4) + 0.45 * c.fbm(16, 3)))
+    cor = mixc(cor, rgb(158, 134, 98), mancha * 0.5)
+    cor = mixc(cor, rgb(196, 174, 132), desc * 0.4)
+    terra = clamp01(rl * 0.9 + rl2 * 0.6 + rt * 0.6 + poro * 0.4 + cav * 1.2)
+    cor = mixc(cor, rgb(112, 92, 66), terra * 0.85)
+    cor = cor * (1 - 0.2 * cav)[..., None]
+    rough = 0.48 + 0.12 * mancha + 0.25 * desc + 0.25 * terra + 0.05 * c.fbm(20, 3) - 0.06 * giz
     return dict(albedo=cor, h=h, rough=rough)
 
 

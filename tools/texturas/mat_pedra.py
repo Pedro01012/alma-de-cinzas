@@ -24,9 +24,10 @@ def base_rocha(c):
     p3, _ = facetas(c, 21, u2 + F(0.71), v2 + F(0.53))
     fac = c.blur(p1 * 34 + p2 * 14 + p3 * 5, 1.0)
     big = c.fbm(3, 5, u=u, v=v) * 55 + c.fbm(2, 5, u=u, v=v, ridged=True) * 25
-    sel = smooth(0.0, 0.25, c.fbm(5, 3))
-    crack = (1 - smooth(0.0, 0.010, vo1['edge'])) * sel
-    crack2 = (1 - smooth(0.0, 0.016, vo2['edge'])) * smooth(0.05, 0.3, c.fbm(8, 3))
+    sel = smooth(0.12, 0.35, c.fbm(5, 3))
+    larg = 0.006 + 0.008 * n01(c.perlin(c.u, c.v, 12))
+    crack = (1 - smooth(0.0, larg, vo1['edge'])) * sel
+    crack2 = (1 - smooth(0.0, 0.014, vo2['edge'])) * smooth(0.22, 0.45, c.fbm(8, 3))
     meso = c.fbm(14, 4, u=u2, v=v2) * 7
     h = big + fac + meso + c.fbm(60, 3) * 1.8 + grao(c) - crack * 9 - crack2 * 4
     return h.astype(F), crack, crack2, vo1
@@ -70,7 +71,7 @@ def rocha(c):
     return dict(albedo=alb, h=h + lm * 0.6, rough=rough)
 
 
-@material('rocha_musgo', 'rocha', 3.0, 'Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas.',
+@material('rocha_musgo', 'rocha', 3.0, 'Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas; a pedra fica escura e úmida em volta do musgo.',
           'Florestas, Feéria, beira de rio, Pântano, ruínas antigas. Misture com "rocha" para variar.')
 def rocha_musgo(c):
     h, crack, crack2, vo1 = base_rocha(c)
@@ -79,12 +80,16 @@ def rocha_musgo(c):
     fib = c.perlin(c.u, c.v, 128) * 0.4 + c.perlin(c.u, c.v, 256) * 0.5 + c.perlin(c.u, c.v, 512) * 0.35
     almof = c.fbm(22, 3)
     zona = n01(c.fbm(4, 5) * 0.9 + c.cav(h, 40, 2.5) * 1.1 + crack * 0.3 + 0.08 * almof)
-    musgo = smooth(0.5, 0.58, zona + fib * 0.03)
+    musgo = smooth(0.5, 0.57, zona + fib * 0.05)
+    umido = smooth(0.4, 0.5, zona) * (1 - musgo)
     mh = musgo * (5 + 4 * almof + 1.3 * fib)
-    mcor = ramp(n01(almof * 0.5 + fib * 0.35 + c.fbm(6, 3) * 0.5), [(0, (34, 46, 18)), (0.4, (52, 68, 24)), (0.75, (76, 92, 32)), (1, (102, 112, 44))])
-    mcor = mcor * (0.8 + 0.4 * n01(fib))[..., None]
+    mcor = ramp(n01(almof * 0.5 + fib * 0.35 + c.fbm(6, 3) * 0.5), [(0, (36, 44, 20)), (0.4, (52, 62, 26)), (0.75, (70, 80, 34)), (1, (92, 98, 46))])
+    mcor = sat(mcor * (0.8 + 0.4 * n01(fib))[..., None], 0.85)
+    seco = smooth(0.6, 0.85, n01(c.fbm(7, 3)))
+    mcor = mixc(mcor, ramp(n01(fib), [(0, (78, 72, 40)), (1, (116, 106, 60))]), seco * 0.35)
+    alb = alb * (1 - 0.28 * umido)[..., None]
     alb = mixc(alb, mcor, musgo)
-    rough = np.where(musgo > 0.5, 0.96, 0.85 + 0.06 * c.fbm(16, 3)) + 0.04 * crack - 0.06 * cvx * (1 - musgo)
+    rough = np.where(musgo > 0.5, 0.96, 0.85 + 0.06 * c.fbm(16, 3)) + 0.04 * crack - 0.06 * cvx * (1 - musgo) - 0.25 * umido
     return dict(albedo=alb, h=h + mh, rough=rough)
 
 
