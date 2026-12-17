@@ -1,0 +1,706 @@
+{
+ "versao": 1,
+ "resolucao": 1024,
+ "convencoes": {
+  "normal": "OpenGL (verde = +Y), igual ao padrão do Three.js",
+  "orm": "R = oclusão de ambiente, G = rugosidade, B = metal (use o mesmo arquivo em aoMap, roughnessMap e metalnessMap)",
+  "cor": "albedo e emissivo em sRGB; normal, orm e altura são dados lineares",
+  "tamanho_m": "metros reais cobertos por uma repetição da textura (para UV em coordenadas de mundo)"
+ },
+ "materiais": {
+  "rocha": {
+   "categoria": "rocha",
+   "tamanho_m": 3.0,
+   "descricao": "Rocha de penhasco/rochedo cinza-amarronzada, com faces lascadas, fraturas e líquen.",
+   "uso": "Penhascos, rochedos, montanhas, Pico do Alvorecer, círculo de pedras. Ótima com projeção triplanar.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.2417,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "rocha_musgo": {
+   "categoria": "rocha",
+   "tamanho_m": 3.0,
+   "descricao": "Rocha com almofadas de musgo nas reentrâncias e partes mais abrigadas.",
+   "uso": "Florestas, Feéria, beira de rio, Pântano, ruínas antigas. Misture com \"rocha\" para variar.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.2046,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "pedra_caverna": {
+   "categoria": "rocha",
+   "tamanho_m": 3.0,
+   "descricao": "Rocha escura de caverna/mina, em camadas, úmida, com veios finos de quartzo.",
+   "uso": "Subterra, Mina de Valdoria, grutas, masmorras naturais. Partes úmidas brilham (rugosidade baixa).",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.1935,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "pedra_muro": {
+   "categoria": "construcao",
+   "tamanho_m": 2.0,
+   "descricao": "Muro medieval de blocos de pedra rústicos em fileiras, juntas fundas de argamassa e musgo.",
+   "uso": "Muralhas, Fortaleza de Cinzas, casas de pedra, pontes, poços, torres, ruínas. 1 repetição = 2 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0721,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "tijolo": {
+   "categoria": "construcao",
+   "tamanho_m": 1.0,
+   "descricao": "Tijolos de barro cozido feitos à mão, amarração corrida, quinas gastas e lascadas, eflorescência leve.",
+   "uso": "Casas, chaminés, fornos, fortes, bordas de poço. 1 repetição ≈ 1 m (4 tijolos por fileira).",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0128,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "paralelepipedo": {
+   "categoria": "construcao",
+   "tamanho_m": 2.0,
+   "descricao": "Calçamento de seixos arredondados e polidos pelo uso, com terra, pedrinhas e musgo nas juntas.",
+   "uso": "Ruas de Vale-Claro e Pedra-Fria, praças, pátio da fortaleza, pontes. 1 repetição = 2 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0562,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "lajota": {
+   "categoria": "construcao",
+   "tamanho_m": 3.0,
+   "descricao": "Piso de lajes grandes de pedra, gastas e polidas pelo uso, quinas lascadas, algumas rachadas.",
+   "uso": "Pisos de castelo, catedral da Morte, salões, pátios, criptas. 1 repetição = 3 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0349,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "reboco": {
+   "categoria": "construcao",
+   "tamanho_m": 2.0,
+   "descricao": "Reboco caiado com marcas de colher, trincas finas, manchas de água e buracos que mostram a pedra por baixo.",
+   "uso": "Paredes de casas da vila, igrejas, tavernas (combine com madeira_viga para enxaimel). 1 repetição = 2 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0333,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "marmore": {
+   "categoria": "construcao",
+   "tamanho_m": 2.0,
+   "descricao": "Mármore branco polido com veios cinzentos sinuosos e veios dourados finos.",
+   "uso": "Elísia (palácios, colunas, escadarias), altares, túmulos nobres, salão do trono. Bem liso: reflete o ambiente.",
+   "cartao_alfa": false,
+   "metalico": true,
+   "relevo_m": 0.0007,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "grama": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Gramado denso visto de cima: milhares de folhas de grama em camadas, verdes variados e algumas secas.",
+   "uso": "Chão principal de Valdoria (campos, vales, beira de estrada). 1 repetição = 2 m. Misture com terra pela altura/inclinação.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0354,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "grama_seca": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Capim seco e amarelado, mais ralo, com terra aparecendo.",
+   "uso": "Planícies secas, Encruzilhada, arredores da Árvore Morta, fim de outono, colinas ventosas.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0362,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "terra": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Terra marrom com torrões, pedrinhas e gravetos.",
+   "uso": "Estradas e trilhas, hortas, chão de aldeia, margens, base para misturar com grama. 1 repetição = 2 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.027,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "lama": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Lama molhada com poças rasas que refletem, bolhas e marcas.",
+   "uso": "Pântano, estradas depois da chuva, curral, margem de rio. As poças têm rugosidade quase zero.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0241,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "cascalho": {
+   "categoria": "chao",
+   "tamanho_m": 1.0,
+   "descricao": "Cascalho/brita solta: pedrinhas arredondadas e lascadas de tamanhos e cores variados.",
+   "uso": "Caminhos de jardim, leito seco de rio, pátios, beira de estrada, fundo de poço raso. 1 repetição = 1 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0263,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "areia": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Areia fina com ondulações do vento, grãos brilhantes e conchinhas/pedrinhas raras.",
+   "uso": "Praias, margens, dunas, arena, leito de rio. 1 repetição = 2 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0206,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "neve": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Neve fofa com montinhos moldados pelo vento, crosta e cristais que cintilam.",
+   "uso": "Pedra-Fria, Pico do Alvorecer, topo de montanhas, telhados no inverno.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.084,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "musgo": {
+   "categoria": "chao",
+   "tamanho_m": 1.0,
+   "descricao": "Tapete de musgo em almofadas, com fios finos e cápsulas avermelhadas.",
+   "uso": "Chão da Feéria, florestas úmidas, pedras e troncos caídos, telhados velhos, Pântano. 1 repetição = 1 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0113,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "chao_floresta": {
+   "categoria": "chao",
+   "tamanho_m": 2.0,
+   "descricao": "Chão de floresta: folhas secas de vários tipos e cores, gravetos, agulhas de pinheiro e terra escura.",
+   "uso": "Florestas de Valdoria, trilhas no bosque, arredores da Árvore Morta (outono). 1 repetição = 2 m.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0336,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "madeira_tabuas": {
+   "categoria": "madeira",
+   "tamanho_m": 2.0,
+   "descricao": "Assoalho/parede de tábuas com veios, nós, frestas, pregos e desgaste.",
+   "uso": "Pisos e paredes de casas, tavernas, celeiros, pontes, docas, carroças, baús, portas. Tábuas no sentido do U.",
+   "cartao_alfa": false,
+   "metalico": true,
+   "relevo_m": 0.0279,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "madeira_viga": {
+   "categoria": "madeira",
+   "tamanho_m": 2.0,
+   "descricao": "Madeira bruta de viga/tronco lavrado: veios longos, marcas de enxó, rachaduras e pátina.",
+   "uso": "Enxaimel (com reboco), vigas, postes, escoras da mina, palanques, cercas grossas, pontes, mesas rústicas. Veio no sentido do U.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0212,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "casca": {
+   "categoria": "madeira",
+   "tamanho_m": 1.0,
+   "descricao": "Casca de árvore (carvalho/castanheira): sulcos verticais profundos, placas fibrosas, líquen e musgo.",
+   "uso": "Troncos de árvores caducas de Valdoria, Árvore Morta (escurecida), toras, lenha. Sulcos no sentido do V.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0294,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "casca_pinheiro": {
+   "categoria": "madeira",
+   "tamanho_m": 1.0,
+   "descricao": "Casca de pinheiro: placas grossas em camadas, laranja-avermelhadas por dentro, fendas escuras.",
+   "uso": "Pinheiros e abetos (Pedra-Fria, encostas), toras de pinho, paliçadas.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0264,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "casca_betula": {
+   "categoria": "madeira",
+   "tamanho_m": 1.0,
+   "descricao": "Casca de bétula: branca-creme, lenticelas escuras horizontais, cicatrizes pretas e lascas descascando.",
+   "uso": "Bétulas claras (bosques de Valdoria, Feéria pálida), toras decorativas. Lenticelas no sentido do U.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0072,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "telhado_telha": {
+   "categoria": "telhado",
+   "tamanho_m": 1.5,
+   "descricao": "Telhado de telhas planas de barro com ponta arredondada (rabo-de-castor), sobrepostas, com musgo e sujeira.",
+   "uso": "Telhados de casas e igrejas de Vale-Claro. A ponta arredondada aponta para +V (beiral para baixo na textura).",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0226,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "telhado_ardosia": {
+   "categoria": "telhado",
+   "tamanho_m": 1.0,
+   "descricao": "Telhado de ardósia: placas escuras retangulares, bordas lascadas, camadas de clivagem e líquen.",
+   "uso": "Fortaleza, torres, Pedra-Fria, casas nobres, catedral. Fileiras sobrepostas no sentido do V (beiral para baixo).",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0066,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "telhado_palha": {
+   "categoria": "telhado",
+   "tamanho_m": 2.0,
+   "descricao": "Telhado de palha/sapê em camadas: feixes de colmo, pontas irregulares, tons dourados e acinzentados.",
+   "uso": "Casas de camponeses, celeiros, estábulos, cabanas. Palha descendo no sentido +V (beiral para baixo).",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0382,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "ferro": {
+   "categoria": "metal",
+   "tamanho_m": 1.0,
+   "descricao": "Ferro forjado/batido com marcas de martelo, carepa escura, riscos e ferrugem em placas.",
+   "uso": "Portões, grades, dobradiças, armaduras velhas, correntes, engrenagens de Subterra, Abismo, cravos e chapas.",
+   "cartao_alfa": false,
+   "metalico": true,
+   "relevo_m": 0.005,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "bronze": {
+   "categoria": "metal",
+   "tamanho_m": 1.0,
+   "descricao": "Bronze fundido envelhecido: brilho dourado-avermelhado com pátina verde (azinhavre) nas reentrâncias.",
+   "uso": "Sinos, estátuas, portas de templo, engrenagens e golens de Subterra, candelabros, escudos ornamentados.",
+   "cartao_alfa": false,
+   "metalico": true,
+   "relevo_m": 0.0035,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "ouro": {
+   "categoria": "metal",
+   "tamanho_m": 0.5,
+   "descricao": "Ouro batido: polido nas partes altas, levemente escurecido nas reentrâncias, com riscos finos.",
+   "uso": "Tesouros de Subterra (Grimbolt), cálices, coroas, molduras, detalhes de Elísia, moedas.",
+   "cartao_alfa": false,
+   "metalico": true,
+   "relevo_m": 0.0015,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "tecido": {
+   "categoria": "tecido",
+   "tamanho_m": 0.3,
+   "descricao": "Linho/lã rústica tecida à mão (tela), fios irregulares e fiapos.",
+   "uso": "Roupas de camponeses, sacos, toldos, velas, cortinas, tendas, panos de mesa. Pode tingir com material.color.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0012,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "tecido_estandarte": {
+   "categoria": "tecido",
+   "tamanho_m": 0.3,
+   "descricao": "Sarja de lã clara (diagonais) para estandartes, bandeiras, capas e tapeçarias — feita para tingir.",
+   "uso": "Estandartes da Legião, bandeiras de Valdoria, capas, tapeçarias, tendas nobres. Albedo quase branco: use material.color para a cor.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0009,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "couro": {
+   "categoria": "tecido",
+   "tamanho_m": 0.5,
+   "descricao": "Couro curtido com grão, vincos, poros, partes gastas mais claras e brilhantes.",
+   "uso": "Selas, arreios, cintos, bainhas, botas, bolsas, encadernações, escudos de couro, cadeiras.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0027,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "folhas": {
+   "categoria": "cartao",
+   "tamanho_m": 1.0,
+   "descricao": "Ramo de folhas largas (verão) com galhos, nervuras, manchas e furinhos de inseto. Cartão RGBA.",
+   "uso": "Copas de carvalho e árvores de folha larga, arbustos e cercas vivas: vários cartões cruzados ou em leque dentro do volume da copa. Tinja com material.color para variar a espécie (bétula: mais amarelo).",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.005,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "folhas_outono": {
+   "categoria": "cartao",
+   "tamanho_m": 1.0,
+   "descricao": "Ramo de folhas lobadas (carvalho) em cores de outono: vermelho, laranja, amarelo e algumas ainda verdes.",
+   "uso": "Copas de outono, bosques do caminho para as Terras Cinzentas, folhas caídas em cartões deitados.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.0057,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "folhas_feeria": {
+   "categoria": "cartao",
+   "tamanho_m": 1.0,
+   "descricao": "Ramo de folhas em coração de Feéria: violeta e rosa, com nervuras e bordas que brilham (mapa emissivo).",
+   "uso": "Árvores e arbustos do reino das fadas (Aelindra). Use emissiveMap + emissiveIntensity 1.5–3 para o brilho.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.0064,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg",
+    "emissivo": "emissivo.jpg"
+   }
+  },
+  "folhas_pinheiro": {
+   "categoria": "cartao",
+   "tamanho_m": 0.8,
+   "descricao": "Ramo de pinheiro: galho com raminhos cobertos de agulhas, pontas mais claras (brotos novos). Cartão RGBA.",
+   "uso": "Copas de pinheiros e abetos (Picos Gelados, bosques do norte), guirlandas e coroas de Natal medievais.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.0016,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "grama_tufo": {
+   "categoria": "cartao",
+   "tamanho_m": 0.6,
+   "descricao": "Tufo de grama visto de lado: lâminas curvas, algumas secas, pontas claras e hastes com sementes. Cartão RGBA.",
+   "uso": "Grama alta em cartões cruzados (2 ou 3 planos em estrela) espalhados sobre a textura \"grama\"; base escura para se fundir com o chão. Balance os vértices de cima com o vento.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.0019,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "flores": {
+   "categoria": "cartao",
+   "tamanho_m": 0.6,
+   "descricao": "Moita de flores do campo vista de lado: margaridas, papoulas, centáureas, botões-de-ouro e lavanda, com caules e folhas. Cartão RGBA.",
+   "uso": "Prados de Valdoria, jardins de aldeia, túmulos, beira de estradas, campos de Elísia. Use 2 planos cruzados.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.004,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "samambaia": {
+   "categoria": "cartao",
+   "tamanho_m": 1.0,
+   "descricao": "Samambaia: várias frondes arqueadas saindo do centro, folíolos recortados, pontas novas mais claras. Cartão RGBA.",
+   "uso": "Sub-bosque de florestas úmidas, beira de riachos, Feéria (tinja de azul-violeta), ruínas sombreadas. Use 2–3 planos cruzados ou um leque de cartões.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.0028,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "hera": {
+   "categoria": "cartao",
+   "tamanho_m": 1.0,
+   "descricao": "Hera cobrindo parede: ramos que se cruzam e folhas de 5 lobos com nervuras claras; repete sem costura (alfa transparente entre as folhas).",
+   "uso": "Por cima de muros, torres, ruínas e troncos: plano com polygonOffset na frente da parede, ou decalque. Ajuste a densidade cortando o alfa com alphaTest mais alto.",
+   "cartao_alfa": true,
+   "metalico": false,
+   "relevo_m": 0.0043,
+   "arquivos": {
+    "albedo": "albedo.png",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "cinzas": {
+   "categoria": "reino",
+   "tamanho_m": 2.0,
+   "descricao": "Chão de cinzas finas com crosta rachada, pedaços carbonizados, lascas de osso e brasas raras.",
+   "uso": "Terras Cinzentas (reino da Morte), campos queimados, ruínas incendiadas. O mapa emissivo traz brasas (opcional).",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0411,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg",
+    "emissivo": "emissivo.jpg"
+   }
+  },
+  "lava": {
+   "categoria": "reino",
+   "tamanho_m": 2.0,
+   "descricao": "Lava: crosta de basalto escuro rachada em placas, com fendas incandescentes e poças derretidas.",
+   "uso": "Abismo (reino de Belzamor), vulcões, forjas infernais. Use o emissivo com emissiveIntensity 2–4 para o bloom.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0483,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg",
+    "emissivo": "emissivo.jpg"
+   }
+  },
+  "obsidiana": {
+   "categoria": "reino",
+   "tamanho_m": 1.0,
+   "descricao": "Obsidiana: vidro vulcânico preto com fraturas conchoidais, arestas vivas e brilho arroxeado.",
+   "uso": "Abismo (trono, altares, espinhos, pilares), lâminas, portais sombrios. Bem lisa: reflete o ambiente.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0404,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "cristal": {
+   "categoria": "reino",
+   "tamanho_m": 1.0,
+   "descricao": "Cristal facetado translúcido (azul-ciano) com brilho interno nas arestas e veios.",
+   "uso": "Subterra (veios de cristal, lanternas), Feéria (tinja o emissivo de violeta/rosa), portais, relíquias.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0547,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg",
+    "emissivo": "emissivo.jpg"
+   }
+  },
+  "osso": {
+   "categoria": "reino",
+   "tamanho_m": 0.5,
+   "descricao": "Osso velho: superfície porosa, fibras longitudinais, rachaduras e manchas amareladas.",
+   "uso": "Terras Cinzentas (pilhas de ossos, tronos e arcos de ossos), esqueletos, relíquias, cabos de armas. Fibras no sentido do U.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0031,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  },
+  "agua": {
+   "categoria": "reino",
+   "tamanho_m": 4.0,
+   "descricao": "Ondulações de água (use só o normal; role dois deslocamentos em sentidos diferentes para animar).",
+   "uso": "Rios, lagos, Pântano, poças, fontes, mar de nuvens (Elísia) com cor clara. Albedo/orm são neutros.",
+   "cartao_alfa": false,
+   "metalico": false,
+   "relevo_m": 0.0827,
+   "arquivos": {
+    "albedo": "albedo.jpg",
+    "normal": "normal.jpg",
+    "orm": "orm.jpg",
+    "altura": "altura.jpg"
+   }
+  }
+ }
+}
