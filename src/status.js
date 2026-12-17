@@ -5,10 +5,10 @@
 // Interações: fogo derrete o gelo e o frio apaga o fogo.
 import { G } from './state.js';
 
-export const newStatus = () => ({ burn: 0, dps: 0, tick: 0, fxT: 0, chill: 0, freeze: 0, shell: null, shock: 0, zapT: 0 });
+export const newStatus = () => ({ burn: 0, dps: 0, tick: 0, fxT: 0, chill: 0, freeze: 0, shell: null, shock: 0, zapT: 0, fear: 0, fearT: 0 });
 
 // aplica um estado a `e`: 'burn' (t = duração, power = dano por segundo), 'chill' (lento), 'freeze' (parado: ×1,5 de dano físico; golpe pesado estilhaça)
-// ou 'shock' (choque: trava o corpo por t s, com faíscas)
+// 'shock' (choque: trava o corpo por t s, com faíscas) ou 'fear' (Medo: dá as costas e foge por t s, sem atacar; Luz)
 export function afflict(e, kind, t, power = 0) {
   const s = e.st; if (!s || !e.alive) return;
   if (kind === 'burn') {
@@ -29,6 +29,9 @@ export function afflict(e, kind, t, power = 0) {
   } else if (kind === 'shock') {
     if (s.freeze > 0) return;                                          // o gelo isola do choque
     s.shock = Math.max(s.shock, t); e.stagger(t);                      // larga o golpe e a guarda e cambaleia (sem ficar aberto a crítico, ao contrário do atordoamento)
+  } else if (kind === 'fear') {
+    if (s.freeze > 0) return;                                          // parado no gelo não foge
+    s.fear = Math.max(s.fear, t);                                      // quem foge está em `Enemy._chase`
   }
 }
 
@@ -42,7 +45,7 @@ export function thaw(e, shatter) {
 // a entidade morreu ou vai sumir: some com o gelo e as chamas
 export function clearStatus(e) {
   const s = e.st; if (s.freeze > 0 || s.shell) thaw(e, true);
-  s.burn = 0; s.dps = 0; s.chill = 0; s.shock = 0;
+  s.burn = 0; s.dps = 0; s.chill = 0; s.shock = 0; s.fear = 0;
 }
 
 const FIRE = { r: 0.34, g: 0.12, b: 0.03 }, ICE = { r: 0.2, g: 0.42, b: 0.75 }, COLD = { r: 0.08, g: 0.2, b: 0.38 };
@@ -64,6 +67,10 @@ export function tickStatus(e, dt) {
     s.shock -= dt; s.zapT -= dt;
     if (s.zapT <= 0 && G.fx) { s.zapT = 0.05; G.fx.zap(e.pos.x, e.pos.y, e.pos.z, e.radius, e.height); }
     if (e.rig.flashT <= 0.03) { const a = ((s.shock * 40) | 0) & 1; e.rig.flash(a ? 0.38 : 0.12, a ? 0.55 : 0.2, a ? 0.95 : 0.45, 0.06); }      // pisca em azul-branco
+  }
+  if (s.fear > 0) {
+    s.fear -= dt; s.fearT -= dt;
+    if (s.fearT <= 0 && G.fx) { s.fearT = 0.12; G.fx.dazzle(e.pos.x, e.pos.y, e.pos.z, e.height); }                  // estrelinhas na cabeça
   }
   if (s.burn > 0) {
     s.burn -= dt; s.tick -= dt;

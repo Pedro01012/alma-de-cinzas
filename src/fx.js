@@ -248,6 +248,7 @@ export class Fx {
       case 'fogo': this.flash(x, y, z, 0.8, 2.4, 1.0, 0.3); this.spark(x, y, z, bx * 0.3, 0.9, bz * 0.3, 16, 5.5, 2.8, 1.0, 0.25, 0.1); this.puff(x, y, z, 3, 0.16, 0.13, 0.11, 0.5, 0.9, 0.4); break;
       case 'gelo': this.flash(x, y, z, 0.8, 1.0, 1.8, 2.6); this.spark(x, y, z, bx * 0.3, 0.8, bz * 0.3, 14, 5, 1.2, 2.0, 3.0, 0.06); this.puff(x, y, z, 3, 0.75, 0.9, 1.0, 0.4, 0.8, 0.4); break;
       case 'raio': this.flash(x, y, z, 0.7, 1.1, 1.6, 3.2); this.spark(x, y, z, bx * 0.2, 0.5, bz * 0.2, 18, 7, 1.6, 2.4, 4.2, 0.05); break;
+      case 'luz': this.flash(x, y, z, 0.9, 2.6, 2.0, 0.8); this.spark(x, y, z, bx * 0.3, 0.9, bz * 0.3, 18, 5.5, 2.4, 1.8, 0.6, 0.08); this.puff(x, y, z, 2, 0.9, 0.8, 0.5, 0.35, 0.8, 0.35); break;
       case 'sombra': this.flash(x, y, z, 1.3, 0.5, 0.14, 2.0); this.spark(x, y, z, bx * 0.3, 0.7, bz * 0.3, 26, 6.5, 1.1, 0.35, 2.4, 0.09); this.puff(x, y, z, 4, 0.08, 0.05, 0.16, 0.5, 1.0, 0.6); break;
       default: // carne / armadura leve
         this.flash(x, y, z, 0.45 + 0.3 * power, 1.3, 0.8, 0.5); this.spark(x, y, z, bx, 0.3, bz, 6 + (power * 4) | 0, 5, 2.6, 1.2, 0.4, 0.07);
@@ -315,6 +316,27 @@ export class Fx {
     this.dust.emit(x + sgn() * 0.06, y, z + sgn() * 0.06, sgn() * 0.25, 0.5 + rnd() * 0.5, sgn() * 0.25, 0.5, 0.12, 0.5, 0.07, 0.04, 0.13, 0.6, -0.2, 1.5);
     if (rnd() < 0.5) this.sparks.emit(x, y, z, sgn() * 0.4, 0.4 + rnd() * 0.6, sgn() * 0.4, 0.35, 0.05, 0.0, 1.0, 0.3, 2.0, 1, 0, 1.5);
   }
+  // ---- luz ----
+  // pulso de luz sagrada em volta de (x,y,z) = pés: anel de faíscas douradas que abre até R, anel fraco até onde a luz revela, coluna de luz subindo e clarão quente
+  holyPulse(x, y, z, R) {
+    const v0 = R * 3.6 / (1 - Math.exp(-3.6 * 0.55)), v1 = 14 * 3.0 / (1 - Math.exp(-3.0 * 0.9));      // anéis que desaceleram (arrasto) e param perto de R e de 14 m
+    for (let i = 0; i < 56; i++) {
+      const a = (i + rnd()) / 56 * Math.PI * 2, s = v0 * (0.92 + rnd() * 0.16);
+      this.sparks.emit(x, y + 0.15, z, Math.sin(a) * s, 0.4 + rnd() * 0.5, Math.cos(a) * s, 0.55, 0.12, 0.02, 2.8, 2.0, 0.7, 1, 0, 3.6);
+    }
+    for (let i = 0; i < 40; i++) { const a = (i + rnd()) / 40 * Math.PI * 2; this.sparks.emit(x, y + 0.2, z, Math.sin(a) * v1, 0.3, Math.cos(a) * v1, 0.9, 0.06, 0.0, 1.5, 1.2, 0.5, 0.8, 0, 3.0); }
+    for (let i = 0; i < 36; i++) this.sparks.emit(x + sgn() * 0.45, y + rnd() * 0.8, z + sgn() * 0.45, sgn() * 0.3, 4 + rnd() * 5, sgn() * 0.3, 0.5 + rnd() * 0.5, 0.09 + rnd() * 0.06, 0.0, 2.6, 2.0, 0.8, 1, 0, 0.8);
+    this.flash(x, y + 1.1, z, 2.2, 2.2, 1.7, 0.7);
+    this.puff(x, y + 0.3, z, 10, 0.95, 0.85, 0.55, 0.9, 5.5, 0.3);
+  }
+  // motes dourados que sobem em volta do corpo enquanto cura: chamar ~20 vezes por segundo; (x,y,z) = pés
+  heal(x, y, z) {
+    const a = rnd() * 6.283, r = 0.35 + rnd() * 0.3;
+    this.sparks.emit(x + Math.sin(a) * r, y + 0.1 + rnd() * 0.6, z + Math.cos(a) * r, 0, 1.1 + rnd() * 0.9, 0, 0.8, 0.065, 0.0, 2.2, 1.9, 0.8, 1, 0, 0.6);
+    if (rnd() < 0.3) this.sparks.emit(x + sgn() * 0.3, y + 0.8 + rnd(), z + sgn() * 0.3, 0, 0.6, 0, 0.5, 0.14, 0.0, 1.2, 1.1, 0.6, 0.5, 0, 0.5);
+  }
+  // estrelinhas em volta da cabeça de quem está com Medo (ofuscado): chamar ~8 vezes por segundo; (x,y,z) = pés
+  dazzle(x, y, z, h) { this.sparks.emit(x + sgn() * 0.3, y + h + 0.1, z + sgn() * 0.3, sgn() * 0.5, 0.5 + rnd() * 0.4, sgn() * 0.5, 0.45, 0.07, 0.0, 2.4, 2.0, 0.8, 1, 0, 1.2); }
   // ---- raio ----
   // raio de a até b; `big` = o raio do céu (mais grosso, mais longo e com galhos)
   lightning(ax, ay, az, bx, by, bz, big = false) {

@@ -52,7 +52,7 @@ export class Player {
     this.target = null;                                                                            // inimigo travado pela mira (Tab / botão do meio)
     // poderes (powers.js): liberados, recargas (s), gesto em curso, alvo do poder, entrada guardada
     this.powers = {}; this.cd = {}; for (const id of ORDEM) { this.powers[id] = true; this.cd[id] = 0; }      // por ora todos liberados; na história cada um vem de um chefe
-    this.cm = null; this.castId = ''; this.casted = false; this.castTarget = null; this.bufCast = ''; this.bufCastT = 0; this.essFlash = 0; this.camYaw = 0; this.shadowT = 0;
+    this.cm = null; this.castId = ''; this.casted = false; this.castTarget = null; this.bufCast = ''; this.bufCastT = 0; this.essFlash = 0; this.camYaw = 0; this.shadowT = 0; this.healLeft = 0; this.healRate = 0; this.healFx = 0;
     this.weapons = ARMAS.slice(); this.weaponId = ''; this.w = null;
     this.setWeapon('espada');
     this.teleport(spawn.x, spawn.z, this.yaw);
@@ -139,6 +139,7 @@ export class Player {
     for (const id of ORDEM) if (this.cd[id] > 0) this.cd[id] -= dt;
     if (this.essFlash > 0) this.essFlash -= dt;
     if (this.shadowT > 0) this.shadowT -= dt;
+    if (this.healLeft > 0) this._healTick(dt);
     this.bufCastT = c.cast ? T.buffer : Math.max(0, this.bufCastT - dt); if (c.cast) this.bufCast = c.cast; else if (this.bufCastT <= 0) this.bufCast = '';
     // trava de mira (Tab / botão do meio): primeiro o inimigo mais próximo dentro do cone da câmera, senão qualquer um bem perto
     if (c.lock) this.target = this.target ? null : this._pickTarget(camYaw);
@@ -354,6 +355,18 @@ export class Player {
     if (this.stT > T.hurtDur * 0.55 && this.bufRoll > 0 && this.stam > 4) { this.an.clearOvr(); this._startRoll(); return; }
     if (this.stT >= T.hurtDur) { this.state = 'free'; this.stT = 0; this.an.clearOvr(); }
   }
+  // cura `amount` de vida em `secs` segundos (Luz de Valerian); sem `secs`, na hora
+  heal(amount, secs = 0) {
+    if (this.state === 'dead' || !(amount > 0)) return;
+    if (secs <= 0) { this.hp = Math.min(this.maxHp, this.hp + amount); return; }
+    this.healLeft += amount; this.healRate = this.healLeft / secs;
+  }
+  _healTick(dt) {
+    if (this.state === 'dead' || this.hp >= this.maxHp) { this.healLeft = 0; return; }
+    const h = Math.min(this.healLeft, this.healRate * dt, this.maxHp - this.hp);
+    this.hp += h; this.healLeft = this.healLeft - h < 0.01 ? 0 : this.healLeft - h;
+    if (G.fx && (this.healFx -= dt) <= 0) { this.healFx = 0.05; G.fx.heal(this.pos.x, this.pos.y, this.pos.z); }
+  }
   // dano direto (queda, testes). Devolve true se o dano foi aplicado.
   damage(amount, fromYaw = 0, power = 1) {
     if (this.state === 'dead' || this.invuln || amount <= 0) return false;
@@ -365,7 +378,7 @@ export class Player {
     return true;
   }
   die() {
-    this.state = 'dead'; this.deadT = 0; this.target = null; this.guard = false; this.aiming = false; this.charging = false; this.m = null; this.graceT = 0;
+    this.state = 'dead'; this.deadT = 0; this.target = null; this.guard = false; this.aiming = false; this.charging = false; this.m = null; this.graceT = 0; this.healLeft = 0;
     this.an.stopMove(); this.an.playOvr(this.deathC, 1, true);
     this.vel.x *= 0.4; this.vel.z *= 0.4;
   }
@@ -374,7 +387,7 @@ export class Player {
     if (this.deadT >= T.respawnAfter) this.respawn();
   }
   respawn() {
-    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = ''; this.shadowT = 0;
+    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = ''; this.shadowT = 0; this.healLeft = 0;
     for (const id of ORDEM) this.cd[id] = 0;
     this.state = 'free'; this.stT = 0; this.m = null; this.an.clearOvr(); this.an.stopMove();
     this.teleport(this.spawn.x, this.spawn.z, this.spawn.yaw);

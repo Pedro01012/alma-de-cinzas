@@ -130,6 +130,10 @@ export class Enemy {
 
   _chase(dt, d, toP) {
     const c = this.cfg, P = G.player, gap = d - P.radius, il = 1 / (d || 1), ux = (P.pos.x - this.pos.x) * il, uz = (P.pos.z - this.pos.z) * il;
+    if (this.st.fear > 0) {                                         // Medo (Luz de Valerian): larga a guarda e a ficha de ataque, dá as costas e foge
+      this.guarding = false; this._drop(); this.yaw = dampAngle(this.yaw, toP + Math.PI, c.turn * 0.6, dt);
+      const s = c.run * 0.9; this.wx = -ux * s; this.wz = -uz * s; this.k = 9; return;
+    }
     this.yaw = dampAngle(this.yaw, toP, c.turn, dt);
     this._guardLogic(dt, d);
     if (this.guarding) {                                            // escudo erguido: avança devagar até a distância de combate

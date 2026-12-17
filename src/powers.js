@@ -43,8 +43,15 @@ export const PODERES = {
       K(0.13, { sR: R(1.4, 0.1), eR: E(0.2), sL: Lf(0.4, -0.5), eL: E(0.9), spine: Sp(0.6, -0.2), hips: Sp(0.1, -0.15), hz: 0.3, hy: -0.15, hR: Hp(0.7), hL: Hp(-0.5) }, 'in2'),
       K(0.32, {}, 'out2')],
   },
+  luz: {
+    id: 'luz', nome: 'Luz de Valerian', desc: 'Um pulso de luz sagrada: cura o cavaleiro, ofusca quem está perto e fere mortos-vivos e demônios.', tecla: 'KeyV', botao: 'up', custo: 40, recarga: 3.0, cor: [2.8, 2.2, 1.0], css: '#ffe27a', dur: 0.85, rel: 0.34,
+    kf: [                                                                      // ergue a arma e o escudo ao alto, abre os braços e solta o pulso com o corpo para a frente
+      K(0.2, { sR: R(2.9, 0.75), eR: E(0.5), sL: Lf(2.9, 0.75), eL: E(0.5), spine: Sp(-0.45), hips: Sp(-0.08), hz: -0.08, hy: 0.04, hR: Hp(-0.2), hL: Hp(0.2) }, 'io'),
+      K(0.34, { sR: R(1.9, 1.1), eR: E(0.3), sL: Lf(1.9, 1.1), eL: E(0.3), spine: Sp(0.3), hips: Sp(0.05), hz: 0.12, hy: -0.08, hR: Hp(0.35), hL: Hp(-0.2) }, 'in2'),
+      K(0.58, {}, 'out2')],
+  },
 };
-export const ORDEM = ['fogo', 'gelo', 'raio', 'sombra'];                                    // ordem na interface (Q R F C V)
+export const ORDEM = ['fogo', 'gelo', 'raio', 'sombra', 'luz'];                                    // ordem na interface (Q R F C V)
 
 // gesto compilado para cada arma (a pose "pronto" muda de arma para arma)
 const clips = new Map();
@@ -57,6 +64,7 @@ export function castClip(p, w) {
 const rnd = mulberry32(4242);                                    // só para efeitos e enfeites (a posição dos cristais não afeta o jogo)
 const ICE = { reach: 9.5, half: 0.55, speed: 18, dmg: 20, freezeR: 6.5, freezeT: 2.2, chillT: 3.5 };      // onda de gelo: alcance (m), meio ângulo (rad), velocidade (m/s)
 const SOMBRA = { range: 13, behind: 1.5, free: 6.5, window: 1.6, daze: 0.8, hide: 0.12 };      // salto: alcance (m), distância atrás do alvo, passo sem alvo, janela do golpe sombrio (s), alvo desorientado (s), tempo invisível (s)
+const LUZ = { R: 6.5, heal: 32, healT: 1.2, push: 15, daze: 0.6, fear: 2.5, dmg: 26, ghost: 1.5, reveal: 14, revealT: 5 };      // luz: raio do pulso (m), cura (vida, em s), empurrão (m/s), atordoamento e medo (s), dano sagrado (×1,5 em espectros), revelação (m, s)
 const SIDE = [0, 0.6, -0.6, 1.2, -1.2];                                                          // ângulos (rad) tentados em volta das costas do alvo
 const RAIO = { dmg: 30, falloff: 0.73, jumps: 2, chainR: 7, wetR: 11, wet: 1.5, shock: 0.9, delay: 0.1 };      // raio: dano do 1º alvo, queda a cada salto, saltos, alcance do salto (m), água ×1,5
 const _o = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -70,18 +78,19 @@ function tipOf(rig, out) {
 export class Powers {
   constructor() {
     this.proj = new Projectiles((p, t, x, y, z) => this._impact(p, t, x, y, z), (p, dt) => this._fly(p, dt));
-    this.blinkT = 0; this.auraT = 0;
+    this.blinkT = 0; this.auraT = 0; this.revealT = 0; this.revealX = 0; this.revealZ = 0;
     this.chains = []; for (let i = 0; i < 4; i++) this.chains.push({ on: false, att: null, t: 0, sx: 0, sy: 0, sz: 0, tgt: null, dmg: 0, jumps: 0, first: false, hit: [] });      // raios em curso (reaproveitados)
     this.waves = []; for (let i = 0; i < 3; i++) this.waves.push({ on: false, att: null, ox: 0, oy: 0, oz: 0, a: 0, t: 0, f: 0, hit: [] });      // ondas de gelo em curso (reaproveitadas)
   }
   update(dt) {
     this.proj.update(dt); this._waves(dt); this._chains(dt);
     if (this.blinkT > 0 && (this.blinkT -= dt) <= 0) this._show();
+    if (this.revealT > 0) this.revealT -= dt;
     const P = G.player;
     if (P && P.shadowT > 0 && G.fx && (this.auraT -= dt) <= 0) { this.auraT = 0.05; tipOf(P.rig, _o); G.fx.wisp(_o.x, _o.y, _o.z); }      // golpe sombrio pronto: fiapos de sombra na arma
   }
   _show() { this.blinkT = 0; if (G.player) G.player.rig.root.visible = true; }
-  clear() { this._show(); this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } for (const ch of this.chains) { ch.on = false; ch.tgt = null; ch.hit.length = 0; } }
+  clear() { this._show(); this.revealT = 0; this.proj.clear(); for (const w of this.waves) { w.on = false; w.hit.length = 0; } for (const ch of this.chains) { ch.on = false; ch.tgt = null; ch.hit.length = 0; } }
 
   // faíscas na ponta da arma enquanto o gesto se prepara
   charge(id, c) {
@@ -95,6 +104,7 @@ export class Powers {
       case 'gelo': return this._gelo(c);
       case 'raio': return this._raio(c);
       case 'sombra': return this._sombra(c);
+      case 'luz': return this._luz(c);
     }
   }
 
@@ -256,6 +266,33 @@ export class Powers {
     }
     if (G.camRig) G.camRig.shake(0.14);
   }
+
+  // ---------------------------------------------------------------- Luz de Valerian
+  // pulso de luz em volta do cavaleiro: cura-o aos poucos (Player.heal); quem está a até 6,5 m é empurrado, atordoado e posto em fuga (estado Medo);
+  // mortos-vivos e demônios (cfg.tags 'undead' | 'demon') levam dano sagrado em vez de fugir ('ghost' leva ×1,5). A luz também revela, por alguns
+  // segundos, o que alcança: `revealed(x, z)` (espectros e passagens escondidas consultam isso).
+  _luz(c) {
+    const fx = G.fx, list = G.combat.foes(c);
+    c.heal(LUZ.heal, LUZ.healT);
+    this.revealT = LUZ.revealT; this.revealX = c.pos.x; this.revealZ = c.pos.z;
+    if (fx) fx.holyPulse(c.pos.x, c.pos.y, c.pos.z, LUZ.R);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i]; if (!e || !e.alive) continue;
+      const dx = e.pos.x - c.pos.x, dz = e.pos.z - c.pos.z, d = Math.hypot(dx, dz);
+      if (d - e.radius > LUZ.R || Math.abs(e.pos.y - c.pos.y) > 3) continue;
+      const il = 1 / (d || 1), nx = dx * il, nz = dz * il, k = 1 - 0.4 * clamp(d / LUZ.R, 0, 1), tags = e.cfg.tags, unholy = !!tags && (tags.indexOf('undead') >= 0 || tags.indexOf('demon') >= 0);
+      e.wake();
+      if (unholy) G.combat.power(c, e, LUZ.dmg * k * (tags.indexOf('ghost') >= 0 ? LUZ.ghost : 1), 'holy', 2, e.pos.x, e.pos.y + e.height * 0.55, e.pos.z, nx, nz);
+      if (!e.alive) continue;
+      if (e.st.freeze <= 0) { e.vel.x += nx * LUZ.push * k; e.vel.z += nz * LUZ.push * k; }          // congelado não é empurrado (a velocidade ficaria guardada até o degelo)
+      e.stagger(unholy ? LUZ.daze + 0.4 : LUZ.daze);
+      if (!unholy) afflict(e, 'fear', LUZ.fear);
+      if (fx) fx.flash(e.pos.x, e.pos.y + e.height * 0.85, e.pos.z, 0.9, 2.2, 1.8, 0.8);
+    }
+    if (G.camRig) G.camRig.shake(0.3);
+  }
+  // a luz do último pulso alcança este ponto? `pad` alarga a área (raio do corpo)
+  revealed(x, z, pad = 0) { const dx = x - this.revealX, dz = z - this.revealZ, R_ = LUZ.reveal + pad; return this.revealT > 0 && dx * dx + dz * dz <= R_ * R_; }
 
   // ---------------------------------------------------------------- projéteis
   _fly(p, dt) {
