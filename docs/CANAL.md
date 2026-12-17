@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Campos de Vale-Claro
+
+- Quatro talhões com passagens, ao redor da vila. Mantive as pás paradas. Os recortes de trigo usam o vento do capim no médio, alto e ultra. No baixo ficam a terra preparada, as cercas e o feno.
+- Vi o moinho a partir do campo e da estrada. `node tools/teste-campos.mjs` comparou 7.981 grupos de espigas em setores de 64 e 128 m. `teste-vale.mjs` passou com as novas colisões.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Pedra-Fria e o Poço dos Desejos
 
 - A praça (480, 420) tem 6 m de raio livres para o Capitão. As duas estradas atravessam os portões. O poço fica a oeste no referencial local. Ainda faltam a Memória, os NPCs e a libertação.

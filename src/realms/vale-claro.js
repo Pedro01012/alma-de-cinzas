@@ -1,3 +1,4 @@
+import { fazendas } from './campos.js';
 // Vale-Claro. Posições relativas à praça, orientação local para +Z.
 import { mulberry32 } from '../util.js';
 import { PEDRA, TABUA, TELHA, TECIDO } from './superficies.js';
@@ -503,6 +504,25 @@ function moinho(p) {
   p.cilindro(0,14.34,0,3.55,3.98,telha,0.18);
   for(const y of [4,8,11.8]) p.cilindro(0,y,0,4.03-y*0.115,0.29,madeira);
   porta(p,3.8,madeira);
+  // Galeria externa sob a passagem das pás. Vista para os talhões de trigo.
+  p.cilindro(0,7.98,0,4.17,.22,ripas,4.22,0,16);
+  for(let i=0;i<16;i++) p.local(0,0,0,i*PI/8,()=>{
+    p.viga(0,6.54,3,0,7.94,4.06,.17,trave);
+    p.caixa(0,8.55,4.1,.13,1.18,.13,madeira);
+    for(const y of [8.51,9.11]) p.viga(0,y,4.1,1.57,y,3.79,.11,trave);
+    p.viga(0,11.46,2.61,0,12.22,3.37,.14,madeira);
+    p.viga(0,12.42,3.54,0,16.3,.19,.09,0x833124);
+  });
+  for(let i=0;i<6;i++) p.local(0,0,0,(i+.25)*PI/3,()=>{
+    vidraca(p,0,5.52,3.27,anil);
+    if(i!==0) vidraca(p,0,10.36,2.8,musgo);
+    p.viga(1.62,4,3.04,1.41,7.91,2.61,.19,trave);
+    p.viga(1.41,8.14,2.61,1.22,12,2.25,.18,madeira);
+  });
+  for(let i=0;i<7;i++) p.cilindro(0,12.52+i*.546,0,3.54-i*.466,.16,0x8b3325,3.47-i*.466);
+  p.cilindro(0,16.88,0,.071,1.45,ferro);
+  p.rocha(0,16.4,0,.35,.38,.35,ouro);
+  p.painel([0,17.51,0],[2.52,17.64,.28],[1.9,17.13,.17],[0,16.84,0],anil,TECIDO);
   p.cilindro(0,10.7,3.7,0.5,3.4,trave,0.5,PI/2);
   // O Moinho Parado tem as pás fixas e entra no mesmo lote da torre.
   for(let i=0;i<4;i++) {
@@ -535,8 +555,8 @@ const casas = [
 
 export function valeClaro(mundo, chunk, grupo, lod, centro) {
   const { x, z } = centro;
-  if (chunk.x0 > x+45 || chunk.x0+chunk.size <= x-45 ||
-      chunk.z0 > z+45 || chunk.z0+chunk.size <= z-60) return;
+  if (chunk.x0 > x+45 || chunk.x0+chunk.size <= x-76 ||
+      chunk.z0 > z+45 || chunk.z0+chunk.size <= z-130) return;
   const p = new Construcao(mundo,chunk,grupo,lod,materiais);
   const em = (dx,dz,rot,fn) => p.colocar(x+dx,z+dz,rot,fn);
   em(-6.4,-23,0.32,capela);
@@ -548,6 +568,8 @@ export function valeClaro(mundo, chunk, grupo, lod, centro) {
   });
   em(0,0,0,praca);
   em(13,-57,-0.23,moinho);
+  fazendas(p);
+  em(22,-61,.17,carroca);
   em(-0.8,15.3,0.06,p=>bandeiras(p,13.7));
   em(-14.6,-11.1,-0.85,p=>bandeiras(p,9.4));
   for(const [x,z,a,n] of [[-5.1,13.4,1.03,10],[5.6,12.77,-1.36,9],[-10.4,5.3,1.7,6],[-8.6,14.1,1.85,9],[8,14.3,1.22,8],

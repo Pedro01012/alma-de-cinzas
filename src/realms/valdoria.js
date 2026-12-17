@@ -1,3 +1,4 @@
+import { cultivo, semear } from './campos.js';
 import { dentroDaVila, pedraFria } from './pedra-fria.js';
 import { ponte, pisoPonte } from './ponte.js';
 import { litoral, pisoCais } from './litoral.js';
@@ -69,7 +70,7 @@ addFlat(PLACES.pedraFria.x, PLACES.pedraFria.z,68,28);
 addFlat(centro.x+13, centro.z-57, 6, 9);
 addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
 addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
-const areaConstruida = (x,z) => dentroDaVila(x-480,z-420) ||
+const areaConstruida = (x,z) => cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
   (x+400)**2+(z-1000)**2 < 21**2 ||
   (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
   (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
@@ -157,6 +158,8 @@ export function color(x, z, h, ny, out, size) {
     const relva = smooth(1.4,5,h) * (1-smooth(42,60,Math.hypot(x+400,z-1000)));
     out.lerp(_t.copy(cGrassLo).lerp(cDry,n2*.67),relva*.87);
   }
+  const campo=cultivo(x,z);
+  if(campo>-1.5) out.lerp(_t.copy(cRoadDk).lerp(cDry,.38+.56*n2),smooth(-1.5,1.5,campo));
   // estradas
   const rd = roadD(x, z);
   if (rd < 7) out.lerp(_t.copy(cRoad).lerp(cRoadDk, n2), (1 - smooth(2.4, 6.5, rd)) * 0.92);
@@ -180,7 +183,7 @@ export function color(x, z, h, ny, out, size) {
 const noRoad = (x, z) => !areaConstruida(x,z) && roadD(x, z) > 7;
 const dry = (h) => h > 0.5;
 export const flora = {
-  seed: 11,
+  seed: 11, semear,
   palette: {},
   species: [
     { sp: 'oak', cell: 6.2, scale: [0.85, 1.35], big: true, w: (x, z, h, ny) => { const f = zones(x, z); return (ny > 0.8 && dry(h) && noRoad(x, z)) ? f.forest * 0.7 + f.plains * 0.025 : 0; } },

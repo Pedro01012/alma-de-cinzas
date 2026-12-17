@@ -85,6 +85,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Lavouras, carroça, feno, cercas e galeria do Moinho Parado. Posições das espigas conferidas na troca de nível de detalhe.
 - [x] Exterior de Pedra-Fria com muralhas, poço, pátio e dois acessos. Colisões verificadas nos dois níveis de detalhe.
 - [x] Lampiões de proximidade, iluminação da forja e do cais, fumaça de chaminés e fagulhas animadas.
 - [x] Casco curvo, velas costuradas, cabos de amarração, rede de pesca e estacas do cais apoiadas no leito.

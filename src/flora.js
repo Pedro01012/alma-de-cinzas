@@ -428,6 +428,7 @@ export class Flora {
     }
     // props de POI do chunk (definidos pelo reino)
     if (lod <= 1 && world.def.chunkProps) world.def.chunkProps(world, ch, group, lod);
+    if (lod<=1 && this.folhas && def.semear) this.folhas.plantar(group,def.semear(ch,world));
     this.folhas?.montar(ch,group);
     world.ambiente.instalar(ch,group);
     ch.flora = group; world.group.add(group);

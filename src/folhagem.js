@@ -43,6 +43,19 @@ function textura(tipo) {
       const a=j*2.4,l=rng()*87;
       lamina(128+l*Math.sin(a),110+l*Math.cos(a),Math.sin(a)*24,Math.cos(a)*24,9,4,129+112*rng());
     }
+  } else if(tipo===2) {
+    // Espigas com fileiras alternadas de grãos, folhas e aristas.
+    for(let k=0;k<19;k++) {
+      const x=17+rng()*221, y=124+rng()*65, dx=(x-128)*.162+rng()*13-6;
+      lamina(x-dx,0,dx,y+48,2.41,dx*.12,220);
+      for(let s=-1;s<=1;s+=2)
+        lamina(x-dx*.56,y*.42+s*17,s*(11+rng()*15),y*.41,3.72,s*6,160);
+      for(let j=0;j<11;j++) {
+        const s=j%2?1:-1, h=y+j*3.9, a=x+dx*(h-y-48)/(y+48);
+        lamina(a,h,s*5,10,2.76,.44*s,254);
+        lamina(a+s*3,h+6,s*4,19,.72,0,219);
+      }
+    }
   } else {
     for(let j=0;j<36;j++) {
       const d=rng()-.5, x=128+d*196;
@@ -89,12 +102,12 @@ function geometria(copa) {
   return g;
 }
 
-function material(copa,tempo) {
+function material(copa,tempo,trigo=false) {
   const mat=new T.MeshStandardMaterial({
     vertexColors:true, side:T.DoubleSide, roughness:1,
-    map:textura(copa?0:1), alphaTest:copa?.37:.28,
+    map:textura(trigo?2:copa?0:1), alphaTest:copa?.37:.28,
   });
-  mat.customProgramCacheKey=()=>copa?'folha':'relva';
+  mat.customProgramCacheKey=()=>trigo?'trigo':copa?'folha':'relva';
   mat.onBeforeCompile=sh=>{
     sh.uniforms.uVento=tempo;
     sh.vertexShader=sh.vertexShader
@@ -109,7 +122,7 @@ function material(copa,tempo) {
         `:`
           transformed.x+=.22*pulso*uv.y*uv.y;
           transformed.z+=.074*cos(uVento*1.7+raiz.x)*uv.y;
-          transformed*=1.-smoothstep(41.,75.,dist);
+          transformed*=1.-smoothstep(${trigo?'79.,128.':'41.,75.'},dist);
         `}`);
     sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;');
@@ -123,6 +136,24 @@ export class Folhagem {
     this.mat=material(true,tempo);
     this.relva=geometria(false);
     this.capim=material(false,tempo);
+    this.trigo=material(false,tempo,true);
+  }
+  plantar(grupo,lista) {
+    if(!lista.length) return;
+    const mes=new T.InstancedMesh(this.relva,this.trigo,lista.length);
+    const cor=new T.Color(), ocre=new T.Color(0xe8a032), palha=new T.Color(0xffe487);
+    const m=new T.Matrix4(), escala=new T.Vector3();
+    mes.name='Trigo';
+    for(let i=0;i<lista.length;i++) {
+      const [x,y,z,a,b]=lista[i], k=.85+b*.24;
+      m.makeRotationY(a*6.28).scale(escala.set(k,1.5+.41*a,k)).setPosition(x,y,z);
+      mes.setMatrixAt(i,m);
+      mes.setColorAt(i,cor.copy(ocre).lerp(palha,b*.76+.13+.11*Math.sin(z*.43+x*.25)));
+    }
+    mes.receiveShadow=true;
+    mes.computeBoundingSphere();
+    mes.boundingSphere.radius+=.6;
+    grupo.add(mes);
   }
   montar(chunk,grupo) {
     const lista=chunk.copas;
@@ -144,7 +175,7 @@ export class Folhagem {
   dispose() {
     this.geo.dispose();
     this.relva.dispose();
-    for(const m of [this.mat,this.capim]) {
+    for(const m of [this.mat,this.capim,this.trigo]) {
       m.map.dispose();
       m.dispose();
     }
