@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Fotografias do projeto para divulgação
+
+- Rode `node tools/fotografar.mjs praca veu trono farol bosque rio matilha legiao gorthak` com as dependências de captura de `tools/shot.mjs`. Saída em `dist/fotos/`. A ferramenta usa um pacote temporário e mantém intactos o jogo distribuído e `window.__dev`.
+- Conferi os cenários com a câmera de desenvolvimento e executei a ferramenta em `legiao`, `matilha`, `gorthak` e `veu`. Os modelos em cena são poses dirigidas. Não representam IA ou batalhas integradas.
+- As fotos de Feéria usam a travessia por E do pacote anterior. Se o novo prólogo bloquear o portal, adapte a preparação da captura ao seu carregador de reino.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Silêncio, o corvo da Morte
 
 - `silencio` já tem escala de corvo. Use `escala: 1` no lugar do boneco provisório de 0,3. A raiz coincide com o pouso. Os encaixes incluem `boca`, `pata_d`, `pata_e` e `cauda`.
