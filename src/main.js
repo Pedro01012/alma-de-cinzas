@@ -22,6 +22,8 @@ import { criarSalvar } from './logica/salvar.js';
 import { escolherBackend } from './logica/backend.js';
 import { Palco } from './interface/palco.js';
 import { Diretor } from './logica/diretor.js';
+import { Interacao, escolher } from './logica/interacao.js';
+import { Npc, atualizarNpcs } from './logica/npcs.js';
 import { criarModelo } from './modelos/index.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
@@ -46,6 +48,7 @@ function findOpen(x, z, r, maxR) {
 function boot() {
   if (Object.hasOwn(QUALITY, params.get('q'))) G.settings.quality = params.get('q');   // ?q=baixo|medio|alto|ultra (testes por captura: o Chromium por software leva segundos por quadro no alto)
   G.events = new Eventos();
+  G.interacao = new Interacao(G.events);                           // pontos de [E] (fala, vela, porta…); a interface lê G.interacao.atual
   G.salvar = criarSalvar(escolherBackend());
   G.audio = audio;
   audio.setVolumes(G.settings);
@@ -138,6 +141,8 @@ function boot() {
     if (G.mode === 'play' && !G.paused) {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
+      G.interacao.update(pl, inp);                                // depois do jogador (usa a posição e o giro deste quadro) e depois do Palco (o E que abre uma fala não a fecha)
+      atualizarNpcs(G.npcs, sdt, pl);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(sdt);      // de trás para frente: um corpo que some sai da lista
       G.powers.update(sdt); G.arrows.update(sdt); cb.separate();
       cr.update(dt, pl, inp); fx.update(sdt);
@@ -148,6 +153,7 @@ function boot() {
       pl.update(dt, null, cr.yaw);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(dt);
       G.powers.update(dt); G.arrows.update(dt); cb.separate();
+      atualizarNpcs(G.npcs, dt, pl);                              // os NPCs andam e posam durante a cena (antes do Diretor: ele espera `chegou`)
       G.director.update(dt);
       cr.update(dt, pl, null); fx.update(dt);
     } else if (G.mode === 'title') { G.dt = dt; pl.update(dt, null, cr.yaw); cr.title(dt, pl); fx.update(dt); }
@@ -178,6 +184,7 @@ function boot() {
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
     criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena
+    logica: { Npc, Interacao, escolher, atualizarNpcs },         // classes da lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }))
     freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
     snap,
     // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })
