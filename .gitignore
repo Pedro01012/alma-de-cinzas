@@ -14,3 +14,6 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+# Python (gerador de texturas) e versões em alta resolução geradas localmente
+__pycache__/
+texturas_*k/
