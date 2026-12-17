@@ -429,11 +429,12 @@ export class Flora {
     // props de POI do chunk (definidos pelo reino)
     if (lod <= 1 && world.def.chunkProps) world.def.chunkProps(world, ch, group, lod);
     this.folhas?.montar(ch,group);
+    world.ambiente.instalar(ch,group);
     ch.flora = group; world.group.add(group);
   }
   dispose(ch) {
     if (!ch.flora) return;
-    ch.flora.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
+    ch.flora.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.userData.ownGeo) o.geometry.dispose(); });
     this.world.group.remove(ch.flora); ch.flora = null;
   }
   liberarRecursos() {

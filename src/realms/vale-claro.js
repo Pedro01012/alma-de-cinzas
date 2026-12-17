@@ -189,6 +189,15 @@ export function casa(p,w,d,y,cor,portada,especial=false) {
   p.caixa(0,y+h*0.39,b+0.18,0.54,0.54,0.07,janela,PI/4);
   p.caixa(-a*0.53,y+h-1.04,-d*0.26,0.86,3.36,0.89,pedra);
   p.caixa(-a*0.53,y+h+0.65,-d*0.26,1.07,0.27,1.08,trave);
+  if(!especial) p.fumaca(-a*.53,y+h+.76,-d*.26,.83);
+  if(p.perto) {
+    for(const s of lados) {
+      p.caixa(-a*.53+s*.3,y+h+.99,-d*.26,.16,.46,.63,pedra);
+      p.caixa(s*.64,2.7,b+.49,.115,.21,1.18,madeira,0,.22);
+    }
+    p.caixa(-a*.53,y+h+1.25,-d*.26,1.03,.16,.91,lousa);
+    p.ponto(-a*.63,1.81,b+.53,0xffb14d,10,4.1,true);
+  }
 }
 
 function capela(p) {
@@ -229,6 +238,13 @@ function capela(p) {
   p.caixa(0,20.84,6,0.14,1.62,0.14,ouro);
   p.caixa(0,21.02,6,1.06,0.14,0.14,ouro);
   porta(p,8.16,madeira);
+  for(const s of lados) {
+    p.ponto(s*1.77,2.38,8.86,0xffad48,21,5.4,true);
+    p.caixa(s*1.78,2.63,8.47,.18,.18,.77,ferro);
+    p.cilindro(s*1.78,2.26,8.81,.21,.63,lampiao,.26,0,6);
+    p.cilindro(s*1.78,2.61,8.81,.36,.24,ferro,.08,0,6);
+    p.cilindro(s*1.78,1.91,8.81,.27,.11,ouro);
+  }
   if (p.perto) ornamentos(p);
   p.cilindro(0,5.8,8.19,1.54,0.22,trave,1.54,PI/2,16);
   p.cilindro(0,5.8,8.33,1.33,0.13,janela,1.33,PI/2,16);
@@ -287,7 +303,9 @@ function forja(p) {
   p.caixa(2.56,0.52,6.04,2.56,0.77,0.61,0x574743);
   p.caixa(2.56,1.04,6.06,1.45,0.21,0.42,fogo);
   for (let i=-2;i<=2;i++) p.rocha(2.56+i*0.24,1.14,6.05,0.21,0.64-0.13*Math.abs(i),0.12,i%2?vela:fogo);
-  p.ponto(2.56,1.6,6.5,0xff7628,17,6.8);
+  p.ponto(2.56,1.6,6.5,0xff7628,28,7.4);
+  p.fumaca(2.56,6.75,5.04,1.3);
+  p.fumaca(2.56,1.01,6.2,.87,true);
   p.caixa(2.56,4.5,5.04,1.29,4,1.3,0x6c6260);
   p.caixa(2.56,6.55,5.04,1.56,0.33,1.6,ferro);
   p.colisor(-1.26,6.58,1.29,0.87,true);
@@ -396,6 +414,7 @@ function haste(p) {
   p.viga(0,2.85,0,0.64,3.51,0,0.12,trave);
   p.caixa(0.81,3.29,0,0.05,0.48,0.05,ferro);
   p.caixa(0.81,2.94,0,0.36,0.5,0.36,lampiao);
+  p.ponto(.81,2.62,0,0xffa447,46,8.8,true);
   for(const s of lados) {
     p.caixa(0.81,2.94+s*0.28,0,0.51,0.085,0.51,ferro);
     for(const t of lados) p.caixa(0.81+s*0.18,2.94,t*0.18,0.04,0.54,0.04,ferro);

@@ -23,6 +23,7 @@ function lampiao(p,x,y,z) {
   p.cilindro(x,y+.53,z,.117,1.25,ferro);
   p.cilindro(x,y+1.13,z,.38,.17,bronze);
   p.cilindro(x,y+1.58,z,.28,.76,vidro,.36,0,6);
+  p.ponto(x*.87,y+1.42,z,0xffb456,33,7.3,true);
   p.cilindro(x,y+2.08,z,.53,.33,ferro,.07,0,6);
   if(p.perto) for(let i=0;i<6;i++) {
     const a=i*PI/3;

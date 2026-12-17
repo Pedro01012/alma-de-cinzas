@@ -61,11 +61,14 @@ export class Construcao {
     const v=this.p.set(x,y,z).applyMatrix4(this.origem);
     this.chunk.copas.push([v.x,v.y,v.z,r,h,tinta]);
   }
-  ponto(x, y, z, cor, potencia, raio) {
-    if (!this.perto) return;
-    const lampada = new T.PointLight(cor, potencia, raio);
-    lampada.position.set(x,y,z).applyMatrix4(this.origem);
-    this.grupo.add(lampada);
+  ponto(x,y,z,cor,forca,raio,noturno=false) {
+    if (!this.perto || !this.mundo.ambiente) return;
+    const pos=new T.Vector3(x,y,z).applyMatrix4(this.origem);
+    this.mundo.ambiente.focos.push({pos,cor:new T.Color(cor),forca,raio,noturno,ch:this.chunk});
+  }
+  fumaca(x,y,z,escala=1,fagulhas=false) {
+    const v=this.p.set(x,y,z).applyMatrix4(this.origem);
+    (this.chunk.fontes??=[]).push([v.x,v.y,v.z,fagulhas?1:0,escala]);
   }
   peca(geo, x,y,z, w,h,d, cor, tipo = this.materiais?.get(cor) ?? CAL) {
     const lote = cor.isColor ? this.brilho : this.opaco;

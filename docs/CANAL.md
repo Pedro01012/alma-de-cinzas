@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Iluminação local e fumaça
+
+- `Ambiente` limita as luzes decorativas simultâneas a 1, 2, 4 ou 6 por preset, independente das luzes dos efeitos do combate.
+- Vi a praça de dia e ao anoitecer. Mantive a janela da vela de Aveline escura e não alterei o relógio do jogo.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Enseada e pesca
 
 - O barco de Joaquim segue decorativo. Ajustei a profundidade de cada estaca conforme o fundo do mar e mantive o corredor do cais livre.

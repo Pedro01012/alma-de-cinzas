@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
 import { clamp, smooth, C } from './util.js';
 import { Flora } from './flora.js';
+import { Ambiente } from './ambiente.js';
 import { Water } from './water.js';
 
 const N = 32; // segmentos por chunk (qualquer tamanho)
@@ -68,6 +69,7 @@ export class World {
     this.material = makeTerrainMaterial();
     this.flora = new Flora(this);
     this.water = new Water(this);
+    this.ambiente = new Ambiente(this.group);
     this.colliders = new Map(); this.cell = 8;
     this.queue = []; this.desired = new Set(); this.updTimer = 99; this.lastCam = new THREE.Vector3(1e9, 0, 1e9);
     this.splitK = 1.25 / Math.max(0.6, QUALITY[G.settings.quality].view * 0.9 + 0.1);
@@ -220,6 +222,7 @@ export class World {
   }
   disposeChunk(ch) {
     this.water.remover(ch);
+    this.ambiente.retirar(ch);
     if (ch.margem) { ch.margem.geometry.dispose(); ch.margem = null; }
     if (ch.mesh) { this.group.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
     this.flora.dispose(ch);
@@ -274,6 +277,7 @@ export class World {
     this.updateChunks(cam);
     this.processQueue(G.loading ? 40 : 3.2);
     this.water.update(dt, cam);
+    this.ambiente.atualizar(dt, cam);
     for (const f of this.animated) f(dt, cam);
     this.flora.update(dt, cam);
   }
@@ -281,6 +285,7 @@ export class World {
     for (const ch of [...this.chunks.values()]) this.disposeChunk(ch);
     this.flora.liberarRecursos();
     this.material.dispose();
+    this.ambiente.dispose();
     this.water.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     G.scene.remove(this.group);

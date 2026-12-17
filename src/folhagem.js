@@ -109,7 +109,7 @@ function material(copa,tempo) {
         `:`
           transformed.x+=.22*pulso*uv.y*uv.y;
           transformed.z+=.074*cos(uVento*1.7+raiz.x)*uv.y;
-          transformed.y*=1.-smoothstep(41.,75.,dist);
+          transformed*=1.-smoothstep(41.,75.,dist);
         `}`);
     sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;');

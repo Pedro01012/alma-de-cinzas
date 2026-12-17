@@ -153,6 +153,7 @@ function cais(p) {
       if(i===6 || i===0) {
         p.cilindro(x,1.41,s*1.68,.105,1.67,madeira);
         p.cilindro(x,2.51,s*1.68,.25,.64,vidro);
+        p.ponto(x,2.12,s*1.68,0xffa94a,27,6.5,true);
         p.cilindro(x,2.92,s*1.68,.43,.32,ferro,.05);
       }
     }

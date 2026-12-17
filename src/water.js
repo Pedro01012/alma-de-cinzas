@@ -131,7 +131,7 @@ export class Water {
       uHorizon: { value: new THREE.Color('#bcd') }, uTop: { value: new THREE.Color('#58b') }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#fff') },
       uGlow: { value: new THREE.Color(s.glow ?? '#000') },
     }]);
-    this.mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: (s.style ?? 0) === 0, depthWrite: (s.style ?? 0) !== 0, fog: true });
+    this.mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: (s.style ?? 0) === 0, depthWrite: true, fog: true });
     if ((s.style ?? 0)===0) this.espuma = materialMargem(this.mat);
     const geo=new THREE.PlaneGeometry(5200,5200);
     const ultra=G.settings.quality==='ultra';
