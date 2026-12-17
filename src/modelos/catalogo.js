@@ -3,4 +3,6 @@ import lobo from './lobo.js';
 import arqueiro from './arqueiro.js';
 import bruto from './bruto.js';
 import capitao from './capitao.js';
-export const MODELOS=[lobo,arqueiro,bruto,capitao];
+import esqueleto from './esqueleto.js';
+import gorthak from './gorthak.js';
+export const MODELOS=[lobo,arqueiro,bruto,capitao,esqueleto,gorthak];

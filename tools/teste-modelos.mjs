@@ -36,7 +36,7 @@ for(const modelo of MODELOS){
   for(const anim of animacoes.concat(extras[id]||[])){
     pose.anim=anim;pose.dur=['andar','correr','parado','morto'].includes(anim)?0:1;
     if(anim==='preparar'||anim==='golpe'||anim==='recuperar'){
-      for(const golpe of ['pesado','volta','']){
+      for(const golpe of ['descida','pesado','volta','']){
         pose.golpe=golpe;pose.t=.6;a.animar(e,1/60);
         grupo.updateMatrixWorld(true);
         a.root.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)));
@@ -55,6 +55,10 @@ for(const modelo of MODELOS){
       }
       if(id==='lobo' && (anim==='parado'||anim==='preparar'||anim==='uivar')){
         for(const pata of ['pata_d','pata_e'])assert(Math.abs(a.ponto(pata,v).y-2.061)<.006,'Pata fora do chão');
+      }
+      if(anim==='reconstruir'&&k%3===0){
+        grupo.updateMatrixWorld(true);
+        assert(caixa.setFromObject(a.root,true).min.y>=1.987,'Ossos atravessaram o piso');
       }
       if(k%10===0){
         grupo.updateMatrixWorld(true);

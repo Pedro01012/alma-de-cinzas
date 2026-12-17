@@ -2,6 +2,14 @@
 import * as T from 'three';
 import { MODELOS } from '../src/modelos/catalogo.js';
 const quadros={
+  cinzas:[
+    ['gorthak','parado',.5,-.31,0,'Gorthak'],
+    ['gorthak','preparar',.74,-.57,0,'Rei-Lobo'],
+    ['gorthak','golpe',.26,1.06,0,'Talho diagonal'],
+    ['esqueleto','parado',.5,.36,0,'Esqueleto'],
+    ['esqueleto','reconstruir',.71,-.24,0,'Reconstrução'],
+    ['esqueleto','golpe',.38,-1.23,0,'Corte'],
+  ],
   legiao:[
     ['arqueiro','parado',.4,.59,0,'Arqueiro'],
     ['bruto','parado',.35,.68,0,'Bruto'],
@@ -60,7 +68,7 @@ for(let i=0;i<modelos.length;i++) {
   const caixa=new T.Box3().setFromObject(m.root,true);
   const alvo=caixa.getCenter(new T.Vector3());
   const x=i%cols*w, y=Math.floor(i/cols)*h;
-  const d=id==='lobo'?(Math.abs(angulo)<.7?3.34:4.13):caixa.max.y*2.39;
+  const d=id==='lobo'?(Math.abs(angulo)<.7?3.34:4.13):Math.max(caixa.max.y*2.39,(caixa.max.x-caixa.min.x)*1.93);
   const centro=id==='lobo'?new T.Vector3(0,anim==='morto'?.39:.573,.026):alvo;
   cam.position.set(d*Math.sin(angulo),centro.y+d*.157,d*Math.cos(angulo));
   cam.lookAt(centro); cam.updateProjectionMatrix();

@@ -46,3 +46,9 @@ export function protecoes(rig,m,b){
     }
   }
 }
+
+Object.assign(KITS,{
+  guarda_antigo:{...KITS.skeleton,rust:null,bone:['#9d896e','#ecdfbd'],eyes:'#7cffe2'},
+  rei_lobo:{...KITS.gorthak,skirt:'segmentada',head:'greathelm',pauldron:'round',m:['#222731','#788191'],
+    t:['#58321b','#bf8341'],glowRunes:null,emblem:null,cape:{c:['#2a1916','#613b33'],trim:'#884731',torn:true}}
+});

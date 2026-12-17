@@ -21,6 +21,7 @@ export function humano(id,kit,arma,vestir){
     if(rig.kit.torso!=='bone')protecoes(rig,metal,tecido);
     const detalhe=vestir({rig,j,metal,tecido,eq,pontos,sorte,variante});
     const soltarMetal=metal.montar(rig.matMetal), soltarTecido=tecido.montar(rig.matCloth);
+    detalhe?.preparar?.();
     const alvo=new Vector3(), amostra=makePose(), p=rig.pose;
     function animar(e,dt){
       const {anim,t,dur,olhar,golpe}=e.pose;
@@ -57,7 +58,7 @@ export function humano(id,kit,arma,vestir){
           bowPose(p,w,mira,tensao,0,ataque?Math.sin(Math.PI*u):0);
         }else{
           // Interpolar dentro da janela da arma. A lógica controla a duração de cada trecho.
-          const m=golpe==='pesado'&&w.heavyC?w.heavyC:golpe==='volta'&&w.lightC[1]?w.lightC[1]:w.lightC[0];
+          const m=golpe==='descida'&&w.lightC[2]?w.lightC[2]:golpe==='pesado'&&w.heavyC?w.heavyC:golpe==='volta'&&w.lightC[1]?w.lightC[1]:w.lightC[0];
           const tempo=aviso?u*m.hit[0]:ataque?lerp(m.hit[0],m.hit[1],u):lerp(m.hit[1],m.dur,u);
           applyMasked(p,sampleKF(amostra,m.c,tempo/m.dur),m.c.mask,1);
         }
@@ -72,6 +73,7 @@ export function humano(id,kit,arma,vestir){
         applyMasked(p,sampleKF(amostra,dor,atordoado?.33:u),inteiro,atordoado?1:1-smooth(.76,1,u));
       }
       if(cai)applyMasked(p,sampleKF(amostra,queda,fim),inteiro,smooth(0,.12,fim));
+      detalhe?.repor?.();
       rig.apply(p);
       if(eq.grip2&&fim<.38)rig.reachGrip(1-smooth(0,.38,fim));
       if(eq.bow)poseBow(rig,aviso?mira:0,aviso&&mira>.44);

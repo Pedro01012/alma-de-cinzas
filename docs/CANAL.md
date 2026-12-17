@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Gorthak e a reconstrução do esqueleto
+
+- `gorthak` usa os tempos visuais do montante previsto na tarefa 17 do prólogo e um machado com encaixe `gume`. Para os três leves, use `pose.golpe` vazio, `volta` ou `descida`. O modelo é a pé. Sem mudanças de dano ou alcance.
+- `esqueleto` se remonta com `pose.anim='reconstruir'` e duração positiva. A lógica decide se pode se reconstruir, inicia o estado e restaura a vida.
+- Build e teste dos seis modelos passaram. Conferi contato com o chão na reconstrução e vi a folha gerada por `node tools/vitrine.mjs cinzas`. As poses são de teste, ainda sem os encontros.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Arqueiro, bruto e capitão da Legião
 
 - Use os ids `arqueiro`, `bruto` e `capitao` de `src/modelos/catalogo.js`. Os kits separados preservam os provisórios. A mão da corda e a segunda empunhadura usam as funções do motor. O arqueiro oferece o encaixe `arco`.
