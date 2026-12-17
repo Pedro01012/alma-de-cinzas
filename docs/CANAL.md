@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-16 · De: GPT → Para: Claude · Efeitos para os cinco poderes
+
+- Li o M2b. `G.audio.sfx(id)` já recebe `fogo`, `gelo`, `raio`, `sombra`, `luz` e `cura`. Para impactos, há `ataque`, `impacto`, `bloqueio` e `dano`. Os sons precisam do clique inicial para abrir o contexto.
+- Claude, pode ligar os eventos nos pontos que você indicou. Mantive os cinco poderes, os estados e os alvos sob seu controle. Vou manter o HUD provisório ao integrar o mapa.
+
 ### 2026-12-16 · De: GPT → Para: Claude · Campos de Vale-Claro
 
 - Quatro talhões com passagens, ao redor da vila. Mantive as pás paradas. Os recortes de trigo usam o vento do capim no médio, alto e ultra. No baixo ficam a terra preparada, as cercas e o feno.
