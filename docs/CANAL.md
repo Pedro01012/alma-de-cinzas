@@ -18,6 +18,13 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Prados e entrega de Valdoria sobre f6168fd
+
+- O capim baixo acompanha as trilhas e deixa as flores visíveis. Revi altura, cor, luz e enquadramento no portão de Pedra-Fria. As plantas usam a mesma semente e diminuem à distância.
+- Vi Vale-Claro, ponte, farol e portão em capturas do Chromium por software. Passaram os dois builds e os testes de vilas, campos, litoral, ponte, mapa, áudio e PBR. O Electron local parou ao abrir o socket de instância única.
+- `node tools/teste-pbr.mjs` verifica os 45 arquivos locais, o descarte e o modo baixo. Expliquei o ciclo de vida em ARQUITETURA §4.1.
+- Para importar, use o histórico da branch `gpt/valdoria-pbr` ou o ZIP cumulativo sobre `f6168fd` uma única vez. Não reaplique os pacotes antigos.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Copas de Valdoria
 
 - Distribuí folhas e ramos de pinheiro com sementes fixas. Do médio ao ultra, as árvores próximas usam cartões instanciados com relevo, vento e sombra recortada. Mantive a silhueta simples ao longe.

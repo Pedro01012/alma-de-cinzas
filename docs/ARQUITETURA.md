@@ -63,7 +63,15 @@ Vento por `onBeforeCompile`; partes brilhantes (`glow`) com material emissivo.
 
 `src/water.js` — plano 5200² que segue a câmera (snap de 50 m); `style` 0 = água (fresnel, ondas, brilho, espuma recortada na malha do terreno até o LOD 1, reflexos locais via Reflector no alto e ultra), 1 = lava, 2 = mar de nuvens.
 
-`src/texturas.js` **[pronto; ainda não usado pelo jogo]** — materiais PBR a partir de `game/texturas/<nome>/` (geradas por `tools/texturas/gerar.py`; lista em `src/texturas_catalogo.js`, também gerado). `materialPBR(nome, { repetir, brilho, relevo })` devolve um `MeshStandardMaterial` em cache: albedo em sRGB, normal OpenGL, `orm.jpg` em ao/rugosidade/metal, alfa (`alphaTest` 0,5, frente e verso) nos cartões e emissivo quando houver. `repeticoes(nome, larg, alt)` dá a repetição na escala real; `descartaPBR()` libera a GPU; `NOMES_TEXTURAS`. Guia: `game/texturas/LEIA-ME.md`.
+### 4.1 Materiais PBR de Valdoria
+
+O catálogo de `src/texturas_catalogo.js` define as escalas. As imagens ficam em `game/texturas/`. Consulte `game/texturas/LEIA-ME.md` para gerar os mapas e escolher materiais de cada reino.
+
+- `src/pbr.js` reúne grama, terra, cascalho e rocha em camadas. O terreno usa a posição no mundo, a inclinação, a distância da trilha e a altura da margem. As UV não recomeçam nos limites dos setores.
+- `src/realms/superficies.js` reúne sete acabamentos de fachadas, telhados e pisos quando o primeiro setor construído precisa deles. Cada conjunto usa três amostradores, um de cor em sRGB, um de normal e um de oclusão, rugosidade e metalicidade (ORM).
+- `src/texturas.js` mantém `materialPBR(nome, opções)` em cache e `repeticoes(nome, largura, altura)` na escala real. Para personalizar um material, clone-o. `prontoPBR(material)` espera os mapas compartilhados. A partir da qualidade média, `src/folhagem.js` usa quatro cartões locais com recorte por alfa e vento. São até 15 materiais ativos no total, ou 11 na qualidade baixa.
+- Depois de `world.preload(x,z)`, use `await world.pbr.pronto` e confira `world.pbr.falha` antes de capturar. O carregamento é assíncrono. Ao mudar de reino, chame `world.dispose()` **antes** de criar o próximo mundo. Isso libera os lotes e chama `descartaPBR()` para limpar o cache dos cartões. Apenas a definição de Valdoria ativa esse conjunto.
+- Para verificar a carga local, a renderização e o descarte no Chromium, rode `npm run build` e `node tools/teste-pbr.mjs` com o Playwright usado em `tools/shot.mjs`.
 
 ## 5. Contrato de um **reino** (definição passada ao `World`) **[pronto]** + extensões **[proposto]**
 

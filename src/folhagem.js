@@ -1,4 +1,4 @@
-// Recortes gerados uma vez no carregamento. Nenhuma imagem do disco ou da rede.
+// Recortes procedurais para o trigo e para reinos sem cartões PBR locais.
 // O canal alfa guarda a silhueta e o RGB modula a cor local, já em espaço linear.
 import * as T from 'three';
 import { mulberry32 } from './util.js';
@@ -141,7 +141,8 @@ function material(copa,tempo,trigo=false,cartao=null) {
     mat.color.setRGB(8.2,5.75,9.2);
     mat.aoMapIntensity=.48;
   }
-  mat.customProgramCacheKey=()=>trigo?'trigo':copa?'folha':'relva';
+  const relva=cartao?.name==='pbr:grama_tufo';
+  mat.customProgramCacheKey=()=>trigo?'trigo':copa?'folha':relva?'capim-pbr':'relva';
   mat.onBeforeCompile=sh=>{
     sh.uniforms.uVento=tempo;
     sh.vertexShader=sh.vertexShader
@@ -158,6 +159,11 @@ function material(copa,tempo,trigo=false,cartao=null) {
           transformed.z+=.074*cos(uVento*1.7+raiz.x)*uv.y;
           transformed*=1.-smoothstep(${trigo?'79.,128.':'41.,75.'},dist);
         `}`);
+    // A base do albedo já tem sombra. Compensar a segunda sombra da cor por vértice
+    // para que a raiz se misture ao tom dos prados, mesmo contra o sol.
+    if(relva)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>
+       diffuseColor.rgb+=vec3(.067,.088,.017)*(1.-smoothstep(.09,.85,vMapUv.y));`);
     sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;');
   };
@@ -174,7 +180,14 @@ export class Folhagem {
       this.ramos=ramosDePinheiro();
     }
     this.relva=geometria(false);
-    this.capim=material(false,tempo);
+    this.capim=material(false,tempo,false,pbr?.cartao('grama_tufo'));
+    if(pbr) {
+      this.capim.color.setRGB(4.3,3.6,6.1);
+      this.capim.alphaTest=.33;
+      this.flores=material(false,tempo,false,pbr.cartao('flores'));
+      this.flores.color.setRGB(2.4,2.2,2.3);
+      this.flores.alphaTest=.33;
+    }
     this.trigo=material(false,tempo,true);
   }
   plantar(grupo,lista) {
@@ -221,7 +234,7 @@ export class Folhagem {
     this.geo.dispose();
     this.ramos?.dispose();
     this.relva.dispose();
-    for(const m of [this.mat,this.agulhas,this.capim,this.trigo]) {
+    for(const m of [this.mat,this.agulhas,this.capim,this.flores,this.trigo]) {
       if(!m)continue;
       if(!m.normalMap)m.map.dispose();
       m.dispose();

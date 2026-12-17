@@ -373,6 +373,23 @@ export class Flora {
         items.push([px, h, pz, ix, iz]);
       }
       if (!items.length) return;
+      // Três planos cruzados no lugar de uma malha por pétala.
+      if(s.sp==='flores' && this.folhas?.flores) {
+        const flores=new THREE.InstancedMesh(this.folhas.relva,this.folhas.flores,items.length);
+        flores.name='Flores do campo';
+        flores.receiveShadow=true;
+        items.forEach(([x,y,z,i,j],k)=>{
+          const t=hash2(i,j,seed+31), altura=.79+.54*t;
+          const gama=hash2(i,j,seed+44);
+          m.makeRotationY(6.28*gama).scale(_S.set(.72,altura,.72)).setPosition(x,y-.048,z);
+          flores.setMatrixAt(k,m);
+          flores.setColorAt(k,cc.setRGB(.88+.22*t,.88+.14*gama,1.1-.27*t));
+        });
+        flores.computeBoundingSphere();
+        flores.boundingSphere.radius+=.4;
+        group.add(flores);
+        return;
+      }
       const sp = this.getSpecies(s.sp, lod);
       const sc = s.scale || [0.85, 1.3], lodBoost = lod === 2 ? 1.5 : lod === 1 ? 1.1 : 1;
       const mk = (geo, mat, withShadow) => {
@@ -421,7 +438,8 @@ export class Flora {
         const lo = g.lo || new THREE.Color('#fff'), hi = g.hi || lo;
         items.forEach((it, i) => {
           const sc = .76 + it[3] * .79;
-          m.compose(_P.set(it[0], it[1] - 0.04, it[2]), _Q.setFromEuler(_E.set(0, it[4] * 6.283, 0)), _S.set(sc, sc * (0.8 + it[4] * 0.6), sc));
+          const altura = this.grassM.normalMap ? .36 + it[4] * .32 : .8 + it[4] * .6;
+          m.compose(_P.set(it[0], it[1] - 0.04, it[2]), _Q.setFromEuler(_E.set(0, it[4] * 6.283, 0)), _S.set(sc, sc * altura, sc));
           gm.setMatrixAt(i, m);
           cc.copy(lo).lerp(hi, it[3]); gm.setColorAt(i, cc);
         });
