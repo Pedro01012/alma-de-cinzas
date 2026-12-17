@@ -8,7 +8,7 @@ const revestimentos=['reboco','pedra_muro','madeira_viga','telhado_telha','telha
 
 // Mesmo material em todos os setores, sem uma malha por textura.
 export function fachadas(pbr,base) {
-  if(!pbr)return base;
+  if(pbr?.reino!=='valdoria')return base;
   if(pbr.predios)return pbr.predios;
   const mat=pbr.predios=base.clone();
   mat.onBeforeCompile=acabamento;

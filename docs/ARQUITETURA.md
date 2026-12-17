@@ -63,14 +63,14 @@ Vento por `onBeforeCompile`; partes brilhantes (`glow`) com material emissivo.
 
 `src/water.js` — plano 5200² que segue a câmera (snap de 50 m); `style` 0 = água (fresnel, ondas, brilho, espuma recortada na malha do terreno até o LOD 1, reflexos locais via Reflector no alto e ultra), 1 = lava, 2 = mar de nuvens.
 
-### 4.1 Materiais PBR de Valdoria
+### 4.1 Materiais PBR por reino
 
 O catálogo de `src/texturas_catalogo.js` define as escalas. As imagens ficam em `game/texturas/`. Consulte `game/texturas/LEIA-ME.md` para gerar os mapas e escolher materiais de cada reino.
 
 - `src/pbr.js` reúne grama, terra, cascalho e rocha em camadas. O terreno usa a posição no mundo, a inclinação, a distância da trilha e a altura da margem. As UV não recomeçam nos limites dos setores.
 - `src/realms/superficies.js` reúne sete acabamentos de fachadas, telhados e pisos quando o primeiro setor construído precisa deles. Cada conjunto usa três amostradores, um de cor em sRGB, um de normal e um de oclusão, rugosidade e metalicidade (ORM).
-- `src/texturas.js` mantém `materialPBR(nome, opções)` em cache e `repeticoes(nome, largura, altura)` na escala real. Para personalizar um material, clone-o. `prontoPBR(material)` espera os mapas compartilhados. A partir da qualidade média, `src/folhagem.js` usa quatro cartões locais com recorte por alfa e vento. São até 15 materiais ativos no total, ou 11 na qualidade baixa.
-- Depois de `world.preload(x,z)`, use `await world.pbr.pronto` e confira `world.pbr.falha` antes de capturar. O carregamento é assíncrono. Ao mudar de reino, chame `world.dispose()` **antes** de criar o próximo mundo. Isso libera os lotes e chama `descartaPBR()` para limpar o cache dos cartões. Apenas a definição de Valdoria ativa esse conjunto.
+- `src/texturas.js` mantém `materialPBR(nome, opções)` em cache e `repeticoes(nome, largura, altura)` na escala real. Para personalizar um material, clone-o. `prontoPBR(material)` espera os mapas compartilhados. A partir da qualidade média, `src/folhagem.js` usa quatro cartões locais com recorte por alfa e vento. Valdoria usa até 15 materiais ativos no total, ou 11 na qualidade baixa. Feéria usa musgo, chão de floresta e rocha com musgo. Do médio ao ultra, acrescenta folhas de Feéria, samambaias e flores.
+- Depois de `world.preload(x,z)`, use `await world.pbr.pronto` e confira `world.pbr.falha` antes de capturar. O carregamento é assíncrono. Ao mudar de reino, chame `world.dispose()` **antes** de criar o próximo mundo. Isso libera os lotes e chama `descartaPBR()` para limpar o cache dos cartões. Cada reino solicita apenas os materiais que usa.
 - Para verificar a carga local, a renderização e o descarte no Chromium, rode `npm run build` e `node tools/teste-pbr.mjs` com o Playwright usado em `tools/shot.mjs`.
 
 ## 5. Contrato de um **reino** (definição passada ao `World`) **[pronto]** + extensões **[proposto]**
@@ -109,6 +109,12 @@ O motor de colisão 2D só suporta uma altura caminhável por coordenada. Teste 
 As caixas usam o sinal inverso da rotação Y para o hash XZ. A praça tem raio livre de 6 m em (−80, 700).
 A casa de Aveline fica em (−95, 703), a forja em (−63, 704,5) e o Moinho Parado em (−67, 643).
 O teste `node tools/teste-vale.mjs` verifica os dois níveis de detalhe, as saídas da praça e o descarte dos colisores.
+
+### 5.1 Travessia entre Valdoria e Feéria
+
+`src/portais.js` consulta a entrada antes da simulação. Pressione E a menos de 4,5 m do Círculo de Pedras (−830, 150) ou do arco de retorno (0, 104). O controle usa X sem LB. A transição escurece a tela, retira os habitantes da cena e da lista de alvos, limpa projéteis, descarta o mundo anterior e espera as texturas do novo reino. O jogador mantém os atributos e a arma. Os soldados voltam com o próprio estado na mesma sessão. O ponto de renascimento de Valdoria é restaurado no retorno.
+
+A atmosfera de Feéria é fixa e o tema é `feeria`. O mapa M continua exclusivo de Valdoria. Para testar as duas direções a partir do build local, execute `node tools/teste-portais.mjs`.
 
 ## 6. Personagens **[escrito; o cavaleiro, as 6 armas e as animações já foram vistas na folha de contato — os outros 21 kits não]**
 

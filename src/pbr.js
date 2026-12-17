@@ -5,7 +5,8 @@ import { MATERIAIS } from './texturas_catalogo.js';
 import { materialPBR, prontoPBR, descartaPBR } from './texturas.js';
 
 export class TexturasDoReino {
-  constructor() {
+  constructor(reino) {
+    this.reino=reino;
     this.ativas=true;
     this.lotes=[];
     this.cargas=[];
@@ -40,7 +41,7 @@ export class TexturasDoReino {
         pixels.set(ctx.getImageData(0,0,lado,lado).data,i*passo);
       }
       const mapa=new T.DataArrayTexture(pixels,lado,lado,nomes.length);
-      mapa.name='Valdoria • '+arq+' • '+nomes.join(', ');
+      mapa.name=this.reino+' • '+arq+' • '+nomes.join(', ');
       mapa.wrapS=mapa.wrapT=T.RepeatWrapping;
       mapa.magFilter=T.LinearFilter;
       mapa.minFilter=T.LinearMipmapLinearFilter;
@@ -155,6 +156,34 @@ export function soloValdoria(pbr,mat) {
           intensidade=detalhe*(1.-.82*neve);
           diffuseColor.rgb*=mix(vec3(1.),albedo*(.76+.24*variacao),.85*intensidade);
           superficiePBR.n.xy*=.68;
+        }`);
+    };
+    mat.needsUpdate=true;
+  });
+}
+
+// Em Feéria os caminhos são de chão de floresta e as encostas ficam cobertas de musgo.
+export function soloFeeria(pbr,mat) {
+  const inicial=mat.onBeforeCompile;
+  pbr.carregar(['musgo','chao_floresta','rocha_musgo'],mapas=>{
+    mat.customProgramCacheKey=()=>'solo-feeria-pbr';
+    mat.onBeforeCompile=sh=>{
+      inicial(sh);
+      aplicarPBR(sh,mapas,`
+        eixos=vWP.xz+vWP.y*vec2(.35,-.17);
+        vec2 du=dFdx(eixos),dv=dFdy(eixos);
+        float declive=1.-abs(inverseTransformDirection(nonPerturbedNormal,viewMatrix).y);
+        intensidade=1.-smoothstep(85.,205.,length(vViewPosition));
+        if(intensidade>0.) {
+          float a=${escala('musgo')},b=${escala('chao_floresta')},c=${escala('rocha_musgo')};
+          Amostra musgoF=lerPBR(0.,eixos*a,du*a,dv*a);
+          Amostra folhas=lerPBR(1.,eixos*b,du*b,dv*b);
+          Amostra pedraF=lerPBR(2.,eixos*c,du*c,dv*c);
+          superficiePBR=combinar(combinar(musgoF,folhas,1.-smoothstep(1.,4.,estrada)),
+                                 pedraF,smoothstep(.09,.38,declive));
+          float tomF=dot(superficiePBR.cor,vec3(2.5,5.8,1.7));
+          diffuseColor.rgb*=mix(1.,clamp(.52+.63*tomF,.5,1.65),intensidade);
+          superficiePBR.n.xy*=.55;
         }`);
     };
     mat.needsUpdate=true;

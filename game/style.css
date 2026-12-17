@@ -65,3 +65,19 @@ html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#eadfc6;
 @media(max-height:560px){#mapa .emblema,#mapa p{display:none}#mapa aside{padding:1vh 1.6vw}}
 @media(max-width:760px){#mapa:not([hidden]){grid-template-columns:minmax(158px,35vw) minmax(0,1fr)}
   #mapa small,#mapa .emblema{display:none}#mapa h1{font-size:20px}#mapa footer span{font-size:13px}}
+
+#portal {
+  position: fixed;
+  bottom: 21%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 96vw;
+  padding: .5em 2.5em;
+  text-align: center;
+  font: 600 clamp(14px,1.45vw,24px) "Cinzel",serif;
+  letter-spacing: .07em;
+  color: #ffefcb;
+  background: linear-gradient(90deg,transparent,#17102be6 22%,#17102be6 78%,transparent);
+  text-shadow: 0 2px 6px #070211;
+  pointer-events: none;
+}

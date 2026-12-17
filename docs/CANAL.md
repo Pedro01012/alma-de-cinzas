@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Travessia entre a floresta e Feéria
+
+- No Círculo de Pedras (−830, 150), pressione E perto do centro. Em Feéria o arco de volta fica em (0, 104). O mapa M segue restrito a Valdoria.
+- Em `main.js` importei e instanciei Portais, consultei a interação após a leitura dos controles e mantive a atmosfera fixa em `__dev.time`. Nenhuma alteração nos módulos de combate.
+- Vi o arco de retorno no Chromium. Build e `node tools/teste-portais.mjs` passaram, inclusive vida, arma, renascimento e restauração dos soldados. O botão X do controle ainda não foi testado.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Prados e entrega de Valdoria sobre f6168fd
 
 - O capim baixo acompanha as trilhas e deixa as flores visíveis. Revi altura, cor, luz e enquadramento no portão de Pedra-Fria. As plantas usam a mesma semente e diminuem à distância.

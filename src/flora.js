@@ -406,6 +406,7 @@ export class Flora {
         if (ch.copas) {
           const x=it[0], y=it[1], z=it[2], k=scl;
           if (s.sp==='pine' && ch.pinheiros) ch.pinheiros.push([x,y-.15*k,z,k,k,0xd7f4de,r2*6.283]);
+          if (s.sp==='fey') ch.copas.push([x,y+9.02*k,z,5.38*k,4.15*k,0xffd8ff,r2*6.283]);
           if (s.sp==='oak') ch.copas.push([x,y+4.95*k,z,3.51*k,2.8*k,0x8ab844]);
           if (s.sp==='birch') ch.copas.push([x,y+5.07*k,z,2.39*k,2.13*k,0xafd85b]);
           if (s.sp==='willow') ch.copas.push([x,y+3.59*k,z,3.19*k,2.51*k,0x83b146]);

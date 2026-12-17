@@ -173,16 +173,21 @@ function material(copa,tempo,trigo=false,cartao=null) {
 export class Folhagem {
   constructor(tempo,pbr) {
     this.geo=geometria(true);
-    this.mat=material(true,tempo,false,pbr?.cartao('folhas'));
-    if(pbr) {
+    const feeria=pbr?.reino==='feeria';
+    this.mat=material(true,tempo,false,pbr?.cartao(feeria?'folhas_feeria':'folhas'));
+    if(feeria) {
+      this.mat.color.setRGB(1.8,1.65,1.55);
+      this.mat.emissiveIntensity=.43;
+    } else if(pbr) {
       this.agulhas=material(true,tempo,false,pbr.cartao('folhas_pinheiro'));
       this.agulhas.color.setRGB(3.4,3.15,3.2);
       this.ramos=ramosDePinheiro();
     }
     this.relva=geometria(false);
-    this.capim=material(false,tempo,false,pbr?.cartao('grama_tufo'));
+    this.capim=material(false,tempo,false,pbr?.cartao(feeria?'samambaia':'grama_tufo'));
     if(pbr) {
-      this.capim.color.setRGB(4.3,3.6,6.1);
+      if(feeria)this.capim.color.setRGB(3.3,1.9,3.4);
+      else this.capim.color.setRGB(4.3,3.6,6.1);
       this.capim.alphaTest=.33;
       this.flores=material(false,tempo,false,pbr.cartao('flores'));
       this.flores.color.setRGB(2.4,2.2,2.3);

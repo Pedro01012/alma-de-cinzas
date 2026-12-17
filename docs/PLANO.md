@@ -19,7 +19,7 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Água / lava / mar de nuvens (shader) | ✅ | espuma nas margens dos rios e do mar |
 | Vegetação e rochas instanciadas (3 LODs, vento) | ✅ | `src/flora.js` |
 | Texturas PBR em 1K | ✅ | 38 superfícies e 8 cartões em `game/texturas/`. Valdoria usa até 15 materiais do médio ao ultra e 11 no baixo. |
-| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Pedra-Fria, Fortaleza de Cinzas, Círculo de Pedras e Farol vistos em captura. Ainda sem NPCs ou interações. |
+| Reino **Valdoria** — relevo, rios com vaus, estradas, biomas, 8 atmosferas | ✅ | Vale-Claro, Moinho Parado, Pedra-Fria, Fortaleza de Cinzas, Círculo de Pedras e Farol vistos em captura. O Círculo de Pedras já leva a Feéria. Ainda sem NPCs de história. |
 | Entrada (teclado, mouse com pointer lock, gamepad) | 🟡 | `src/input.js` — teclado/mouse **vistos em jogo** (entrada simulada pelo `__dev.run`); caminhos do gamepad escritos e **nunca testados** |
 | Personagens humanoides procedurais (22 kits, capa com física de tecido) | 🟡 | `src/rig.js` — **cavaleiro visto em jogo** (capa: parada, andando, correndo, rolando, morrendo); capitão, Valerian, Gorthak e fada vistos só na folha; os outros kits ainda não |
 | Animação (locomoção, poses-chave, camadas) | ✅ | `src/anim.js` — andar, correr, golpes, rolagem, pulo, guarda, morte e queda **vistos em jogo**; `locomotion()` (pernas) ainda a reescrever |
@@ -31,7 +31,8 @@ a ~34 m ao norte há três **soldados da Legião** que perseguem, cercam (no má
 | Poderes (fogo, gelo, raio, sombra, luz) e estados alterados | ✅ | `src/powers.js`, `src/proj.js`, `src/status.js` — **os 5 vistos em jogo** contra o Soldado da Legião (números e capturas: dano, congelar/estilhaçar, raio em cadeia e na água, salto às costas, cura e Medo); **gamepad (`LB` + botões) nunca testado**; sem inimigo morto-vivo para a Luz ferir (testado com `cfg.tags` injetado) |
 | Arco e flechas (mira, tensão, disparo, perfuração, flechas cravadas) | ✅ | `src/arrows.js`, `Combat.arrow`, `weapons.js` — **visto em jogo** (mirar, meia tensão e tensão total com o anel dourado, soltar, rastro, impacto, flecha cravada) e por números (26 no peito, ×1,5 na cabeça, perfura 26 → 19,5, a guarda bloqueia); **gamepad (`LT`/`RT`/`RB`) nunca testado**; ainda **nenhum inimigo atira** |
 | Inimigos, IA, chefes | 🟡 | `src/enemies/` — **só o Soldado da Legião** (visto em jogo); arqueiro, bruto, capitão, lobo, esqueleto… e todos os chefes ⬜; sem desvio de obstáculos (pode prender em troncos) |
-| Feéria, Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | só Valdoria existe |
+| Feéria | 🟡 | Travessia de ida e volta pelo Círculo de Pedras, terreno, lagos, atmosfera violeta e floresta. Faltam encontros e história. |
+| Subterra, Terras Cinzentas, Abismo, Elísia | ⬜ | ainda sem cenários |
 | História, diálogos, cutscenes, finais | ⬜ | **roteiro e rascunho dos diálogos já escritos** em `docs/ROTEIRO.md`; falta implementar no jogo |
 | Fontes e módulo de áudio | ✅ | Fontes conferidas em tela. Música no primeiro clique. Sinal das 15 trilhas e chamadas dos 21 efeitos testados em Chromium. Falta ligar os efeitos ao combate. |
 | Mapa de Valdoria | ✅ | Tecla M. Sete lugares com descoberta por proximidade e distâncias em linha reta. Só nesta sessão. |
@@ -86,6 +87,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Primeira área de Feéria e travessia nos dois sentidos, com troca de música, atmosfera, texturas e renascimento por reino.
 - [x] Tufos e flores PBR com vento nas trilhas e nos prados. Carga offline, modo baixo e descarte cobertos por teste.
 - [x] Cartões PBR nas árvores de folhas largas e nos pinheiros próximos. Conferidos no moinho e nas encostas.
 - [x] Reboco, pedra, vigas, paralelepípedos e coberturas de telha, ardósia e palha com PBR nas vilas.
@@ -99,7 +101,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [x] Estrada de Vale-Claro até o Farol, costão elevado, calçamento, trilhas de cascalho, copas, relva e flores do campo.
 - [x] Revestimentos de pedra, cal, tecido, telhas e madeira, vitrais, hera, mansardas e jardins. Mantidos os dois lotes de geometria de Vale-Claro por chunk.
 - [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
-- [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Faltam o evento do Selo de Sangue e a travessia para Feéria.
+- [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Falta o evento do Selo de Sangue.
 - [x] Exterior do Farol com lanterna, enseada, casa, barco e cais caminhável. Faltam Joaquim, interior e Memória.
 - [ ] Valdoria: Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
 - [x] Ponte na estrada ao norte de Vale-Claro. Seis travessias com a física do jogador, em ambas as direções.

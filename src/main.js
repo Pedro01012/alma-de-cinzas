@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Player, T } from './player.js';
 import { CameraRig, CAM } from './camera.js';
 import { Hud } from './hud.js';
+import { Portais } from './portais.js';
 import { Mapa } from './mapa.js';
 import { Fx } from './fx.js';
 import { Combat } from './combat.js';
@@ -66,6 +67,7 @@ function boot() {
   });
   G.hud = new Hud(document.getElementById('ui'));
   G.mapa = new Mapa();
+  G.portais = new Portais();
   G.mode = 'title';
   G.hud.showTitle(true);
   G.hud.onStart = () => {
@@ -104,6 +106,7 @@ function boot() {
     const inp = G.input, cr = G.camRig, pl = G.player, cb = G.combat, fx = G.fx;
     G.time += dt;
     inp.poll();
+    if (G.portais.atualizar(inp, dt)) { inp.endFrame(); return; }
     G.mapa.atualizar(inp, dt);
     if (G.mode === 'play' && !G.paused) {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
@@ -132,7 +135,7 @@ function boot() {
     G, THREE, T, CAM,
     cam(x, y, z, tx, ty, tz) { devMode(); cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); },
     ground(x, z, off, tx, tz, toff = 1.5) { devMode(); const y = G.world.height(x, z) + off; cam.position.set(x, y, z); cam.lookAt(tx, G.world.height(tx, tz) + toff, tz); return y; },
-    time(phase) { G.phase = phase; G.light.apply(atmoAt(phase)); G.sky.bakeEnv(); },
+    time(phase) { G.phase = phase; G.light.apply(G.world.def.atmoFixed ?? atmoAt(phase)); G.sky.bakeEnv(); },
     prep() { const t0 = performance.now(); G.world.preload(cam.position.x, cam.position.z); return Math.round(performance.now() - t0); },
     info() { return { chunks: G.world.chunks.size, calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles }; },
     // --- jogo ---
