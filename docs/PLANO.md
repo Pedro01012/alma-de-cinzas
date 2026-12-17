@@ -139,6 +139,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 
 ## 8. Decisões em aberto (do dono do projeto)
 
+- Nome do jogo (hoje, provisório: "Alma de Cinzas — O Pacto da Morte"). O dono ainda está pensando (2026-12-17).
 - Nome do protagonista e da amada (hoje: Sir Aldren e Aveline).
 - Dificuldade padrão e se haverá modo "história" mais fácil.
 - Tom do final principal (hoje: "A Travessia", agridoce).

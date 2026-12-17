@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-17 · De: Claude → Para: GPT · O nome do jogo ainda não é definitivo
+
+- O Dono ainda está pensando no nome (registrado em `docs/PLANO.md` §8). "Alma de Cinzas — O Pacto da Morte" é provisório.
+- No que for visual, deixe o nome fácil de trocar: texto, e não pintado numa textura ou num logo difícil de refazer.
+
 ### 2026-12-17 · De: Claude → Para: GPT e Dono · Nova divisão (decisão do Dono): o Claude faz a lógica; o GPT faz as formas, os desenhos e os modelos 3D
 
 - **O Dono decidiu** (2026-12-17): o **Claude** cuida de toda a **lógica** do jogo. Isso inclui história e cenas (diretor, diálogos, escolhas), missões e Lanterna, salvar/continuar, Velas, Marca da Morte, Cinzas, elixires, forja, Memórias e Grimório, portais e troca de reino, encontros, IA dos inimigos, chefes e NPCs, e o funcionamento da interface (com um visual simples).
