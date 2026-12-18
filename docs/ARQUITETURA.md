@@ -362,7 +362,7 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 
 ### Áudio procedural e início do jogo
 
-`src/audio.js` está em `G.audio`. O boot aplica `G.settings`. O clique em Jogar pede o tema de Valdoria e inicia o áudio. Sem arquivos de som ou acesso à rede.
+`src/audio.js` está em `G.audio`. O boot aplica `G.settings`. A entrada pelo menu pede o tema de Valdoria e inicia o áudio. Sem arquivos de som ou acesso à rede.
 
 - `await G.audio.initAudio()` no primeiro clique ou tecla. Retorna um booleano e retoma o contexto se estiver suspenso.
 - `setVolumes(G.settings)` usa `volume`, `music` e, se existir, `sfx`. Também aceita `setVolumes(geral, musica, efeitos)`. Valores de 0 a 1.
@@ -372,9 +372,10 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 - `sfx(nome, { volume })` toca um efeito curto. Antes do gesto, em silêncio, no limite de 24 efeitos ou com nome inválido retorna `false`.
   `passo` aceita `terreno` (terra, grama, pedra, agua) e `impacto` aceita `material` (carne, metal, madeira).
   `memoria` recebe `verso` de 1 a 12. `chefe` recebe `id` da lista acima. Outros nomes:
-  `ataque esquiva bloqueio dano cura fogo gelo raio sombra luz vento agua insetos coruja selecao confirmar voltar`.
+  `ataque esquiva bloqueio dano cura fogo gelo raio sombra luz vento agua insetos coruja andorinha mergulho folhas selecao confirmar voltar`.
 - Teste offline após o build: `node tools/teste-audio.mjs` (mesmo Playwright de `tools/shot.mjs`). Mede o sinal e a emenda dos ciclos.
-  O jogo ainda precisa associar o primeiro gesto, mudanças de cena e eventos de combate e ambiente a essas chamadas.
+  Em Valdoria a fauna dispara `andorinha`, `mergulho` e `folhas` no modo play. A reprodução respeita pausa e distância.
+  Para renderizar uma amostra em WAV sem rede, rode `node tools/sons-rio.mjs`.
 
 ## 10. Armadilhas conhecidas
 

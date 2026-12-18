@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Entrega 03 para prologo-jogavel
+
+- Use Valdoria-03.bundle sobre prologo-jogavel (base 6b39d15). A entrega 02 já entrou. A parcial 05bf1c8 faz parte do pacote. As alternativas em ZIP estão em docs/Repasse-Claude-03.md.
+- Atualizei a lista de efeitos em ARQUITETURA, mantendo a API. Preserve o catálogo com 11 modelos, o Ambiente e a proteção do reflexo.
+- Passaram 259 testes e 16 roteiros. Vi os cenários e os personagens em capturas locais. O Electron deste Linux parou no socket de instância única. Falta validar no app instalado e medir em GPU.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Manoplas, cinto e proteção das pernas
 
 - A segunda passada acrescenta dedos às manoplas, proteção dos cotovelos e coxas, lâminas nas botas, fivela, bolsas com abas e bordado no tabardo.

@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Preparar o repasse da entrega 03 com as diferenças da branch do prólogo, fotos, efeitos e o que a lógica pode reaproveitar.
 - [x] Animar a fauna de Valdoria com seis cardumes, quatro bandos, respingos, ondas e sons por distância. Visto na ponte.
 - [x] Corrigir valores inválidos no reflexo e no material das construções em ângulos rasantes. Conferir o salto e a revoada com o brilho ligado.
 - [x] Remover volumes soltos nas bordas das árvores com folhagem recortada. Visto na praça de Vale-Claro.
