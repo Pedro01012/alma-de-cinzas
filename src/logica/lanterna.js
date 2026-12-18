@@ -2,6 +2,7 @@
 // Só existe depois do pacto (a tecla G liga e desliga, e só com `flags.lanterna`: isso é do laço do jogo, em main.js).
 // Some quando o alvo está a menos de 8 m. O visual é PROVISÓRIO: um brilho de sprite aditivo, sem luz própria (o visual final é do GPT).
 // Avisa `lanterna {acesa}` quando liga ou desliga.
+// Em cena a chama não guia ninguém (não há objetivo): a cena a segura num ponto vivo com `fixar(onde)` (a mão de Aldren no pacto) e a solta com `fixar(null)`.
 import * as THREE from 'three';
 
 export const DIST_DA_CHAMA = 5;   // m à frente do jogador, na direção do alvo
@@ -50,6 +51,10 @@ export class Lanterna {
     this._tem = false;                    // a chama já tem posição (a primeira aparição nasce no lugar, sem voar até lá)
     this._pos = { x: 0, z: 0 };           // posição suavizada
     this._ponto = { x: 0, z: 0 };         // saída de pontoDaLanterna (reusada: sem alocação por quadro)
+    this._fixa = null;                    // o ponto vivo que a cena segura: (saida {x, y, z}) => boolean
+    this._alto = { x: 0, y: 0, z: 0 };    // saída de _fixa (reusada)
+    this._y = 0;                          // altura suavizada da chama quando a cena a segura
+    this._fixaFalhou = false;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: texturaDoBrilho(), color: 0xffb259, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     }));
@@ -68,17 +73,35 @@ export class Lanterna {
     if (this._eventos) this._eventos.emit('lanterna', { acesa: on });
   }
 
+  // A cena segura a chama num ponto do mundo: `onde(saida)` põe o ponto em `saida` ({x, y, z}) e devolve false se não há ponto agora.
+  // Vale mais que o alvo do objetivo e só aparece com a Lanterna acesa. `null` solta: ela volta a guiar (ou a se apagar, sem alvo).
+  fixar(onde) {
+    if (onde !== null && typeof onde !== 'function') throw new TypeError('Lanterna.fixar: o ponto precisa ser uma função (saida) => boolean, ou null');
+    this._fixa = onde;
+    this._fixaFalhou = false;
+  }
+
+  _pontoDaCena() {
+    try { return !!this._fixa(this._alto); } catch (e) {
+      if (!this._fixaFalhou) { this._fixaFalhou = true; console.error('[lanterna] o ponto da cena lançou erro; a chama fica escondida', e); }
+      return false;
+    }
+  }
+
   // Todo quadro (jogo e cena). `jogador`: { pos }. `alvo`: { x, z } ou null (o laço passa o alvo do objetivo no reino de agora).
   update(dt, jogador, alvo) {
     this._t += dt;
     const p = jogador.pos;
-    const guia = this._acesa && !!alvo && pontoDaLanterna(p.x, p.z, alvo.x, alvo.z, this._ponto);
+    const preso = this._acesa && this._fixa !== null && this._pontoDaCena();      // a cena a segura num ponto
+    const guia = preso || (this._acesa && !!alvo && pontoDaLanterna(p.x, p.z, alvo.x, alvo.z, this._ponto));
     if (guia) {
-      if (!this._tem) { this._pos.x = this._ponto.x; this._pos.z = this._ponto.z; this._tem = true; }
+      const mira = preso ? this._alto : this._ponto;
+      if (!this._tem) { this._pos.x = mira.x; this._pos.z = mira.z; if (preso) this._y = mira.y; this._tem = true; }
       else {
         const a = 1 - Math.exp(-6 * dt);                      // a chama anda atrás do ponto em vez de pular
-        this._pos.x += (this._ponto.x - this._pos.x) * a;
-        this._pos.z += (this._ponto.z - this._pos.z) * a;
+        this._pos.x += (mira.x - this._pos.x) * a;
+        this._pos.z += (mira.z - this._pos.z) * a;
+        if (preso) this._y += (mira.y - this._y) * a;
       }
     }
     this._k += ((guia ? 1 : 0) - this._k) * (1 - Math.exp(-8 * dt));   // acende e apaga suave
@@ -87,8 +110,8 @@ export class Lanterna {
     s.visible = this._k > 0.01;
     if (!s.visible) return;
     const t = this._t;
-    const chao = this._chao ? Math.max(this._chao(this._pos.x, this._pos.z), p.y) : p.y;
-    s.position.set(this._pos.x, chao + ALTURA + 0.12 * Math.sin(t * 2.1), this._pos.z);
+    const base = preso ? this._y : (this._chao ? Math.max(this._chao(this._pos.x, this._pos.z), p.y) : p.y) + ALTURA;
+    s.position.set(this._pos.x, base + 0.12 * Math.sin(t * 2.1), this._pos.z);
     s.scale.setScalar(1.3 * (0.35 + 0.65 * this._k) * (1 + 0.07 * Math.sin(t * 9.3) + 0.04 * Math.sin(t * 15.1)));
     s.material.opacity = this._k;
   }

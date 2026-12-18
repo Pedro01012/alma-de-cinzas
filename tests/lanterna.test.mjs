@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { pontoDaLanterna, Lanterna } from '../src/logica/lanterna.js';
@@ -155,4 +155,77 @@ test('dispose tira o brilho da cena', () => {
   assert.ok(scene.children.includes(lanterna.sprite));
   lanterna.dispose();
   assert.ok(!scene.children.includes(lanterna.sprite));
+});
+
+// ---------------------------------------------------------------- a chama numa cena (fixar)
+
+// um ponto vivo falso: `onde(saida)` põe o ponto em `saida` e devolve se há ponto
+const pontoFixo = (x, y, z) => { const p = { x, y, z, ha: true }; p.onde = (s) => { if (!p.ha) return false; s.x = p.x; s.y = p.y; s.z = p.z; return true; }; return p; };
+
+test('fixar: acesa, a chama aparece exatamente no ponto da cena (sem alvo nem objetivo) e some quando a cena a solta', () => {
+  const { lanterna, andar } = montar();
+  lanterna.acender(true);
+  lanterna.fixar(pontoFixo(3, 1.2, -2).onde);
+  andar(null, 1);
+  const p = lanterna.sprite.position;
+  assert.equal(lanterna.sprite.visible, true);
+  assert.ok(perto(p.x, 3) && perto(p.z, -2), `(${p.x}, ${p.z})`);
+  assert.ok(perto(p.y, 1.2, 0.15), `altura ${p.y}`);                       // o balanço da chama é de 12 cm
+  lanterna.fixar(null);
+  andar(null, 2);
+  assert.equal(lanterna.sprite.visible, false, 'solta, sem alvo, a chama se apaga sozinha');
+});
+
+test('fixar: a primeira aparição nasce no ponto (não voa até lá) e depois a chama o acompanha quando ele anda', () => {
+  const { lanterna, andar } = montar();
+  const ponto = pontoFixo(10, 1.5, 10);
+  lanterna.acender(true);
+  lanterna.fixar(ponto.onde);
+  andar(null, 1 / 60);
+  assert.ok(perto(lanterna.sprite.position.x, 10) && perto(lanterna.sprite.position.z, 10), 'nasceu no ponto');
+  ponto.x = -4; ponto.y = 2.4; ponto.z = 6;
+  andar(null, 2);
+  const p = lanterna.sprite.position;
+  assert.ok(perto(p.x, -4, 0.05) && perto(p.z, 6, 0.05) && perto(p.y, 2.4, 0.15), `(${p.x}, ${p.y}, ${p.z})`);
+});
+
+test('fixar: apagada, a Lanterna não mostra a chama nem consulta o ponto; ponto que some (false) esconde a chama', () => {
+  const { lanterna, andar } = montar();
+  let consultas = 0;
+  const ponto = pontoFixo(1, 1, 1);
+  lanterna.fixar((s) => { consultas++; return ponto.onde(s); });
+  andar(null, 0.5);
+  assert.equal(lanterna.sprite.visible, false);
+  assert.equal(consultas, 0, 'apagada: nem consulta');
+  lanterna.acender(true);
+  andar(null, 0.5);
+  assert.equal(lanterna.sprite.visible, true);
+  ponto.ha = false;
+  andar(null, 2);
+  assert.equal(lanterna.sprite.visible, false);
+});
+
+test('fixar: o ponto da cena vale mais que o alvo do objetivo, e ao soltar a chama volta a guiar para o alvo', () => {
+  const { lanterna, andar } = montar();
+  lanterna.acender(true);
+  lanterna.fixar(pontoFixo(0, 1.4, -1).onde);
+  andar({ x: 30, z: 0 }, 1);
+  assert.ok(perto(lanterna.sprite.position.x, 0, 0.05), 'em cena: no ponto, não 5 m adiante');
+  lanterna.fixar(null);
+  andar({ x: 30, z: 0 }, 2);
+  assert.ok(perto(lanterna.sprite.position.x, 5, 0.05), 'solta: 5 m adiante, na direção do alvo');
+});
+
+test('fixar: recusa o que não é função nem null; ponto que lança é registrado uma vez e não derruba o quadro', () => {
+  const { lanterna, andar } = montar();
+  assert.throws(() => lanterna.fixar('aqui'), TypeError);
+  assert.throws(() => lanterna.fixar({ x: 1 }), TypeError);
+  lanterna.acender(true);
+  const m = mock.method(console, 'error', () => {});
+  try {
+    lanterna.fixar(() => { throw new Error('ponto quebrado'); });
+    andar(null, 1);
+    assert.equal(lanterna.sprite.visible, false);
+    assert.equal(m.mock.callCount(), 1, 'um aviso, não um por quadro');
+  } finally { m.mock.restore(); }
 });
