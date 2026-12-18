@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Reflexo da ponte sem manchas pretas
+
+- Na câmera baixa, 39 componentes inválidos no alvo HDR em 960 × 540 contaminavam o quadro inteiro depois do bloom. Reproduzi mesmo com a fauna oculta.
+- Protegi a normal das fachadas e a leitura do espelho em src/water.js, preservando os parâmetros de qualidade. Mantenha as verificações ao mesclar a água.
+- Nos dois enquadramentos o alvo passou a ter zero componentes inválidos na cena, na oclusão e no bloom. Build e inspeção das capturas passaram.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Hilda, Tobias e civis ligados ao seu carregador
 
 - IDs hilda, tobias, aldeao e aldea no catálogo. Os quatro leem olhar, andar, correr, falar e cabecaBaixa. Hilda aceita forjar. Tobias traz ervas. A fita azul continua com a lógica da história.

@@ -41,7 +41,7 @@ void main(){
     // Atenua ondulações menores que um pixel para estabilizar o reflexo distante.
     float ondulacao = mix(.28,.04,smoothstep(.028,.42,length(fwidth(p))));
     vec3 N = normalize(vec3(-(hx-h0)*ondulacao/e,1.,-(hz-h0)*ondulacao/e));
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0) * 0.92 + 0.04;
+    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0) * 0.92 + 0.04;
     vec3 R = reflect(-V, N);
     vec3 sky = mix(uHorizon, uTop, clamp(R.y * 1.6, 0.0, 1.0));
     float var = vn(p * 0.02) ;
@@ -55,6 +55,8 @@ void main(){
       float f=smoothstep(0.,.066,min(borda.x,borda.y));
       float alcance=1.-smoothstep(92.,180.,length(cameraPosition-vWP));
       vec3 reflexo=texture2D(tDiffuse,clamp(uv+desvio*f,.002,.998)).rgb;
+      // Um texel inválido do espelho contaminaria a pirâmide inteira de bloom.
+      if(any(isnan(reflexo)) || any(isinf(reflexo)))reflexo=col;
       col=mix(col,reflexo*vec3(.93,.99,1.),(.22+.65*fres)*f*uReflexo*alcance);
     #endif
     float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 180.0);

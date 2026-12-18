@@ -112,6 +112,15 @@ export function acabamento(shader,ativo=false) {
         }
         diffuseColor.rgb *= mix(1.,tom,perto);
       }`)
+    // Em uma face quase de perfil a derivada de posição pode se anular
+    // na câmera refletida. Evite propagar uma normal indefinida para o brilho.
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      if(any(isnan(normal)) || any(isinf(normal)))normal=vec3(0.,0.,1.);
+      nonPerturbedNormal=normal;`)
+    .replace('#include <opaque_fragment>', `
+      if(any(isnan(outgoingLight)) || any(isinf(outgoingLight)))
+        outgoingLight=diffuseColor.rgb*.52;
+      #include <opaque_fragment>`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       // Gradiente na própria superfície para argamassa, veios e telhas.
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
