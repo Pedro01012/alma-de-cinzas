@@ -7,6 +7,11 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  moradores:{cam:[-79.1,713.9,1.4,-79,706,.93],fov:34,sol:2.33,paisagem:true,
+    elenco:[['aldea',-80.8,708.75,.54,'falar',.6],['tobias',-79.64,709.22,.27,'parado',1],['hilda',-78.55,708.83,-.32,'parado',.6],['aldeao',-77.1,708.34,-.54,'parado',.45]]},
+  hilda:{cam:[-80.1,712.89,1.26,-79.16,708.15,.93],fov:33,sol:2.39,
+    elenco:[['hilda',-79,708.95,.08,'falar',.3]]},
+  ervas:{cam:[-79,712,.82,-80.15,709,.79],fov:32,sol:2.36,elenco:[['tobias',-80,709,.23,'falar',.3]]},
   ocaso:{cam:[-78.7,716.7,1.15,-82,690,4.15],sol:3.52,fov:51,paisagem:true,heroi:[-77.82,712.48,3.42]},
   calcada:{cam:[-76,707.85,.54,-81,686,3.2],sol:2.67,fov:56,paisagem:true},
   margem:{cam:[-74.2,512.9,1.27,-54,474,3.31],sol:2.48,fov:52,paisagem:true},
@@ -50,7 +55,7 @@ async function fotografar({cam,fov,sol,feeria,heroi,elenco=[],absoluta}){
     for(let i=0;i<80;i++)G.player.sync(1/60);
   }
   for(const [i,[id,x,z,yaw,anim,t]] of elenco.entries()){
-    const ator=window.elenco.find(m=>m.id===id).criar({semente:132+i,variante:i});
+    const ator=__dev.criarModelo(id,{semente:132+i,variante:i});
     const pos=new THREE.Vector3(x,G.world.height(x,z),z);
     const e={pos,vel:new THREE.Vector3(),yaw,hp:1,maxHp:1,alive:true,st:{},pose:{anim,t,dur:1,golpe:'',fase:1,olhar:null}};
     ator.root.position.copy(pos);ator.root.rotation.y=yaw;
@@ -71,7 +76,7 @@ await mkdir('dist/fotos',{recursive:true});
 const pasta=await mkdtemp(resolve('game','.fotos-'));
 const pagina=pasta+'.html';
 try{
-  await build({stdin:{contents:"import './src/main.js';import { MODELOS } from './src/modelos/catalogo.js';window.elenco=MODELOS;",resolveDir:process.cwd()},
+  await build({stdin:{contents:"import './src/main.js';",resolveDir:process.cwd()},
     bundle:true,outfile:pasta+'/jogo.js'});
   const original=await readFile('game/index.html','utf8');
   const limite='<script>const pedir=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>f.name==="frame"?0:pedir(f)</script>';

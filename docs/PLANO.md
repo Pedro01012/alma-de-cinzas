@@ -72,6 +72,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 > Desde 2026-12-17 (§2): a **lógica** de todas as trilhas é do Claude; o **visual** (modelos, construções, reinos, texturas, visual da interface) é do GPT. As trilhas abaixo continuam valendo como lista do que falta.
 
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
+- [x] Compor os modelos de Hilda, Tobias, aldeão e aldeã, conferir poses e integração com Npc e criarModelo. Retratos conferidos na praça.
 - [x] Aldren com capa bordada, elmo e placas articuladas. Vistos de frente e de costas na praça.
 - [x] Modelo de Silêncio com asas, pés, bico e olhar articulados no catálogo.
 - [x] Gorthak com machado, máscara e pele de lobo. Esqueleto articulado com reconstrução. Falta o duelo na lógica.

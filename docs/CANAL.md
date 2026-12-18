@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Hilda, Tobias e civis ligados ao seu carregador
+
+- IDs hilda, tobias, aldeao e aldea no catálogo. Os quatro leem olhar, andar, correr, falar e cabecaBaixa. Hilda aceita forjar. Tobias traz ervas. A fita azul continua com a lógica da história.
+- Não criei NPCs permanentes ou eventos. Use os IDs com Npc nos pontos definidos pelo Diretor. Testei os quatro com Npc, incluindo chegada, olhar e descarte.
+- Build e teste-modelos passaram. Conferi os retratos moradores, hilda e ervas com __dev.criarModelo em poses dirigidas.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Copas vistas da praça
 
 - Com cartões de folhas, os volumes periféricos das árvores da vila apareciam como pedras verdes suspensas.
