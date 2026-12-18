@@ -1,7 +1,9 @@
 // Peças locais com frente em +Z. Cada chunk reúne as peças em até duas malhas,
 // uma opaca e outra para vidros iluminados, brasas e chamas.
 import * as T from 'three';
-import { acabamento, fachadas, cobertura, TABUA, CAL } from './superficies.js';
+import { acabamento, fachadas, cobertura, TABUA, CAL, PISO } from './superficies.js';
+
+import { laje } from './cantaria.js';
 
 const opaco = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.91, flatShading: true });
 opaco.onBeforeCompile = acabamento;
@@ -64,6 +66,7 @@ export class Construcao {
   ponto(x,y,z,cor,forca,raio,noturno=false) {
     if (!this.perto || !this.mundo.ambiente) return;
     const pos=new T.Vector3(x,y,z).applyMatrix4(this.origem);
+    if(noturno)(this.chunk.fontes??=[]).push([pos.x,pos.y,pos.z,2,Math.min(1.25,.35+raio*.09)]);
     this.mundo.ambiente.focos.push({pos,cor:new T.Color(cor),forca,raio,noturno,ch:this.chunk});
   }
   fumaca(x,y,z,escala=1,fagulhas=false) {
@@ -80,7 +83,7 @@ export class Construcao {
     for (let i=0; i<pos.count; i++) {
       if (lote === this.opaco) {
         const px = pos.getX(i)*w, py = pos.getY(i)*h, pz = pos.getZ(i)*d;
-        const topo = normal && Math.abs(normal.getY(i)) > .8;
+        const topo = tipo===PISO || normal && Math.abs(normal.getY(i)) > .8;
         const lado = normal && Math.abs(normal.getX(i)) > .8;
         let u = lado ? pz : px, v = topo ? pz : py;
         if (geo !== cubo && geo.attributes.uv && !topo) {
@@ -96,7 +99,8 @@ export class Construcao {
       }
       const v = this.p.fromBufferAttribute(pos,i).applyMatrix4(m);
       lote.pos.push(v.x,v.y,v.z);
-      lote.cor.push(tinta.r,tinta.g,tinta.b);
+      const f=tipo===PISO ? (i<8?.39:i<16?.74:i<24?1.06:1) : 1;
+      lote.cor.push(tinta.r*f,tinta.g*f,tinta.b*f);
     }
     if (geo.index) {
       const ind = geo.index.array;
@@ -118,7 +122,8 @@ export class Construcao {
   }
   caixa(x,y,z, w,h,d, cor, rz=0, rx=0, ry=0, tipo) {
     this.giro.setFromEuler(this.euler.set(rx, ry, rz, 'YXZ'));
-    this.peca(cubo, x,y,z, w,h,d, cor, tipo);
+    const piso=tipo===PISO&&this.perto;
+    this.peca(piso?laje(x,z):cubo, x,y,z, w,h,d, cor, tipo);
   }
   oitao(x,y,z, w,h,d, cor) {
     this.giro.identity();
@@ -148,7 +153,7 @@ export class Construcao {
       geo.setIndex(dados.idx);
       const solido = dados === this.opaco;
       if (solido) geo.setAttribute('superficie', new T.Float32BufferAttribute(dados.sup,3));
-      const malha = new T.Mesh(geo, solido ? fachadas(this.mundo.pbr,opaco) : aceso);
+      const malha = new T.Mesh(geo, solido ? fachadas(this.mundo.pbr,opaco) : (this.mundo.ambiente?.vidros??aceso));
       malha.name = solido ? 'Construções' : 'Luzes da vila';
       malha.castShadow = solido && this.perto;
       malha.receiveShadow = solido;

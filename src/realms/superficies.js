@@ -36,9 +36,9 @@ export function fachadas(pbr,base) {
           intensidade=1.-smoothstep(.08,.48,pixel);
           vec3 textura=clamp(superficiePBR.cor/media,vec3(.15),vec3(2.55));
           // O reboco já tem manchas escuras. Preserve a cor clara das casas.
-          float contraste=indice==1.?.38:(indice==8.?.59:.92);
+          float contraste=indice==1.?.38:(indice==8.?.24:.92);
           diffuseColor.rgb*=mix(vec3(1.),textura,intensidade*contraste);
-          superficiePBR.n.xy*=indice==1.?.41:.75;
+          superficiePBR.n.xy*=indice==1.?.41:(indice==8.?.28:.75);
         }`);
     };
     mat.needsUpdate=true;

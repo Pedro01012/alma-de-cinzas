@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  ocaso:{cam:[-78.7,716.7,1.15,-82,690,4.15],sol:3.52,fov:51,paisagem:true,heroi:[-77.82,712.48,3.42]},
+  calcada:{cam:[-76,707.85,.54,-81,686,3.2],sol:2.67,fov:56,paisagem:true},
   margem:{cam:[-74.2,512.9,1.27,-54,474,3.31],sol:2.48,fov:52,paisagem:true},
   lirios:{cam:[-68.1,504.4,.69,-59.3,486.1,1.76],sol:2.64,fov:48,absoluta:true},
   aldren:{cam:[-80.75,712.48,1.16,-80,707,1.12],fov:40,sol:2.54,heroi:[-80.33,708.07,.23]},

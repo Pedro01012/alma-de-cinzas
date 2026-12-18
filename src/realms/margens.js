@@ -8,7 +8,7 @@ import { Construcao } from './construcao.js';
 const tau=Math.PI*2, rosa=[0xe34376,0xff94a5,0xffced7], marfim=[0xeaa47d,0xffe5bd,0xfff7e1];
 const pedras=[0x827263,0x615750,0x908988,0xb49b7d,0x73746a];
 
-function petalas(p,x,y,z,r,paleta,camadas=1){
+export function petalas(p,x,y,z,r,paleta,camadas=1){
   for(let k=0;k<camadas;k++){
     const n=camadas===1?5:8-k;
     for(let i=0;i<n;i++){
