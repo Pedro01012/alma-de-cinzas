@@ -73,6 +73,18 @@ export const FALAS = {
   ],
 };
 
+// Os cartões do pacto (palco.cartao 'habilidade'). Não são falas: resumem o que a Morte acabou de dizer (§8.3) e o que o poder faz (src/powers.js).
+export const CARTOES = {
+  marca: {
+    titulo: 'A Marca da Morte',
+    texto: 'Sete runas na mão esquerda; só a primeira está nítida. A cada queda, uma nova é gravada. Na sétima, a Morte cobra o que você carrega.',
+  },
+  passo: {
+    titulo: 'Passo da Morte',
+    texto: 'Tecla C. Atravessa os golpes e reaparece atrás do alvo: o próximo golpe é pelas costas.',
+  },
+};
+
 // §7 — as Memórias de Aveline. Só a primeira entra no prólogo: o cartão mostra o trecho da cena e o primeiro verso da canção.
 // A chave é o id que `ganharMemoria(prog, id)` grava em `prog.memorias`.
 export const MEMORIAS = {

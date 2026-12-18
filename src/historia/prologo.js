@@ -10,21 +10,25 @@
 // `__dev.cena` e o Continuar nunca escrevem por cima do jogo salvo de verdade sem querer. `continuando` (true ao Continuar) hoje só
 // importa para o capítulo da Ponte: Aldren já está no ponto de retorno que o arquivo guardou, e não é tirado de lá.
 //
+// O Limbo (§8.3) nasce da tela preta do fim da Praça: a mesa, a Morte e o corvo esperam, e a 6 m da mesa o pacto começa (gatilho de área, como a Praça).
+// O `fim` do pacto guarda tudo (pacto, Lanterna, Marca, poder) e leva ao Vale, a tela ainda preta, por qualquer caminho: terminado, pulado ou com erro.
+//
 // A Praça nasce de um gatilho de área (src/logica/gatilhos.js): a 30 m do centro a cena começa. Pular a cena, perdê-la por um erro ou
 // fechar o jogo no meio levam ao mesmo lugar: o `fim` da cena sempre passa ao capítulo seguinte, com tudo posto. O duelo (src/historia/duelo.js)
 // sempre termina, e quando termina a cena final da Praça toca e leva ao Limbo.
 //
 // Convenções de lugar: o centro da praça é o marcador `praca`; os pontos de câmera abaixo são relativos a ele (x leste, z SUL, y para cima;
 // o NORTE é −z, de onde Aldren chega pela ponte). O personagem olha para +Z: yaw 0 = para o sul.
+import * as THREE from 'three';
 import { G } from '../state.js';
 import { Npc } from '../logica/npcs.js';
 import { spawn } from '../enemies/index.js';
 import { marcador } from '../logica/lugares.js';
 import { definirRetorno } from '../logica/morte.js';
-import { atmosferaDe } from '../logica/reinos.js';
+import { atmosferaDe, trocarReino } from '../logica/reinos.js';
 import { CAPITULOS_VALIDOS, novoProgresso } from '../logica/progresso.js';
 import { mulberry32 } from '../util.js';
-import { FALAS } from './falas.js';
+import { FALAS, CARTOES } from './falas.js';
 import { Duelo } from './duelo.js';
 
 const PONTE = marcador('ponte'), PRACA = marcador('praca'), ESTACA = marcador('estaca'), CAPELA = marcador('capela'), JANELA = marcador('janelaAveline');
@@ -36,7 +40,7 @@ export const GATILHO_PRACA = 30;     // m do centro da praça: daqui a cena da P
 export const FASE = Object.freeze({ ponte: 2.85, praca: 2.95, vale: 0.3 });
 
 // Poses que os capítulos pedem aos NPCs (`Npc.pose`). O corpo que não souber uma delas fica em pé: o prólogo roda igual, sem o gesto.
-export const POSES = Object.freeze({ cabecaBaixa: 'cabecaBaixa', amarrada: 'amarrada', ler: 'ler' });
+export const POSES = Object.freeze({ cabecaBaixa: 'cabecaBaixa', amarrada: 'amarrada', ler: 'ler', falar: 'falar' });
 
 const YAW_PONTE = Math.atan2(PRACA.x - PONTE.x, PRACA.z - PONTE.z);   // da ponta da ponte, de frente para a praça (para o sul, um pouco a oeste)
 const CHEGADA_PONTE = Object.freeze({ x: PONTE.x, z: PONTE.z, yaw: YAW_PONTE });
@@ -152,7 +156,7 @@ export function progDoCapitulo(id) {
     case 'limbo':
       p.reino = 'limbo';
       p.flags.espadaPartida = true;                                                        // a lâmina já quebrou no duelo
-      p.retorno = { reino: 'limbo', x: 0, z: 40, yaw: Math.PI };                           // diante da mesa, que fica em (0, 0)
+      p.retorno = { reino: 'limbo', ...CHEGADA_LIMBO };                                    // a 40 m da mesa, de frente para ela (a mesa fica em (0, 0))
       break;
     case 'vale':
       depoisDoPacto();
@@ -368,6 +372,176 @@ export const cenaPracaFim = {
   },
 };
 
+// ---------- o Limbo e o pacto (§8.3) ----------
+
+const MESA = marcador('mesa'), MORTE = marcador('morte');
+export const GATILHO_MESA = 6;                                      // m da mesa: daqui o pacto começa (decisão 5 do plano)
+const CHEGADA_LIMBO = Object.freeze({ x: 0, z: 40, yaw: Math.PI });  // a 40 m da mesa, de frente para ela (o Limbo é plano: dá para ver tudo)
+const CHEGADA_VALE = Object.freeze({ x: PRACA.x, z: PRACA.z - 4.5, yaw: 0 });   // acorda na praça, de frente para a estaca queimada
+
+// Onde cada um fica no pacto (mesmo mapa da cena: x leste, z SUL, a mesa em MESA). Aldren para do lado de cá da mesa, de frente para a Morte (norte), e não
+// se senta. A Morte fica no marcador dela durante a conversa; no toque ela dá a volta pela oeste (longe da cadeira) e para ao lado dele, de frente para a mão.
+export const PACTO = Object.freeze({
+  aldren: Object.freeze({ x: MESA.x, z: MESA.z + 1.7, yaw: Math.PI }),
+  morte: Object.freeze({ x: MORTE.x, z: MORTE.z, yaw: MORTE.yaw }),
+  toque: Object.freeze({ x: MESA.x - 0.95, z: MESA.z + 1.5, yaw: Math.PI / 2 }),
+  rota: Object.freeze([Object.freeze({ x: MESA.x - 2.0, z: MESA.z - 1.0 }), Object.freeze({ x: MESA.x - 2.1, z: MESA.z + 1.0 })]),
+});
+
+// Os planos do pacto, em metros a partir da mesa (x leste, y acima do chão, z sul), no formato de PLANOS (`pos` da câmera, `alvo` = o foco). `fases`: onde
+// a Morte está quando o plano vale ('mesa' = no marcador dela; 'toque' = ao lado de Aldren): é com isso que os testes confirmam que ninguém tapa o foco.
+export const PLANOS_PACTO = Object.freeze({
+  aberto: { fases: ['mesa'], pos: [2.2, 1.6, 3.2], alvo: [0, 1.6, -3.5] },                  // a Morte e o corvo ao fundo, a mesa no meio, Aldren no canto do quadro
+  morte: { fases: ['mesa'], pos: [0.9, 1.6, -0.9], alvo: [0, 1.7, -3.5] },                  // a Morte, do lado de Aldren da mesa
+  morteFechado: { fases: ['mesa'], pos: [0.6, 1.75, -1.7], alvo: [0, 1.75, -3.5] },         // o rosto dela, com o corvo no ombro
+  aldren: { fases: ['mesa'], pos: [-0.9, 1.7, -0.2], alvo: [0, 1.65, 1.7] },                // Aldren, visto do lado da Morte
+  aldrenFechado: { fases: ['mesa'], pos: [-0.8, 1.7, 0.3], alvo: [0, 1.65, 1.7] },          // o rosto dele
+  caminhada: { fases: ['mesa', 'toque'], pos: [3.4, 2.0, 3.8], alvo: [-1.0, 1.2, -0.4] },   // de longe: a Morte dá a volta pela mesa
+  mao: { fases: ['toque'], pos: [0.9, 1.5, 0.15], alvo: [-0.3, 1.1, 1.3] },                 // a mão esquerda de Aldren, onde as runas surgem
+  chama: { fases: ['toque'], pos: [1.5, 1.55, -0.4], alvo: [-0.3, 1.2, 1.3] },              // a chama pequena e quente na mão, com o rosto dele (e a Morte) no quadro
+  runas: { fases: ['toque'], pos: [1.7, 2.5, -0.8], alvo: [-0.3, 1.35, 1.3] },              // de cima e de longe o bastante: as sete runas na mão, a chama e o rosto dele
+  corvo: { fases: ['toque'], pos: [-0.4, 1.7, -0.95], alvo: [-0.85, 1.6, 1.3] },            // o corvo deixa o ombro dela e voa para a chama
+  final: { fases: ['toque'], pos: [1.2, 1.6, -1.0], alvo: [-0.1, 1.5, 1.7] },               // Aldren com o corvo e a chama (e a Morte ao lado): "Ele vai com você"
+});
+
+// Que plano vai com cada uma das 18 falas de FALAS.pacto: a Morte e Aldren se alternam, e o toque (entre as falas 14 e 15) tem os planos dele.
+export const PLANO_DA_FALA = Object.freeze([
+  'aberto', 'aldren', 'morte', 'morteFechado', 'aldren', 'morte', 'aldrenFechado', 'morte', 'morteFechado', 'aldren', 'morte', 'aldrenFechado', 'morte', 'aldrenFechado', 'morteFechado',
+  'chama', 'runas', 'final',
+]);
+
+const cameraDaMesa = ({ pos, alvo, dur = 0 }) => {
+  const ao = ([dx, dy, dz]) => { const x = MESA.x + dx, z = MESA.z + dz; return { x, y: alturaEm(x, z) + dy, z }; };
+  const p = ao(pos);
+  return { pos: p, alvo: enquadrar(p, ao(alvo)), dur };
+};
+
+const _v = new THREE.Vector3();
+
+// A mão esquerda de Aldren, um pouco à frente do corpo (a frente é (sin, cos) e a esquerda dele, (cos, −sin): a direita é −X com yaw 0).
+function maoEsquerda(saida) {
+  const p = G.player;
+  if (!p) return false;
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+  saida.x = p.pos.x + s * 0.4 + c * 0.3; saida.z = p.pos.z + c * 0.4 - s * 0.3; saida.y = p.pos.y + 1.1;
+  return true;
+}
+// O ombro esquerdo dele: onde Silêncio pousa.
+function ombroEsquerdo(saida) {
+  const p = G.player;
+  if (!p) return false;
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+  saida.x = p.pos.x + c * 0.28 - s * 0.05; saida.z = p.pos.z - s * 0.28 - c * 0.05; saida.y = p.pos.y + 1.65;
+  return true;
+}
+// O ombro da Morte, no corpo dela (ponto `pouso`).
+function ombroDaMorte(saida) {
+  const morte = npcPorId('morte');
+  const q = morte && morte.corpo && typeof morte.corpo.ponto === 'function' ? morte.corpo.ponto('pouso', _v) : null;
+  if (!q) return false;
+  saida.x = q.x; saida.y = q.y; saida.z = q.z;
+  return true;
+}
+// A chama da Lanterna, onde ela está; sem chama à vista, a mão de Aldren, que a segura.
+function chamaDaLanterna(saida) {
+  const s = G.lanterna && G.lanterna.sprite;
+  if (!s || !s.visible) return maoEsquerda(saida);
+  saida.x = s.position.x; saida.y = s.position.y; saida.z = s.position.z;
+  return true;
+}
+
+// Silêncio, o corvo da Morte, vai com Aldren depois do pacto: no ombro esquerdo dele, de onde olha. Só existe com a Lanterna; uma vez só por reino
+// (a troca de reino descarta os NPCs: quem entra num capítulo depois do pacto o chama de novo). Devolve o NPC, ou null sem Lanterna ou sem Aldren.
+export function garantirSilencio() {
+  const p = G.player;
+  if (!G.prog?.flags?.lanterna || !p) return null;
+  let corvo = npcPorId('silencio');
+  if (!corvo) {
+    corvo = new Npc({ id: 'silencio', modelo: 'silencio', x: p.pos.x, z: p.pos.z, yaw: p.yaw });
+    corvo.olharAuto = false;
+  }
+  corvo.pose('observar');
+  corvo.acompanhar(ombroEsquerdo, { suave: 4 });
+  return corvo;
+}
+
+// O pacto (§8.3), do primeiro corte ao último cartão. Aldren não se senta. No toque a Morte dá a volta pela mesa, as sete runas surgem e a Lanterna acende
+// na mão esquerda dele; o corvo salta do ombro dela para a chama. Os dois cartões (a Marca e o Passo da Morte) vêm depois da última fala, e a tela escurece.
+// O `fim` serve ao fim normal, ao Pular cena e ao erro: guarda tudo e leva ao Vale, com a tela ainda preta.
+export const cenaPacto = {
+  id: 'pacto',
+  async rodar(d) {
+    const morte = npcPorId('morte'), corvo = npcPorId('silencio');
+    G.objetivo?.limpar();
+    d.faixas(true);
+    if (morte) await d.olhar(morte, G.player.pos);                  // o alvo é guardado por referência: ela acompanha Aldren com os olhos
+    let anterior = null;
+    const dizer = async (i) => {
+      const [quem, texto] = FALAS.pacto[i];
+      if (morte) await d.pose(morte, quem === 'Morte' ? POSES.falar : 'parado');
+      if (PLANO_DA_FALA[i] !== anterior) await d.cam(cameraDaMesa(PLANOS_PACTO[PLANO_DA_FALA[i]]));
+      anterior = PLANO_DA_FALA[i];
+      if (i === 0) colocarAldren(PACTO.aldren);                     // o primeiro corte esconde o salto até a mesa
+      await d.fala(quem, texto);
+    };
+    for (let i = 0; i <= 14; i++) await dizer(i);
+
+    // o toque: a Morte vem até Aldren, pela oeste
+    if (morte) {
+      await d.pose(morte, 'parado');
+      await d.cam(cameraDaMesa(PLANOS_PACTO.caminhada));
+      anterior = 'caminhada';
+      for (const q of PACTO.rota) await d.mover(morte, q.x, q.z);
+      await d.mover(morte, PACTO.toque.x, PACTO.toque.z);
+      const mao = { x: 0, y: 0, z: 0 };
+      maoEsquerda(mao);
+      await d.olhar(morte, { x: mao.x, z: mao.z });
+    }
+    await d.cam(cameraDaMesa(PLANOS_PACTO.mao));
+    anterior = 'mao';
+    await d.espera(0.8);
+    som('runas', PACTO.aldren);                                     // as sete runas negras surgem na mão
+    G.lanterna?.fixar(maoEsquerda);                                 // a chama pequena e quente nasce nela
+    G.lanterna?.acender(true);
+    await d.espera(1.6);
+    await dizer(15);
+    await dizer(16);
+
+    // Silêncio salta do ombro dela para a chama e olha o cavaleiro
+    if (corvo) {
+      await d.cam(cameraDaMesa(PLANOS_PACTO.corvo));
+      anterior = 'corvo';
+      corvo.olhar(G.player.pos);
+      corvo.acompanhar(chamaDaLanterna, { suave: 4 });
+      await Promise.race([d.esperaAte(() => corvo.chegou), d.espera(6)]);
+      await d.espera(0.4);
+    }
+    await dizer(17);
+    await d.espera(1);
+    await d.cartao('habilidade', CARTOES.marca);
+    await d.cartao('habilidade', CARTOES.passo);
+    await d.escurecer(1.5);
+  },
+  fim(d) {
+    d.faixas(false);
+    d.escurecer(0);                                                 // a tela fica preta: quem entra no Vale clareia dela
+    const prog = G.prog;
+    if (prog) {
+      const poderNovo = !prog.poderes.includes('sombra');
+      Object.assign(prog.flags, { pacto: true, lanterna: true });
+      prog.marca = 1; prog.mortes = 1;
+      if (poderNovo) prog.poderes = [...prog.poderes, 'sombra'];
+      G.player?.aplicarProgresso?.(prog);                           // o Passo da Morte (tecla C) já vale para o cavaleiro
+      if (poderNovo) G.events?.emit('poder:novo', { id: 'sombra' });
+    }
+    G.lanterna?.fixar(null);
+    G.lanterna?.acender(true);
+    G.objetivo?.limpar();
+    definirRetorno({ reino: 'valdoria', ...CHEGADA_VALE });
+    irParaCapitulo('vale');
+  },
+};
+
 // ---------- os capítulos ----------
 
 function aoChegarNaPraca() {
@@ -434,10 +608,58 @@ function entrarNoDuelo() {
   duelo.terminou.then(() => aoTerminarODuelo(duelo));
 }
 
-// Até a Tarefa 18 trazer o Limbo de verdade: Aldren se levanta da queda e a tela clareia, para o jogo não ficar preso no preto do fim da Praça.
-function entrarNoLimboProvisorio() {
-  G.player?.an?.clearOvr?.();
-  void G.palco?.clarear?.(1.5);
+// §8.3: o Limbo, depois do preto do fim da Praça. A queda acabou: Aldren se levanta, cheio de vida, a 40 m da mesa e de frente para ela, com controle livre.
+// A Morte espera de pé no marcador dela, com o corvo no ombro; ao chegar a 6 m da mesa o pacto começa. A troca de reino não escurece (a tela já está preta)
+// e a tela clareia devagar quando o Limbo está de pé, mesmo que a troca falhe (o erro sobe, mas o jogo não fica preso no preto).
+async function entrarNoLimbo(continuando) {
+  const prog = G.prog;
+  const p = G.player;
+  if (p) {
+    p.an?.clearOvr?.();                                             // a pose de caído sai
+    p.state = 'free'; p.stT = 0; p.m = null;
+    p.recuperar?.();
+  }
+  const volta = continuando && prog.retorno && prog.retorno.reino === 'limbo';   // continuar o jogo: Aldren já está onde o arquivo o deixou
+  const chegada = volta ? prog.retorno : CHEGADA_LIMBO;
+  if (!volta) definirRetorno({ reino: 'limbo', ...CHEGADA_LIMBO });          // antes de qualquer espera: cair daqui em diante recomeça aqui
+  try {
+    if (G.world?.id !== 'limbo') await trocarReino('limbo', chegada, { semFade: true });
+    else if (!volta) colocarAldren(CHEGADA_LIMBO);
+    montarLimbo();
+  } finally {
+    await G.palco?.clarear?.(1.5);
+  }
+}
+
+// A Morte de pé no marcador dela, de frente para Aldren, com Silêncio no ombro; o objetivo e o gatilho do pacto. Pode rodar de novo sem duplicar nada.
+function montarLimbo() {
+  garantirNpc('morte', { modelo: 'morte', ...PACTO.morte }, 'parado');
+  const morte = npcPorId('morte');
+  morte.olharAuto = false;
+  if (G.player) morte.olhar(G.player.pos);
+  garantirNpc('silencio', { modelo: 'silencio', x: PACTO.morte.x, z: PACTO.morte.z, yaw: PACTO.morte.yaw }, 'parado');
+  npcPorId('silencio').acompanhar(ombroDaMorte);                    // pousado no ombro dela, no ar
+  G.objetivo?.definir({ id: 'mesa', texto: 'Aproxime-se da mesa', alvo: { reino: 'limbo', x: MESA.x, z: MESA.z } });
+  G.gatilhos?.registrar({ id: 'pacto', x: MESA.x, z: MESA.z, raio: GATILHO_MESA, usar: aoChegarNaMesa });
+}
+
+function aoChegarNaMesa() {
+  if (G.director?.ativo) return false;                              // outra cena está tocando: o gatilho espera e dispara quando ela acabar
+  void G.director?.tocar(cenaPacto);
+  return undefined;
+}
+
+// §8.4, só a chegada (as cenas de Vale-Claro são da Tarefa 19): Aldren acorda na praça, de manhã cedo e sem chuva, com Silêncio no ombro; a tela clareia.
+// Vindo do pacto o mundo é o do Limbo e a troca não escurece (a tela já está preta); continuando um jogo salvo no Vale, ele já está onde o arquivo o deixou.
+async function entrarNoVale() {
+  try {
+    if (G.world?.id !== 'valdoria') await trocarReino('valdoria', CHEGADA_VALE, { semFade: true });
+    aplicarFase(FASE.vale);
+    G.events?.emit('clima', { tipo: 'limpo' });
+    garantirSilencio();
+  } finally {
+    await G.palco?.clarear?.(1.5);
+  }
 }
 
 // Todo capítulo avisa `capitulo {id}` ao entrar; sem progresso (campo de treino) não há capítulo nenhum.
@@ -456,9 +678,9 @@ export const CAPITULOS = {
   ponte: capitulo('ponte', entrarNaPonte),
   praca: capitulo('praca', entrarNaPraca),
   duelo: capitulo('duelo', entrarNoDuelo),
-  limbo: capitulo('limbo', entrarNoLimboProvisorio),        // Tarefa 18
-  vale: capitulo('vale', () => {}),          // Tarefa 19
-  livre: capitulo('livre', () => {}),        // Tarefa 20
+  limbo: capitulo('limbo', entrarNoLimbo),
+  vale: capitulo('vale', entrarNoVale),      // Tarefa 19 continua daqui: Tobias, Hilda, Anselmo e a primeira Vela
+  livre: capitulo('livre', () => { garantirSilencio(); }),        // Tarefa 20
 };
 
 // Chama o entrar() do capítulo sem nunca lançar (um erro aqui não pode derrubar a troca nem a cena que a pediu); devolve uma promessa que não rejeita.

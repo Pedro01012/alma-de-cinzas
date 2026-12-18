@@ -90,3 +90,19 @@ test('a Memória 1 (A Fita Azul) é a do §7: título, cena e o primeiro verso d
   // e na ordem da canção: as quatro linhas vêm juntas, em sequência, logo no começo dela
   assert.ok(limpo.includes(m.verso.map((l) => `> ${l}`).join('\n')), 'as quatro linhas não seguem a ordem da canção');
 });
+
+test('os cartões do pacto: a Marca (as sete runas do §8.3) e o Passo da Morte (o nome, a tecla e a descrição do poder de verdade)', async () => {
+  const { CARTOES } = await import('../src/historia/falas.js');
+  const { PODERES } = await import('../src/powers.js');
+  assert.deepEqual(Object.keys(CARTOES).sort(), ['marca', 'passo']);
+  for (const [id, c] of Object.entries(CARTOES)) {
+    assert.ok(c.titulo.trim().length > 0 && c.texto.trim().length > 0, `${id}: título e texto`);
+    assert.ok(c.texto.length <= 200, `${id}: o texto tem ${c.texto.length} caracteres`);
+  }
+  assert.match(CARTOES.marca.texto, /sete runas/i, 'a Marca diz quantas runas são');
+  assert.match(CARTOES.marca.texto, /cobra/i, 'e que na sétima a Morte cobra');
+  const sombra = PODERES.sombra;
+  assert.equal(CARTOES.passo.titulo, sombra.nome, 'o nome é o do poder');
+  assert.ok(CARTOES.passo.texto.includes(sombra.desc), 'a descrição é a do poder');
+  assert.ok(CARTOES.passo.texto.includes(sombra.tecla.replace('Key', '')), 'a tecla é a do poder');
+});

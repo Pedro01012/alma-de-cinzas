@@ -8,6 +8,7 @@ import { Objetivo } from '../src/logica/objetivo.js';
 import { CAPITULOS_VALIDOS, REINOS_VALIDOS } from '../src/logica/progresso.js';
 import { validar } from '../src/logica/salvar.js';
 import { marcador } from '../src/logica/lugares.js';
+import { costuras } from '../src/logica/reinos.js';
 import { atmoAt } from '../src/realms/valdoria.js';
 import { FALAS } from '../src/historia/falas.js';
 import { Duelo, DICAS } from '../src/historia/duelo.js';
@@ -28,6 +29,7 @@ const silenciar = () => {
 };
 
 let m;   // o que o teste precisa olhar
+const costurasDeVerdade = { ...costuras };
 // `aberturaVista`: o capítulo da ponte não toca o monólogo da abertura (a maioria dos testes não quer a cena em cima)
 function preparar({ aberturaVista = true } = {}) {
   const base = prepararG({ pacto: false });
@@ -40,7 +42,7 @@ function preparar({ aberturaVista = true } = {}) {
     release() {}, alert() {},
   };
   if (aberturaVista) G.prog.flags.aberturaVista = true;
-  G.world = { id: 'valdoria', def: {}, height: () => 0, preload: (x, z) => reg.push(['preload', x, z]) };
+  G.world = { id: 'valdoria', def: {}, height: () => 0, preload: (x, z) => reg.push(['preload', x, z]), dispose() {} };
   // `atmoAt` devolve sempre o MESMO objeto (reaproveitado): guardamos, na hora da chamada, os números que dizem a hora do dia
   G.light = { apply: (a) => reg.push(['luz', { sunInt: a.sunInt, fogDen: a.fogDen, cloud: a.cloud }]) };
   G.sky = { bakeEnv: () => reg.push(['ceu']) };
@@ -60,6 +62,9 @@ function preparar({ aberturaVista = true } = {}) {
     limpar() { reg.push(['limpar']); },
   };
   G.palco = palco;
+  // O fim da Praça leva ao Limbo (troca de reino de verdade): o mundo de lá é um falso plano, sem WebGL (o Limbo em si é de tests/pacto.test.mjs).
+  costuras.achatar = () => {};
+  costuras.novoMundo = (def) => ({ id: def.id, def, pbr: undefined, height: () => 0, preload: (x, z) => reg.push(['preload', x, z]), dispose() {} });
   let modoAntes = 'play';
   G.director = new Diretor(palco, G.events, {
     entrar() { modoAntes = G.mode; G.mode = 'cutscene'; },
@@ -68,7 +73,7 @@ function preparar({ aberturaVista = true } = {}) {
   m = { ...base, reg, palco, nomes: (...ks) => reg.filter((r) => ks.includes(r[0])) };
 }
 beforeEach(() => preparar());
-afterEach(() => { restaurarFase(); G.director = null; limparG(); });   // a hora do dia é do módulo: cada teste começa sem a história ter mexido nela
+afterEach(() => { restaurarFase(); G.director = null; Object.assign(costuras, costurasDeVerdade); limparG(); });   // a hora do dia é do módulo: cada teste começa sem a história ter mexido nela
 
 // o jogo girando: deixa a cena andar (as esperas do Diretor contam pelo `update`) até o aviso `cena:fim`
 async function ate(fim, passos = 500) {
@@ -696,6 +701,7 @@ async function abrirOFim() {
   G.prog.capitulo = 'duelo';                                          // como o jogo faz ao trocar de capítulo (irParaCapitulo)
   await CAPITULOS.duelo.entrar(false);
   const duelo = G.duelo;
+  m.gorthak = gorthak();                                              // a troca para o Limbo, no fim da cena, descarta os inimigos: os testes olham o Gorthak guardado
   m.reg.length = 0;
   for (const nome of ['som', 'arma:partida', 'capitulo']) G.events.on(nome, (d) => m.reg.push([nome, d.id]));
   return () => { G.events.emit('jogador:piso', {}); duelo.update(1 / 60); };
@@ -767,7 +773,7 @@ test('depois do corte, Aldren cai ao norte da estaca, de frente para ela, e Gort
   assert.ok(salto < m.reg.findIndex((r) => r[0] === 'fala'), 'e ele já está caído quando a primeira fala começa');
   const a = FIM_DO_DUELO.aldren, g = FIM_DO_DUELO.gorthak;
   assert.deepEqual(m.reg[salto].slice(1), [a.x, a.z, a.yaw]);
-  const inimigo = gorthak();
+  const inimigo = m.gorthak;
   assert.deepEqual([inimigo.pos.x, inimigo.pos.z], [g.x, g.z]);
   assert.ok(volta(inimigo.yaw, Math.atan2(a.x - g.x, a.z - g.z)) < 0.05, 'Gorthak olha para Aldren');
   assert.ok(a.z < ESTACA.z && Math.abs(a.x - ESTACA.x) < 0.5, 'Aldren cai ao norte da estaca');
@@ -778,7 +784,7 @@ test('depois do corte, Aldren cai ao norte da estaca, de frente para ela, e Gort
 
 test('Gorthak e o povo ficam quietos na cena final: ele não acorda sozinho e Aveline olha para Aldren caído', async () => {
   await terminarODuelo();
-  const inimigo = gorthak();
+  const inimigo = m.gorthak;
   assert.equal(inimigo.aggro, false);
   assert.equal(inimigo.passivo, true);
   assert.equal(G.chefe, null);
@@ -812,9 +818,10 @@ test('o fim da cena final: a tela fica preta ANTES do capítulo limbo (avisado e
   assert.ok(escuro >= 0 && limbo > escuro, 'escurecer(0) vem antes de passar ao Limbo');
   assert.ok(m.reg.some((r) => r[0] === 'escurecer' && r[1] > 0), 'a cena que acabou escureceu devagar');
   assert.equal(m.reg.filter((r) => r[0] === 'capitulo').length, 1, 'só o Limbo foi avisado depois do duelo');
-  assert.deepEqual(m.saves.at(-1).motivo, 'capitulo');
-  assert.equal(m.saves.at(-1).prog.capitulo, 'limbo');
-  assert.equal(m.saves.at(-1).prog.flags.espadaPartida, true, 'o jogo salvo já leva a lâmina partida');
+  const gravado = m.saves.find((q) => q.motivo === 'capitulo');                       // a troca de reino que vem depois grava de novo (motivo 'reino')
+  assert.ok(gravado, 'gravou ao passar ao Limbo');
+  assert.equal(gravado.prog.capitulo, 'limbo');
+  assert.equal(gravado.prog.flags.espadaPartida, true, 'o jogo salvo já leva a lâmina partida');
   assert.equal(G.mode, 'play');
   assert.equal(G.director.ativo, false);
   assert.equal(m.nomes('camera:fim').length, 1, 'a câmera voltou ao jogador');
@@ -978,15 +985,6 @@ test('cenaPracaFim é uma cena de verdade: id, rodar e fim', () => {
   assert.equal(cenaPracaFim.id, 'praca_fim');
   assert.equal(typeof cenaPracaFim.rodar, 'function');
   assert.equal(typeof cenaPracaFim.fim, 'function');
-});
-
-test('limbo.entrar (provisório até a Tarefa 18): a tela clareia e Aldren se levanta, para o jogo não ficar preso no preto depois do duelo', async () => {
-  const chamadas = [];
-  G.player.an = { clearOvr: () => chamadas.push('clearOvr'), stopMove() {} };
-  G.player.state = 'free';
-  await CAPITULOS.limbo.entrar(false);
-  assert.deepEqual(chamadas, ['clearOvr']);
-  assert.ok(m.nomes('clarear').length >= 1);
 });
 
 // o chão do mundo falso de teste é plano em y = 0
