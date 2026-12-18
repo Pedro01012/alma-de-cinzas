@@ -1,5 +1,5 @@
 // Fotografias do projeto para divulgação. Não injeta modelos nem altera a IA na versão distribuída.
-// Uso: node tools/fotografar.mjs praca veu trono farol bosque rio matilha legiao gorthak
+// Uso: node tools/fotografar.mjs moradores salto revoada ocaso
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  salto:{cam:[-72.12,498.41,.76,-70.88,494.97,.46],fov:27,absoluta:true,sol:2.32,tempo:.575,paisagem:true},
+  revoada:{cam:[-74.62,512.06,8.59,-71.33,507.2,8.23],fov:34,absoluta:true,sol:2.82,tempo:.15,paisagem:true},
+  cardume:{cam:[-73.6,497.2,3.68,-71.8,493,.09],fov:56,absoluta:true,sol:2.38,tempo:1.27,paisagem:true},
   moradores:{cam:[-79.1,713.9,1.4,-79,706,.93],fov:34,sol:2.33,paisagem:true,
     elenco:[['aldea',-80.8,708.75,.54,'falar',.6],['tobias',-79.64,709.22,.27,'parado',1],['hilda',-78.55,708.83,-.32,'parado',.6],['aldeao',-77.1,708.34,-.54,'parado',.45]]},
   hilda:{cam:[-80.1,712.89,1.26,-79.16,708.15,.93],fov:33,sol:2.39,
@@ -35,7 +38,7 @@ const fotos={
 const pedidos=process.argv.slice(2);
 if(!pedidos.length||pedidos.some(n=>!Object.hasOwn(fotos,n)))throw new Error('Escolha entre '+Object.keys(fotos).join(', '));
 
-async function fotografar({cam,fov,sol,feeria,heroi,elenco=[],absoluta}){
+async function fotografar({cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
   const {G,THREE}=window.__dev;
   await G.world.pbr.pronto;
   __dev.start();__dev.freeze();__dev.clear();
@@ -63,9 +66,23 @@ async function fotografar({cam,fov,sol,feeria,heroi,elenco=[],absoluta}){
     for(let k=0;k<36;k++)ator.animar(e,1/60);
   }
   G.world.update(.1,G.camera.position);
+  if(tempo)G.world.ambiente.fauna.atualizar(tempo,G.camera.position,G.world.ambiente.mat.uniforms.noite.value);
   G.light.follow(new THREE.Vector3(cam[0],G.world.height(cam[0],cam[1]),cam[1]));
   G.sky.update(0,G.camera.position);
+  // O WebGL pode aceitar um NaN sem sinalizar erro. Se ele chegar ao bloom,
+  // um único ponto apaga o quadro inteiro. Leia o HDR somente na ferramenta.
+  const bloom=G.bloom,anterior=bloom.render;
+  if(bloom.enabled)bloom.render=function(renderer,escrita,leitura,...args){
+    const {width:w,height:h}=leitura;
+    const amostras=new Uint16Array(w*h*4);
+    renderer.readRenderTargetPixels(leitura,0,0,w,h,amostras);
+    for(let i=0;i<amostras.length;i++){
+      if((amostras[i]&0x7c00)===0x7c00)throw new Error('Pixel HDR inválido antes do brilho em '+((i>>2)%w)+', '+Math.floor(i/(4*w)));
+    }
+    return anterior.call(this,renderer,escrita,leitura,...args);
+  };
   G.composer.render(0);
+  bloom.render=anterior;
   const gl=G.renderer.getContext();
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
   if(gl.getError()!==gl.NO_ERROR||G.grade.uFade.value>.001)throw new Error('Verifique o quadro e a transição.');

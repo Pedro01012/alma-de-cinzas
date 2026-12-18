@@ -1,3 +1,5 @@
+import { G } from '../state.js';
+import { Fauna } from './fauna.js';
 import { margens } from './margens.js';
 import { cultivo, semear } from './campos.js';
 import { dentroDaVila, pedraFria } from './pedra-fria.js';
@@ -241,6 +243,7 @@ export default {
   height, color, flora, zones,
   piso(x,z,h) { return pisoPonte(x,z,pisoCais(x,z,h)); },
   chunkProps(mundo, chunk, grupo, lod) {
+    if(mundo.ambiente && mundo.group)mundo.ambiente.fauna??=new Fauna(mundo.group,height,G.settings.quality);
     valeClaro(mundo, chunk, grupo, lod, centro);
     marcos(mundo, chunk, grupo, lod, PLACES);
     litoral(mundo,chunk,grupo,lod,PLACES.farol);

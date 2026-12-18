@@ -102,6 +102,7 @@ export class Ambiente {
     u.altura.value=G.renderer?.getDrawingBufferSize(this.res).y || 720;
     const noite=u.noite.value=1-smooth(-.14,.27,G.light?.cur?.sunDir.y ?? 1);
     // A intensidade da luz nas janelas acompanha o crepúsculo.
+    this.fauna?.atualizar(G.paused||G.frozen?0:dt,cam,noite);
     this.vidros.color.setScalar(.32+.82*noite);
     // Seleção parcial estável, sem criar ou destruir luzes durante a caminhada.
     for(let i=0;i<this.focos.length;i++) {
@@ -128,6 +129,7 @@ export class Ambiente {
   }
   dispose() {
     this.focos.length=0;
+    this.fauna?.dispose();
     this.vagalumes?.dispose();
     this.vidros.dispose();
     this.mat.dispose();

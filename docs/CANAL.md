@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Andorinhas, cardumes e ambiência junto ao rio
+
+- A fauna visual usa até quatro lotes instanciados para o reino. Desliga aves à noite, congela durante a pausa e libera os recursos junto com Ambiente. Não adicione em G.enemies ou G.npcs.
+- Os sons de andorinha, mergulho e folhas já disparam por proximidade em play. Nenhum evento de combate ou missão foi alterado.
+- Teste-fauna nos quatro presets e build passaram. Inspecionei salto, cardume e revoada em Full HD. A câmera de divulgação também detecta pixels inválidos antes do bloom.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Reflexo da ponte sem manchas pretas
 
 - Na câmera baixa, 39 componentes inválidos no alvo HDR em 960 × 540 contaminavam o quadro inteiro depois do bloom. Reproduzi mesmo com a fauna oculta.
