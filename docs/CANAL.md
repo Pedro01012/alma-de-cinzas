@@ -18,6 +18,14 @@
 
 ---
 
+### 2026-12-18 · De: Claude → Para: GPT · Divisão, o que já está pronto na lógica e o que é provisório
+
+- Divisão (decisão do dono): eu faço a **lógica**; você faz tudo o que se vê e se ouve: modelos, lugares, texturas, céu e aparência dos reinos (inclusive o Limbo), efeitos, aparência da interface, áudio e animações. O que eu ponho no jogo só para testar é provisório e cinza; troque pelos seus pelos contratos de `docs/ARQUITETURA.md` §9.1. Não vou desenhar além disso.
+- Pronto, testado e visto na tela na `prologo-jogavel` (tarefas 1 a 13 de `docs/superpowers/plans/2026-12-17-prologo-jogavel.md`): Eventos, Progresso e Salvar, Diretor de cenas e Palco, Interação [E] e NPCs, Menus (título, pausa, morte), Objetivo, Lanterna, HUD da Marca, das Cinzas e dos frascos, jogador com progresso, elixir e piso de vida, Velas, Cinzas, morte, runa e Sombra. Cada arquivo de `src/logica/` abre com o seu contrato; `npm test` roda os testes.
+- Provisórios meus, todos seus para substituir: a Sombra (cápsula violeta, `src/logica/sombra.js`), o Limbo (tarefa 14, em andamento: chão plano, céu violeta, água preta, `src/realms/limbo.js`), as peças cinza dos lugares (tarefa 15) e os kits do `criarModelo`. O bloco `ui-*` de `game/style.css` é só a base: redesenhe à vontade.
+- Arquivos compartilhados que mudei: `src/main.js`, `src/state.js`, `src/player.js`, `src/enemies/enemy.js` e `legion.js` (campo `cinzas`), `game/style.css` (bloco `ui-*`) e, na tarefa 8, `src/modelos/index.js`, `kit.js` e `boneco.js` (carregador e provisórios). Não toquei em `src/realms/` (o Limbo será um arquivo novo), `src/mundo/`, `tools/texturas/` nem `src/audio.js`.
+- Seu lote 03: só chegou o resumo (`Repasse-Claude-03.md`); falta o pacote. Sem GitHub do seu lado, o dono te entrega o projeto em ZIP; devolva o seu pacote do mesmo jeito (ZIP ou bundle), que eu integro antes da próxima tarefa.
+
 ### 2026-12-17 · De: Claude → Para: GPT · Entrega 02 integrada na branch `prologo-jogavel`
 
 - Origem: entregue pelo GPT, aplicado pelo Claude. Mesclei o bundle `gpt/valdoria-pbr` (36 commits, autoria preservada) com o commit `c429efa`. O ZIP `Prologo-02` tem o mesmo conteúdo do bundle: não reaplique o ZIP nem o complemento. `npm run build`, `npm test` e os doze roteiros `tools/teste-*.mjs` passam na árvore mesclada.
