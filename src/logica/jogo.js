@@ -66,6 +66,7 @@ export function criarJogo(deps) {
     G.npcs.length = 0;
     for (let i = G.enemies.length - 1; i >= 0; i--) { const e = G.enemies[i]; seguro('o dispose de um inimigo', () => e.dispose()); }
     G.enemies.length = 0;                                    // G.enemies é o mesmo array de combat.ents
+    if (G.combat) G.combat.attackers = 0;                    // o inimigo descartado não devolve a ficha de ataque (são só 2): sem isto os próximos nunca atacariam
     const sombra = G.sombra; G.sombra = null;
     if (sombra) seguro('o dispose da Sombra', () => sombra.dispose?.());
     seguro('a interação', () => G.interacao?.limpar());

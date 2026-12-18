@@ -4,8 +4,8 @@ import * as audio from './audio.js';
 import { G, QUALITY } from './state.js';
 import { createRenderer, buildComposer, resize } from './renderer.js';
 import { Sky, Lighting } from './sky.js';
-import { World } from './world.js';
-import valdoria, { atmoAt, PLACES } from './realms/valdoria.js';
+import { atmoAt, PLACES } from './realms/valdoria.js';
+import { REINOS, reinoConhecido, criarMundo, atmosferaDe, garantirReino, mudarReino, trocarReino, tocarMusicaDoReino } from './logica/reinos.js';
 import { Input } from './input.js';
 import { Player, T } from './player.js';
 import { CameraRig, CAM } from './camera.js';
@@ -65,7 +65,7 @@ function boot() {
   G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.15, 6000);
   buildComposer(G.scene, G.camera);
   G.sky = new Sky(G.scene); G.light = new Lighting(G.scene, G.sky);
-  G.world = new World(valdoria);
+  G.world = criarMundo('valdoria');
   G.phase = +(params.get('p') ?? 2.55);
   G.light.apply(atmoAt(G.phase)); G.sky.bakeEnv();
   addEventListener('resize', resize);
@@ -136,7 +136,7 @@ function boot() {
     G.lanterna.acender(temLanterna());                                   // quem já fez o pacto continua com a Lanterna acesa (G apaga); no começo e no treino, apagada
     sincronizarSombra();                                                 // a Sombra do progresso reaparece onde caiu; sem progresso (treino), some
     G.camRig.want = CAM.dist; G.camRig.snap(G.player, G.player.yaw);     // câmera atrás do cavaleiro, olhando para onde ele olha
-    if (travar) { G.input.lock(); audio.music('valdoria'); void audio.initAudio(); }
+    if (travar) { G.input.lock(); tocarMusicaDoReino(); void audio.initAudio(); }               // a música é a do reino em que ele está (continuar no Limbo toca a do Limbo)
   }
   // volta ao título: nada de HUD, pausa nem morte na tela; o mouse fica solto para os menus (o modo vem antes: perder o mouse em `title` não pausa)
   function aoTitulo() {
@@ -150,9 +150,13 @@ function boot() {
   function reporJogador(onde) {
     const p = G.player;
     p.target = null; p.guard = false; p.aiming = false; p.charging = false; p.sprinting = false;
+    // o mundo certo antes de pôr o cavaleiro nele: continuar um jogo cujo retorno é no Limbo, ou um jogo novo / o título vindos do Limbo.
+    // Sem ponto (jogo novo, título, treino) o reino é a Valdoria, no ponto de partida.
+    const ponto = onde && Number.isFinite(onde.x) && Number.isFinite(onde.z) ? onde : null;
+    garantirReino(ponto && reinoConhecido(ponto.reino) ? ponto.reino : 'valdoria', ponto ?? p.spawn);
     p.respawn();                                                          // vida, estamina e Essência cheias, parado, câmera atrás
     if (G.prog) p.aplicarProgresso(G.prog); else p.liberarTudo();         // jogo de verdade: só as armas, poderes e vida do progresso; campo de treino e título: tudo liberado
-    if (onde) { G.world.preload(onde.x, onde.z); p.teleport(onde.x, onde.z, onde.yaw ?? p.yaw); }
+    if (ponto) { G.world.preload(ponto.x, ponto.z); p.teleport(ponto.x, ponto.z, ponto.yaw ?? p.yaw); }
   }
   // grupo da Legião perto do ponto de partida, virado para o sul (PROVISÓRIO, para testar o combate: a colocação real de acampamentos e patrulhas é do mundo — Trilha B)
   function montarCampoDeTreino() {
@@ -224,7 +228,7 @@ function boot() {
     G, THREE, T, CAM,
     cam(x, y, z, tx, ty, tz) { devMode(); cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); },
     ground(x, z, off, tx, tz, toff = 1.5) { devMode(); const y = G.world.height(x, z) + off; cam.position.set(x, y, z); cam.lookAt(tx, G.world.height(tx, tz) + toff, tz); return y; },
-    time(phase) { G.phase = phase; G.light.apply(G.world.def.atmoFixed ?? atmoAt(phase)); G.sky.bakeEnv(); },
+    time(phase) { G.phase = phase; G.light.apply(atmosferaDe(G.world.def, phase)); G.sky.bakeEnv(); },
     prep() { const t0 = performance.now(); G.world.preload(cam.position.x, cam.position.z); return Math.round(performance.now() - t0); },
     info() { return { chunks: G.world.chunks.size, calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles }; },
     // --- jogo ---
@@ -236,7 +240,7 @@ function boot() {
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
     criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena
-    logica: { Npc, Interacao, escolher, atualizarNpcs, registrarVela, acender, Sombra },   // a lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }); registrarVela(marcador); await acender(marcador))
+    logica: { Npc, Interacao, escolher, atualizarNpcs, registrarVela, acender, Sombra, trocarReino, mudarReino, REINOS },   // a lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }); registrarVela(marcador); await acender(marcador))
     freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
     snap,
     // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })

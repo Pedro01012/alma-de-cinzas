@@ -8,6 +8,7 @@
 import { G } from '../state.js';
 import { morrer } from './progresso.js';
 import { sincronizarSombra } from './sombra.js';
+import { mudarReino, reinoConhecido } from './reinos.js';
 
 const TELA_APOS = 0.8;   // s depois da queda: a animação de morte já tocou e a tela aparece
 
@@ -17,6 +18,14 @@ export function sincronizarRenascer() {
   const r = G.prog ? G.prog.retorno : null, p = G.player;
   if (!r || !p || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
   p.spawn = { x: r.x, z: r.z, yaw: Number.isFinite(r.yaw) ? r.yaw : (p.spawn ? p.spawn.yaw : 0) };
+}
+
+// O retorno pode ser em outro reino (caiu no Limbo, a última Vela é da Valdoria): o `respawn()` do Player só o teleporta, no mundo que
+// está carregado. Aqui o mundo certo nasce e Aldren vai para o retorno. Sem retorno, ou no mesmo reino, nada muda.
+function renascerNoReinoDoRetorno() {
+  const r = G.prog ? G.prog.retorno : null;
+  if (!r || !reinoConhecido(r.reino) || !G.world || G.world.id === r.reino) return;
+  try { mudarReino(r.reino, r); } catch (e) { console.error('[morte] não consegui levar o cavaleiro ao reino do retorno:', e); }
 }
 
 // Grava onde Aldren reaparece (ao Continuar e ao renascer): uma Vela, o começo de um capítulo. `ponto`: { x, z, yaw?, reino? }.
@@ -57,6 +66,7 @@ export function iniciarMorte() {
   const aoRenascer = () => {
     pendente = null;
     if (mostrando) { mostrando = false; G.menus.ocultarMorte(); }
+    renascerNoReinoDoRetorno();
   };
 
   eventos.on('jogador:morreu', aoMorrer);

@@ -115,6 +115,14 @@ test('limparMundo esquece pontos de interação, objetivo, Lanterna, chefe, pode
   for (const marca of ['powers.clear', 'arrows.clear', 'palco.limpar', 'palco.clarear']) assert.ok(log.includes(marca), marca);
 });
 
+test('limparMundo devolve as fichas de ataque: sem inimigo vivo ninguém segura ficha (senão os próximos nunca atacariam)', async () => {
+  const { G, jogo } = montar();
+  G.combat = { attackers: 2 };       // o máximo (MAX_ATTACKERS): dois inimigos atacando quando o jogador volta ao título
+  inimigoFalso(G); inimigoFalso(G);
+  await jogo.limparMundo();
+  assert.equal(G.combat.attackers, 0);
+});
+
 test('limparMundo zera G.prog', async () => {
   const { G, jogo } = montar();
   G.prog = novoProgresso();

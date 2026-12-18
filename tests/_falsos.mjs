@@ -10,10 +10,11 @@ import { novoProgresso } from '../src/logica/progresso.js';
 export function jogadorFalso(extra = {}) {
   const j = {
     pos: new THREE.Vector3(0, 0, 0), yaw: 0, state: 'free', aiming: false, charging: false,
-    dead: false, deadT: 0, hp: 40, maxHp: 100,
+    dead: false, deadT: 0, hp: 40, maxHp: 100, target: null,
     spawn: { x: 1, z: 2, yaw: 3 },
     recuperou: 0,
     recuperar() { j.recuperou++; j.hp = j.maxHp; },
+    teleport(x, z, yaw = j.yaw) { j.pos.set(x, 0, z); j.yaw = yaw; },        // o de verdade também zera a velocidade; aqui só a posição conta
     ...extra,
   };
   return j;
@@ -29,7 +30,7 @@ export function prepararG({ pacto = true, prog } = {}) {
   G.reino = 'valdoria';
   G.prog = prog === undefined ? { ...novoProgresso(), flags: pacto ? { pacto: true } : {} } : prog;
   G.scene = new THREE.Scene();
-  G.world = { height: () => 0 };
+  G.world = { id: 'valdoria', height: () => 0 };
   G.sombra = null;
   G.player = jogadorFalso();
   G.menus = {
@@ -50,8 +51,98 @@ export function limparG() {
   if (G.sombra) { G.sombra.dispose(); G.sombra = null; }
   G.prog = null; G.events = null; G.interacao = null; G.player = null; G.menus = null; G.jogo = null; G.scene = null; G.world = null;
   G.reino = 'valdoria';
+  if (desfazerCosturas) { desfazerCosturas(); desfazerCosturas = null; }
+  G.npcs = []; G.enemies = []; G.combat = null; G.powers = null; G.arrows = null; G.camRig = null; G.palco = null; G.light = null; G.sky = null;
+  G.audio = null; G.chefe = null; G.mode = 'title';
 }
 
 // O Player de verdade avisa assim quando cai e quando renasce.
 export const morrerEm = (x, z) => G.events.emit('jogador:morreu', { x, z });
 export const renascer = () => { G.player.dead = false; G.player.deadT = 0; G.events.emit('jogador:reviveu', {}); };
+
+// ---------- troca de reino (src/logica/reinos.js) ----------
+
+// Um mundo que só registra o que a troca faz com ele. `def` é a definição do reino (id, height); `reg` é o registro, em ordem.
+export function mundoFalso(def, reg) {
+  const m = {
+    id: def.id, def, morto: false, pbr: undefined,
+    height: (x, z) => def.height(x, z),
+    preload(x, z) { reg.push(`preload:${def.id}:${x},${z}`); },
+    dispose() { m.morto = true; reg.push(`dispose:${def.id}`); },
+  };
+  return m;
+}
+
+// O palco: escurecer e clarear devolvem uma promessa. Com `adiar` ela só se resolve quando o teste chama `liberar()`.
+export function palcoFalso(reg, { adiar = false } = {}) {
+  const esperando = [];
+  const fade = (nome, dur) => {
+    reg.push(`palco:${nome}:${dur}`);
+    return adiar ? new Promise((resolver) => esperando.push(resolver)) : Promise.resolve();
+  };
+  return {
+    escurecer: (dur) => fade('escurecer', dur),
+    clarear: (dur) => fade('clarear', dur),
+    liberar() { while (esperando.length) esperando.shift()(); },
+    get esperando() { return esperando.length; },
+  };
+}
+
+let desfazerCosturas = null;
+
+// Põe em G o que a troca de reino toca (mundo, luz, céu, câmera, música, palco, NPCs, inimigos, poderes, flechas, fichas de ataque)
+// e liga `costuras.novoMundo` a mundos falsos. `limparG()` devolve a costura ao que era. O resto vem de `prepararG` (opções iguais).
+//   reg: tudo o que a troca fez, em ordem, como texto ('dispose:valdoria', 'novoMundo:limbo', 'luz', 'ceu', 'preload:limbo:0,40',
+//        'jogador:0,40', 'camera', 'musica:limbo', 'evento:reino', 'salvar:reino', 'palco:escurecer:0.6' ...).
+export function prepararReinos({ costuras, adiar = false, ...opcoes } = {}) {
+  const m = prepararG(opcoes);
+  const reg = [], atmos = [], musicas = [], mundos = [];
+  const temas = new Set(['valdoria', 'limbo']);
+  const quebrar = new Map();         // id do reino -> quantas criações ainda vão falhar
+  const pbrDe = new Map();           // id do reino -> promessa de `world.pbr.pronto` (sem entrada, o mundo não tem PBR, como o Limbo)
+
+  G.mode = 'play'; G.phase = 2.55; G.chefe = null;
+  G.npcs = []; G.enemies = [];
+  G.combat = { attackers: 0 };
+  G.powers = { clear: () => reg.push('poderes:limpos') };
+  G.arrows = { clear: () => reg.push('flechas:limpas') };
+  G.camRig = { lock: null, snap: () => reg.push('camera') };
+  G.light = { apply: (a) => { atmos.push(a); reg.push('luz'); } };
+  G.sky = { bakeEnv: () => reg.push('ceu') };
+  G.audio = { music: (id) => { musicas.push(id); reg.push(`musica:${id}`); return id === null || temas.has(id); } };
+  G.palco = palcoFalso(reg, { adiar });
+  G.world = mundoFalso({ id: 'valdoria', height: () => 0 }, reg);
+  G.player.teleport = ((original) => (x, z, yaw) => { original(x, z, yaw); reg.push(`jogador:${x},${z}`); })(G.player.teleport);
+  G.events.on('reino', () => reg.push('evento:reino'));
+  const salvar = G.jogo.salvarAgora;
+  G.jogo.salvarAgora = async (motivo) => { reg.push(`salvar:${motivo}`); return salvar(motivo); };
+
+  const original = costuras.novoMundo;
+  costuras.novoMundo = (def) => {
+    reg.push(`novoMundo:${def.id}`);
+    const faltam = quebrar.get(def.id) ?? 0;
+    if (faltam > 0) { quebrar.set(def.id, faltam - 1); throw new Error(`sem WebGL para ${def.id}`); }
+    const mundo = mundoFalso(def, reg);
+    if (pbrDe.has(def.id)) mundo.pbr = { pronto: pbrDe.get(def.id) };
+    mundos.push(mundo);
+    return mundo;
+  };
+  desfazerCosturas = () => { costuras.novoMundo = original; };
+
+  return Object.assign(m, {
+    reg, atmos, musicas, mundos, temas, palco: G.palco,
+    // o próximo `vezes` mundos desse reino lançam erro ao nascer
+    falharAoCriar: (id, vezes = 1) => quebrar.set(id, vezes),
+    // os mundos desse reino nascem com `pbr.pronto` = `promessa` (as texturas ainda carregando)
+    pbrCarregando: (id, promessa) => pbrDe.set(id, promessa),
+    // um NPC e um inimigo falsos, já na lista de G; `disposto` diz se a troca os descartou (o NPC de verdade sai de G.npcs sozinho)
+    npc() {
+      const n = { disposto: false, dispose() { n.disposto = true; const i = G.npcs.indexOf(n); if (i >= 0) G.npcs.splice(i, 1); } };
+      G.npcs.push(n); return n;
+    },
+    inimigo() {
+      const e = { disposto: false, dispose() { e.disposto = true; } };
+      G.enemies.push(e); return e;
+    },
+  });
+}
