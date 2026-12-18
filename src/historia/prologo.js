@@ -289,7 +289,7 @@ export const cenaPraca = {
 // Depois da tocha nenhum plano mostra Aveline (o fogo não aparece): o corte vai para o céu, da altura dos olhos de Aldren caído, e a câmera sobe
 // para o oeste até a janela da casa dela.
 export const PLANOS_FIM = Object.freeze([
-  { de: { pos: [1.9, 0.9, -1.3], alvo: [-1.9, 2.3, -3.3] } },                                   // Gorthak, de baixo para cima, em pé ao lado de Aldren: "Era uma boa lâmina."
+  { de: { pos: [2.9, 1.2, 1.4], alvo: [-1.3, 1.9, -3.4] } },                                    // Gorthak inteiro (a cabeça cabe abaixo das faixas), em pé ao lado de Aldren que cai; Aveline em primeiro plano: "Era uma boa lâmina."
   { de: { pos: [1.4, 0.8, -4.0], alvo: [0, 1.3, 0] } },                                         // Aveline inteira, na estaca, vista do chão ao lado de Aldren: "Olhe para mim."
   { de: { pos: [1.2, 1.55, -2.5], alvo: [0, 1.6, 0] } },                                        // Aveline: "Eu não tenho medo do escuro."
   { de: { pos: [0.7, 1.55, -1.6], alvo: [0, 1.62, 0] } },                                       // Aveline, perto: o verso
