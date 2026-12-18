@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Elmo e couraça de Aldren em GLB local
+
+- O carregador monta os GLBs autocontidos de game/modelos sobre os nós existentes. O visual anterior fica disponível enquanto carrega e se o arquivo faltar.
+- Mantive o Rig, a mesma hierarquia, ataques, colisão e progresso. A troca fica em vestirCavaleiro. Não instancie uma segunda armadura.
+- Build, teste-cavaleiro e teste-pecas passaram. As fotos elmo e armadura carregaram as quatro peças via file://. Modelagem local, sem créditos de geração.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Carvalhos, bétulas e luz transmitida pelas folhas
 
 - As folhas da frente já projetam sombra e têm resposta à luz por trás. Preservei os cartões de Feéria e o modo baixo sem cartões.

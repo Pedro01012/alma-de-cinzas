@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  elmo:{cam:[-79.74,709.62,1.674,-80,708,1.63],sol:1.01,fov:35,heroi:[-80,708,-.33]},
+  armadura:{cam:[-78.25,711.8,1.18,-80,708,1.09],sol:1.08,fov:34,heroi:[-80,708,.04]},
   serra:{cam:[-103,521,2.12,109,319,58],sol:2.64,fov:48,paisagem:true,absoluta:true},
   cinzas:{cam:[-76.52,713.2,1.12,-78,709,1.02],sol:3.39,fov:34,paisagem:true,sombra:[-78,709]},
   limbo:{limbo:true,passos:true,cam:[1.2,15.7,1.57,0,0,1.69],heroi:[2.1,10.7,Math.PI],fov:48,paisagem:true},
@@ -119,6 +121,9 @@ async function fotografar({sombra,limbo,passos,carta,cam,fov,sol,feeria,heroi,el
     }
   }
   G.world.update(.1,G.camera.position);
+  const pecas=[];
+  G.scene.traverse(o=>{if(o.userData.pecaPronta)pecas.push(o.userData.pecaPronta);});
+  if((await Promise.all(pecas)).includes(false))throw new Error('Uma das peças GLB não carregou.');
   if(tempo)G.world.ambiente.fauna.atualizar(tempo,G.camera.position,G.world.ambiente.mat.uniforms.noite.value);
   G.light.follow(new THREE.Vector3(cam[0],G.world.height(cam[0],cam[1]),cam[1]));
   G.sky.update(0,G.camera.position);
@@ -139,7 +144,7 @@ async function fotografar({sombra,limbo,passos,carta,cam,fov,sol,feeria,heroi,el
   const gl=G.renderer.getContext();
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
   if(gl.getError()!==gl.NO_ERROR||G.grade.uFade.value>.001)throw new Error('Verifique o quadro e a transição.');
-  return {reino:G.world.id,texturas:G.world.pbr?.nomes.size??0,atores:elenco.length};
+  return {reino:G.world.id,texturas:G.world.pbr?.nomes.size??0,atores:elenco.length,pecas:pecas.length};
 }
 await mkdir('dist/fotos',{recursive:true});
 // O HTML temporário mantém os caminhos de texturas, CSS e fontes relativos a game/.

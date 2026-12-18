@@ -346,6 +346,7 @@ Defesa do jogador: bloqueio (arco do `block` da arma; consome estamina; *parry* 
 A lógica nunca depende da aparência: ela decide **o quê e quando** (posição, estado, tempos dos golpes, vida); o modelo decide **como se vê**. Sem modelo registrado, a lógica mostra um **boneco de teste** (cápsula com a frente marcada e o nome), e o jogo funciona igual.
 
 **Modelo** (o visual de um personagem ou criatura):
+- Peças de vestuário e objetos em GLB devem ser autocontidos em `game/modelos/`. O módulo `src/modelos/peca.js` monta o GLB no nó local e retorna o descarte. O modelo anterior continua visível em caso de falha. Para captura, aguarde `no.userData.pecaPronta`. Os geradores ficam em `tools/arte/`.
 - Um arquivo por modelo, `src/modelos/<id>.js`, com `export default { id, criar(opcoes) }`, registrado em `src/modelos/catalogo.js` (do GPT: um `import` por modelo e o objeto na lista `MODELOS`).
 - `criar({ escala, variante, semente })` devolve um **corpo**: `{ root, animar(e, dt), piscar(r, g, b, t), ponto(nome, out), descartar() }`.
   - `root` (`THREE.Object3D`): origem no chão (entre os pés ou patas), frente para **+Z**, Y para cima, 1 unidade = 1 m. **A lógica** põe na cena e move `root.position` e `root.rotation.y` a cada quadro; o modelo só mexe nos filhos.

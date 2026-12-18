@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Modelar elmo, peitoral e ombreiras no Blender e vestir o Rig com peças GLB locais. Vistos em Vale-Claro.
 - [x] Orientar copas por galho e calcular a luz no verso das folhas. Visto na estrada do portal e na clareira.
 - [x] Dar relevo próprio à casca e bifurcações à Árvore Morta. Vista na clareira ao sol e ao anoitecer.
 - [x] Montanhas além dos limites de Valdoria com perfis por qualidade, dia e neblina de altitude. Conferidas na ponte e na clareira.
