@@ -38,7 +38,7 @@ function lirio(p,rng){
   petalas(p,.02,.057,0,r*.59,rng()<.52?rosa:marfim,3);
 }
 
-function touceira(p,rng,seca){
+export function touceira(p,rng,seca){
   const altura=.52+rng()*.57;
   for(let i=0;i<18;i++){
     const a=i*2.4,u=Math.cos(a),v=Math.sin(a),d=rng()*.49;

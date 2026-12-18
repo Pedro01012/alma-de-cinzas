@@ -1,4 +1,5 @@
 import { G } from '../state.js';
+import { clareira, TRILHA } from './arvore-morta.js';
 import { Fauna } from './fauna.js';
 import { margens } from './margens.js';
 import { cultivo, semear } from './campos.js';
@@ -60,7 +61,11 @@ function fordMask(x, z) {
   for (let i = 0; i < FORDS.length; i++) { const d = Math.hypot(x - FORDS[i][0], z - FORDS[i][1]); m = Math.max(m, 1 - smooth(9, 24, d)); }
   return m;
 }
-function roadD(x, z) { let d = 1e9; for (let i = 0; i < ROADS.length; i++) { const v = distPoly(x, z, ROADS[i]); if (v < d) d = v; } return d; }
+function roadD(x, z) {
+  let d = x> -340 && x<50 && z> -290 && z< -60 ? distPoly(x,z,TRILHA)*1.65 : 1e9;
+  for (let i = 0; i < ROADS.length; i++) d = Math.min(d,distPoly(x,z,ROADS[i]));
+  return d;
+}
 export { roadD, riverD };
 
 const LAND = []; // regiões planas (marcos): {x,z,r,pad,y?}
@@ -73,7 +78,9 @@ addFlat(PLACES.pedraFria.x, PLACES.pedraFria.z,68,28);
 addFlat(centro.x+13, centro.z-57, 6, 9);
 addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
 addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
-const areaConstruida = (x,z) => cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
+addFlat(PLACES.arvore.x, PLACES.arvore.z, 15, 12);
+const areaConstruida = (x,z) => (x-PLACES.arvore.x)**2+(z-PLACES.arvore.z)**2<16**2 ||
+  cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
   (x+400)**2+(z-1000)**2 < 21**2 ||
   (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
   (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
@@ -170,6 +177,12 @@ export function color(x, z, h, ny, out, size) {
     const peso=1-smooth(36,58,Math.hypot(x-480,z-420));
     out.lerp(_t.copy(cRockLo).lerp(cRoadDk,n2),.45+.52*peso);
   }
+  const dx=x-PLACES.arvore.x, dz=z-PLACES.arvore.z;
+  if(dx*dx+dz*dz<20*20){
+    const sombra=1-smooth(2.6,7.5,Math.hypot(dx-2,dz+6)+n2*1.9);
+    const horta=1-smooth(1.6,4,Math.hypot(Math.abs(dx-1.05)-7.95,dz-2.14+dx*.185));
+    out.lerp(cMud,Math.max(sombra*.9,horta*.82));
+  }
   const prac = Math.hypot(x-centro.x,z-centro.z);
   if ((x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52) {
     const dist = Math.hypot(x-PLACES.fortaleza.x, z-PLACES.fortaleza.z);
@@ -244,6 +257,7 @@ export default {
   piso(x,z,h) { return pisoPonte(x,z,pisoCais(x,z,h)); },
   chunkProps(mundo, chunk, grupo, lod) {
     if(mundo.ambiente && mundo.group)mundo.ambiente.fauna??=new Fauna(mundo.group,height,G.settings.quality);
+    clareira(mundo,chunk,grupo,lod,PLACES.arvore);
     valeClaro(mundo, chunk, grupo, lod, centro);
     marcos(mundo, chunk, grupo, lod, PLACES);
     litoral(mundo,chunk,grupo,lod,PLACES.farol);

@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · A trilha da Árvore Morta
+
+- A trilha começa em (10, −100) e termina no alvo original (−300, −250). Use PLACES.arvore para Bartolomeu. Mantive os 3 m centrais sem colisores.
+- Já há árvore, abrigo, luzes, fumaça e horta. A conversa e a concessão da Chama da Vela continuam com você.
+- Build e teste-clareira passaram. Vi a aproximação, a fachada e o crepúsculo no jogo local.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Entrega 03 para prologo-jogavel
 
 - Use Valdoria-03.bundle sobre prologo-jogavel (base 6b39d15). A entrega 02 já entrou. A parcial 05bf1c8 faz parte do pacote. As alternativas em ZIP estão em docs/Repasse-Claude-03.md.

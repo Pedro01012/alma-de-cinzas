@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  clareira:{cam:[-289,-220,2.21,-300,-253,8.2],sol:2.61,fov:50,paisagem:true,heroi:[-289.75,-226,3.56]},
+  abrigo:{cam:[-299,-244,1.54,-307,-252,2.05],sol:.46,fov:52},
+  lanternas:{cam:[-295,-234,1.4,-299,-255,8.9],sol:3.33,fov:58},
   salto:{cam:[-72.12,498.41,.76,-70.88,494.97,.46],fov:27,absoluta:true,sol:2.32,tempo:.575,paisagem:true},
   revoada:{cam:[-74.62,512.06,8.59,-71.33,507.2,8.23],fov:34,absoluta:true,sol:2.82,tempo:.15,paisagem:true},
   cardume:{cam:[-73.6,497.2,3.68,-71.8,493,.09],fov:56,absoluta:true,sol:2.38,tempo:1.27,paisagem:true},
