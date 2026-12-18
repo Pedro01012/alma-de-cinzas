@@ -57,6 +57,32 @@ function makeTerrainMaterial() {
   return mat;
 }
 
+// Aproxima a sombra de contato de troncos, pedras e paredes na cor da malha.
+// Uma passagem só na geração. Os vértices de borda continuam iguais nos dois setores.
+function sombrearBases(ch){
+  if(ch.size>MIN_SIZE || !ch.colliders.length)return;
+  const passo=ch.size/N, cores=ch.mesh.geometry.attributes.color;
+  const sombra=new Float32Array((N+1)**2);
+  for(const c of ch.colliders){
+    const cx=(c.x-ch.x0)/passo,cz=(c.z-ch.z0)/passo;
+    const raio=(c.r??Math.hypot(c.hw,c.hd))+2.7;
+    const sn=Math.sin(c.rot||0),cs=Math.cos(c.rot||0);
+    for(let j=Math.max(1,Math.ceil(cz-raio/passo));j<=Math.min(N-1,cz+raio/passo);j++)
+      for(let i=Math.max(1,Math.ceil(cx-raio/passo));i<=Math.min(N-1,cx+raio/passo);i++){
+        const x=(i-cx)*passo,z=(j-cz)*passo;
+        const d=c.r!==undefined?Math.hypot(x,z)-c.r:
+          Math.hypot(Math.max(0,Math.abs(x*cs+z*sn)-c.hw),Math.max(0,Math.abs(z*cs-x*sn)-c.hd));
+        const k=j*(N+1)+i;
+        sombra[k]=Math.max(sombra[k],(1-smooth(0,2.7,d))*(c.low?.21:.39));
+      }
+  }
+  for(let k=0;k<sombra.length;k++){
+    if(sombra[k]===0)continue;
+    const l=1-sombra[k];
+    cores.setXYZ(k,cores.getX(k)*l,cores.getY(k)*l,cores.getZ(k)*(1-.8*sombra[k]));
+  }
+}
+
 class Chunk {
   constructor(key, x0, z0, size) { this.key = key; this.x0 = x0; this.z0 = z0; this.size = size; this.mesh = null; this.flora = null; this.built = false; this.obsolete = false; this.colliders = []; }
 }
@@ -259,6 +285,7 @@ export class World {
       if (!this.chunks.has(ch.key) || ch.obsolete) { if (this.chunks.has(ch.key) && ch.obsolete && !ch.built) this.chunks.delete(ch.key); continue; }
       this.buildChunkMesh(ch);
       this.flora.populate(ch);
+      if(this.id==='valdoria')sombrearBases(ch);
     }
     // remove chunks obsoletos cuja área já está coberta
     for (const ch of [...this.chunks.values()]) {
