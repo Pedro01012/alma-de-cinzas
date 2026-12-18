@@ -15,13 +15,13 @@ try {
       cb(t);
     });
   });
-  await pagina.goto(new URL('../game/index.html',import.meta.url).href);
+  await pagina.goto(new URL('../game/index.html',import.meta.url).href,{waitUntil:'domcontentloaded',timeout:90000});
   await pagina.waitForFunction(()=>window.__ready);
   const tecla=k=>pagina.keyboard.press(k);
   const mapa=pagina.locator('#mapa');
   await tecla('m');
   assert(await mapa.isHidden());
-  await pagina.mouse.click(120,90);
+  await pagina.getByRole('menuitem',{name:'Campo de treino'}).click();
   await pagina.waitForFunction(()=>__dev.G.mode==='play'&&__dev.input.locked);
   await tecla('m');
   await mapa.waitFor({state:'visible'});

@@ -95,6 +95,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Conferir a integração da entrega 02 com o Campo de treino e adaptar quatro testes offline à branch prologo-jogavel.
 - [x] Margens dos rios com taboas, flores, nenúfares, seixos e musgo. Capturas junto à ponte conferidas.
 - [x] Repasse acumulado com módulos prontos, pontos de interação testados e limites da integração em docs/Repasse-Claude-02.md.
 - [x] Montagem e descarte de estaca e mesa via LUGARES, duas cadeiras, Lanterna com chama e apoio para Silêncio.

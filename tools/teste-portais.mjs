@@ -14,7 +14,8 @@ try {
     const pedir=window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame=cb=>cb.name==='frame'?0:pedir(cb);
   });
-  await pagina.goto(new URL('../game/index.html?start=1',import.meta.url).href);
+  await pagina.goto(new URL('../game/index.html?start=1',import.meta.url).href,{waitUntil:'domcontentloaded',timeout:90000});
+  await pagina.waitForFunction(()=>window.__ready,null,{timeout:90000});
   const resultado=await pagina.evaluate(async()=>{
     const {G,run}=__dev, jogador=G.player;
     function conferir(ok,etapa){if(!ok)throw new Error(etapa);}

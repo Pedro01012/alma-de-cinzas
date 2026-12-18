@@ -18,7 +18,8 @@ try {
     const pedir=window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame=cb=>cb.name==='frame'?0:pedir(cb);
   });
-  await pagina.goto(new URL('../game/index.html?dev=1',import.meta.url).href);
+  await pagina.goto(new URL('../game/index.html?dev=1',import.meta.url).href,{waitUntil:'domcontentloaded',timeout:90000});
+  await pagina.waitForFunction(()=>window.__ready,null,{timeout:90000});
   const res=await pagina.evaluate(async()=>{
     const {G}=__dev, mundo=G.world, pbr=mundo.pbr;
     await pbr.pronto;
