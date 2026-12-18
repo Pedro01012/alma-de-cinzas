@@ -1,3 +1,4 @@
+import { samambaia, cogumelos, serrapilheira } from './realms/sub-bosque.js';
 import { Folhagem } from './folhagem.js';
 // Vegetação e rochas: geometrias procedurais com cor por vértice, instanciadas por chunk, com 3 níveis de detalhe.
 import * as THREE from 'three';
@@ -158,6 +159,8 @@ function folhagemCaduca(ch,m,birch,lod,variante){
 }
 
 const BUILD = {
+  samambaia,
+  cogumelos(){return cogumelos(new Builder(),M4);},
   flores() {
     const b = new Builder(), rng = mulberry32(236);
     const talo = cyl(.014,.025,1,3), flor = blobGeo(1,23,.27,0,.74);
@@ -437,6 +440,8 @@ export class Flora {
         if (hash2(ix, iz, seed + si * 131 + 7) > keep) continue;
         const px = (ix + 0.1 + hash2(ix, iz, seed + si * 17 + 1) * 0.8) * cell, pz = (iz + 0.1 + hash2(ix, iz, seed + si * 17 + 2) * 0.8) * cell;
         if (px < x0 || px >= x1 || pz < z0 || pz >= z1) continue;
+        // Descarta células fora da mata antes das cinco consultas de relevo.
+        if(s.regiao && !s.regiao(px,pz))continue;
         const h = world.height(px, pz);
         const e = 1.2, ny = 1 / Math.hypot((world.height(px + e, pz) - world.height(px - e, pz)) / (2 * e), 1, (world.height(px, pz + e) - world.height(px, pz - e)) / (2 * e));
         const wgt = s.w(px, pz, h, ny);
@@ -444,6 +449,11 @@ export class Flora {
         items.push([px, h, pz, ix, iz]);
       }
       if (!items.length) return;
+      if(s.sp==='serrapilheira'){
+        const malha=serrapilheira(ch,items);
+        if(malha)group.add(malha);
+        return;
+      }
       // Três planos cruzados no lugar de uma malha por pétala.
       if(s.sp==='flores' && this.folhas?.flores) {
         const flores=new THREE.InstancedMesh(this.folhas.relva,this.folhas.flores,items.length);

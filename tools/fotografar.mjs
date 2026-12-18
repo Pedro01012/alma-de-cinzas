@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  fungos:{cam:[-743.97,198.55,.48,-745.93,197.36,.36],sol:2.03,fov:44,paisagem:true},
+  folhedo:{cam:[-732.55,189.63,.78,-736.15,186.25,.55],sol:.92,fov:56,paisagem:true},
   mata:{cam:[-700,210,1.11,-732,195,3.35],sol:.38,fov:61,paisagem:true,heroi:[-705,207.4,4.28]},
   mataBaixo:{cam:[-741,194,.94,-747,190,3.39],sol:2.62,fov:62,paisagem:true,qualidade:'baixo'},
   carvalhos:{cam:[-741,194,.94,-747,190,3.39],sol:2.62,fov:62,paisagem:true},

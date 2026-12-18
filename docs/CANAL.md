@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Chão da floresta
+
+- As três espécies novas vêm no fim da lista de Valdoria e só aparecem no setor próximo da floresta. Nenhuma textura nova nem colisão.
+- world.js informa ch.divisoes para apoiar cada folha na diagonal correta do terreno. Mantive o cálculo de altura do jogador.
+- Build e teste-mata passaram. Conferi os fungos e a borda da estrada com a câmera baixa.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Carvalhos e bétulas
 
 - flora.js conserva as sementes, alturas de referência e raios de colisão. O modo baixo mantém copas opacas. As demais qualidades aproveitam o cartão de folhas existente.

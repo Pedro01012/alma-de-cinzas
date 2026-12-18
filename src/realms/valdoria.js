@@ -197,6 +197,8 @@ export function color(x, z, h, ny, out, size) {
 
 // ---------- flora ----------
 const noRoad = (x, z) => !areaConstruida(x,z) && roadD(x, z) > 7;
+const naMata=(x,z)=>x< -210 && x> -1080 && z> -212 && z<626 &&
+  zones(x,z).forest>.38 && !areaConstruida(x,z);
 const dry = (h) => h > 0.5;
 export const flora = {
   seed: 11, semear,
@@ -217,6 +219,12 @@ export const flora = {
       if(d<3.75 || f.swamp>.32 || f.burnt>.3 || f.coast>.31) return 0;
       return (d<7?.74:.31)*smooth(-.23,.3,noise2(x*.042,z*.042));
     } },
+    {sp:'samambaia',cell:5.15,maxLod:0,shadow:false,regiao:naMata,scale:[.64,1.38],
+      w:(x,z,h,ny)=>h>.59 && ny>.91 && roadD(x,z)>4.8?.39:0},
+    {sp:'cogumelos',cell:7,maxLod:0,regiao:naMata,scale:[.65,1.16],
+      w:(x,z,h,ny)=>h>.65 && ny>.973 && roadD(x,z)>4.6?.39:0},
+    {sp:'serrapilheira',cell:2.87,maxLod:0,shadow:false,regiao:(x,z)=>naMata(x,z) && roadD(x,z)<6,
+      w:(x,z,h,ny)=>h>.29 && ny>.982?.67:0},
   ],
   grass: {
     count: 1800, lo: C('#7aa63a'), hi: C('#d4e46e'),

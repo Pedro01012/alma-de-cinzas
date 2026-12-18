@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Samambaias e cogumelos instanciados, folhas secas assentadas nos triângulos do solo. Capturas de perto e teste em declive.
 - [x] Raízes, ramificações e grupos de folhas orientados por árvore. Testei três distâncias e vi os modos alto e baixo.
 - [x] Clareira do Eremita, abrigo, hortas, lampiões e trilha pela estrada da fortaleza. Vistos de dia e ao anoitecer.
 - [x] Preparar o repasse da entrega 03 com as diferenças da branch do prólogo, fotos, efeitos e o que a lógica pode reaproveitar.
