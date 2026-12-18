@@ -10,4 +10,5 @@ import hilda from './hilda.js';
 import tobias from './tobias.js';
 import aldeao from './aldeao.js';
 import aldea from './aldea.js';
-export const MODELOS=[lobo,arqueiro,bruto,capitao,esqueleto,gorthak,silencio,hilda,tobias,aldeao,aldea];
+import morte from './morte.js';
+export const MODELOS=[morte,lobo,arqueiro,bruto,capitao,esqueleto,gorthak,silencio,hilda,tobias,aldeao,aldea];

@@ -15,7 +15,7 @@ const peles=[[0xb96643,0xffc894],[0x793d2c,0xd18153],[0x8b492e,0xe79869],[0x5528
 const cabelos=[[0x27191c,0x613721],[0x5c2416,0xb7572c],[0x36211e,0x72432e],[0x8e6843,0xddae6b]];
 const queda=deathAnim(),dor=staggerAnim(),inteiro=[...JOINTS,...SCALARS],repouso=makePose();
 
-function rosto(b,c,olhos,pele,cabelo,crianca,barba,coque,ferreira){
+export function rosto(b,c,olhos,pele,cabelo,crianca,barba,coque,ferreira){
   const [s,l]=pele,[fio,mecha]=cabelo;
   const castanho=0x331c1b;
   b.oval(c,0,.155,-.003,.146,.172,.14,s,l,0,0,0,3);

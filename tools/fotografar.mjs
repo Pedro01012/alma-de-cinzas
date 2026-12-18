@@ -8,8 +8,8 @@ import { spawnSync } from 'node:child_process';
 
 const fotos={
   limbo:{limbo:true,passos:true,cam:[1.2,15.7,1.57,0,0,1.69],heroi:[2.1,10.7,Math.PI],fov:48,paisagem:true},
-  pacto:{limbo:true,cam:[-2.95,4.7,1.32,0,-.8,1.11],fov:38,paisagem:true,elenco:[['morte',0,-3.5,0,'parado',.4]]},
-  ampulheta:{limbo:true,cam:[-.41,-.31,1.73,0,-3.5,1.44],fov:41,elenco:[['morte',0,-3.5,0,'falar',.3]]},
+  pacto:{limbo:true,cam:[-1.66,4.15,1.59,0,-.8,1.07],fov:40,paisagem:true,elenco:[['morte',0,-3.5,0,'parado',.4]]},
+  ampulheta:{limbo:true,cam:[-1.07,-.17,1.78,0,-3.5,1.52],fov:35,elenco:[['morte',0,-3.5,0,'falar',.3]]},
   mapa:{carta:[-48,70,.501],paisagem:true},
   vila:{carta:[-80,665,10.8],paisagem:true},
   cidadela:{carta:[480,420,10.8],paisagem:true},
@@ -105,6 +105,11 @@ async function fotografar({limbo,passos,carta,cam,fov,sol,feeria,heroi,elenco=[]
     ator.root.position.copy(pos);ator.root.rotation.y=yaw;
     G.scene.add(ator.root);
     for(let k=0;k<36;k++)ator.animar(e,1/60);
+    if(id==='morte' && ator.pouso){
+      const corvo=__dev.criarModelo('silencio',{semente:167});
+      ator.pouso.add(corvo.root);corvo.root.rotation.y=.96;
+      for(let j=0;j<24;j++)corvo.animar(e,1/60);
+    }
   }
   G.world.update(.1,G.camera.position);
   if(tempo)G.world.ambiente.fauna.atualizar(tempo,G.camera.position,G.world.ambiente.mat.uniforms.noite.value);

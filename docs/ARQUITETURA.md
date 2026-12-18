@@ -354,6 +354,7 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
     `t` = segundos no estado (já com o fator de tempo: congelado não avança); `dur` = duração do estado (0 = laço); `golpe` = id do ataque em curso (definido na ficha, com os tempos); `fase` = fase do chefe; `olhar` = ponto para onde a cabeça olha, ou `null`.
   - **Os tempos são da lógica**: `preparar` dura `dur` s (é o aviso que o jogador aprende a ler) e o acerto acontece no começo de `golpe`. O modelo encaixa o movimento em `t / dur`, sem números próprios.
   - `piscar(r, g, b, t)`: clarão de dano ou de poder (emissivo) por `t` s. `ponto(nome, out)`: posição de mundo de um encaixe (`cabeca`, `peito`, `boca`, `mao_d`, `mao_e`, `cauda`…), ou `null` se não houver; usado por efeitos, flechas e projéteis.
+  - O modelo `morte` oferece também `ponto("ampulheta", out)`, `ponto("pouso", out)` e o nó local `pouso` no ombro para anexar `silencio.root`. O diretor controla a entrada, a saída e o descarte dos dois atores separadamente.
   - `descartar()`: libera as geometrias e os materiais próprios.
 - Regras: sem alocação por quadro em `animar`; nada de `Math.random()` (use `semente`); material próprio por instância onde houver `piscar`; `castShadow` nas partes grandes.
 - **Humanoides**: o caminho mais curto é um **kit** no formato de `KITS` (`src/rig.js`), num arquivo novo (`src/modelos/kits.js` com `Object.assign(KITS, { ... })`). Assim andar, golpes, guarda, rolagem, morte e as armas funcionam sem trabalho extra.
