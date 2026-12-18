@@ -98,6 +98,8 @@ export default {
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
 
+**Limbo**. Em `src/realms/limbo.js`, `veu` controla as faixas luminosas do céu e `waterStyle.passos` habilita as ondas na água. Ambos ficam inativos nos demais reinos. A mesa retorna a Lanterna apagada. O teste `node tools/teste-limbo-visual.mjs` faz a troca pela lógica e confere o descarte.
+
 **Árvore Morta e Pântano**. O centro de cada encontro fica livre em `PLACES.arvore` e `PLACES.pantano`. A distância em `roadD` considera a trilha estreita da Árvore Morta. O acesso norte ao Pântano usa a altura do terreno e dispensa um piso extra. O campo opcional `waterStyle.brejo` recebe as coordenadas do centro da água turva. A bruma reutiliza o relógio do ambiente a partir da qualidade média. Testes em `tools/teste-clareira.mjs` e `tools/teste-pantano.mjs`.
 
 **Detalhes da mata**. Cada espécie pode filtrar a região por `regiao(x,z)` antes de consultar o relevo. A malha informa `ch.divisoes` para a projeção das folhas sobre os triângulos do chão. O teste `tools/teste-mata.mjs` inclui as duas metades de uma célula em declive.

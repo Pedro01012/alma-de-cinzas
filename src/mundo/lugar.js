@@ -29,7 +29,7 @@ export function lugar(id,reino,x,z,raio,construir){
       ctx.world.addCollider(corpo);corpos.push(corpo);
     }
     try{
-      ativo.objetos=construir({grupo,ferro,madeira,liberar,colisor});
+      ativo.objetos=construir({grupo,ferro,madeira,liberar,colisor,world:ctx.world});
       liberar.push(ferro.montar(m),madeira.montar(b));
       ctx.grupo.add(grupo);
       return ativo.objetos;

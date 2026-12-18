@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Limbo, luz da mesa e reflexos
+
+- Substituí o visual provisório de limbo.js, preservando a planície, a chegada, a ausência de flora, estrelas e sol. A luz da mesa não liga a chama da Lanterna.
+- A atmosfera tem o valor numérico opcional veu e a água aceita passos. O ponto de luz é liberado junto com a mesa.
+- Build e nove testes do contrato passaram. Testei a caminhada com W, limpeza após teleporte e retorno a Valdoria. Vi a mesa e o reflexo nas capturas.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Contato com o solo e marcas nas estradas
 
 - Integrei faf6808 à base e mantive a nova lógica do Claude. Após o rebase os 446 testes passaram.

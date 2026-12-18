@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  limbo:{limbo:true,passos:true,cam:[1.2,15.7,1.57,0,0,1.69],heroi:[2.1,10.7,Math.PI],fov:48,paisagem:true},
+  pacto:{limbo:true,cam:[-2.95,4.7,1.32,0,-.8,1.11],fov:38,paisagem:true,elenco:[['morte',0,-3.5,0,'parado',.4]]},
+  ampulheta:{limbo:true,cam:[-.41,-.31,1.73,0,-3.5,1.44],fov:41,elenco:[['morte',0,-3.5,0,'falar',.3]]},
   mapa:{carta:[-48,70,.501],paisagem:true},
   vila:{carta:[-80,665,10.8],paisagem:true},
   cidadela:{carta:[480,420,10.8],paisagem:true},
@@ -53,7 +56,7 @@ const fotos={
 const pedidos=process.argv.slice(2);
 if(!pedidos.length||pedidos.some(n=>!Object.hasOwn(fotos,n)))throw new Error('Escolha entre '+Object.keys(fotos).join(', '));
 
-async function fotografar({carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
+async function fotografar({limbo,passos,carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
   const {G,THREE}=window.__dev;
   await G.world.pbr.pronto;
   __dev.start();__dev.freeze();__dev.clear();
@@ -69,19 +72,30 @@ async function fotografar({carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tem
     m.desenhar();
     return {carta:m.reino,descobertas:m.visitas.size};
   }
-  if(feeria){
+  if(limbo){
+    __dev.logica.mudarReino('limbo',__dev.logica.REINOS.limbo.spawns.chegada);
+    if(!G.lugares.objetosDe('mesa')?.lanterna)throw new Error('Faltou a mesa do pacto.');
+  }else if(feeria){
     G.world.preload(-830,150);G.player.teleport(-830,150,0);
     __dev.run(.65,{keys:['KeyE']});
     await G.world.pbr.pronto;
     __dev.run(.8);
   }else __dev.time(sol);
-  if(G.world.id!==(feeria?'feeria':'valdoria')||G.world.pbr.falha)throw new Error('O cenário não ficou pronto.');
+  if(G.world.id!==(limbo?'limbo':feeria?'feeria':'valdoria')||G.world.pbr?.falha)throw new Error('O cenário não ficou pronto.');
+  if(passos){
+    G.player.teleport(heroi[0],heroi[1]+3.1,heroi[2]);
+    for(let i=0;i<12;i++){
+      __dev.run(.1,{keys:['KeyW']});
+      G.world.update(.1,G.camera.position);
+    }
+  }
   if(absoluta)__dev.cam(cam[0],cam[2],cam[1],cam[3],cam[5],cam[4]);
   else __dev.ground(...cam);
   __dev.prep();
   G.camera.fov=fov;G.camera.updateProjectionMatrix();
   if(heroi){
-    G.player.teleport(...heroi);G.player.rig.root.visible=true;
+    if(!passos)G.player.teleport(...heroi);
+    G.player.rig.root.visible=true;
     for(let i=0;i<80;i++)G.player.sync(1/60);
   }
   for(const [i,[id,x,z,yaw,anim,t]] of elenco.entries()){
@@ -113,7 +127,7 @@ async function fotografar({carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tem
   const gl=G.renderer.getContext();
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
   if(gl.getError()!==gl.NO_ERROR||G.grade.uFade.value>.001)throw new Error('Verifique o quadro e a transição.');
-  return {reino:G.world.id,texturas:G.world.pbr.nomes.size,atores:elenco.length};
+  return {reino:G.world.id,texturas:G.world.pbr?.nomes.size??0,atores:elenco.length};
 }
 await mkdir('dist/fotos',{recursive:true});
 // O HTML temporário mantém os caminhos de texturas, CSS e fontes relativos a game/.

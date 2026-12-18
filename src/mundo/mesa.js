@@ -1,11 +1,19 @@
 // Mesa e duas cadeiras do Limbo. O acesso de Aldren fica livre pelo lado +Z.
-import { TorusGeometry } from 'three';
+import { Color, TorusGeometry } from 'three';
 import { M4 } from '../flora.js';
 import { junta } from '../modelos/oficina.js';
 import { criarLanterna } from './lanterna.js';
 import { lugar } from './lugar.js';
 
-function construir({grupo,ferro:m,madeira:b,liberar,colisor}){
+function construir({grupo,ferro:m,madeira:b,liberar,colisor,world}){
+  // A luz fria recorta o tampo sem acender a Lanterna antes do pacto.
+  const focos=world.ambiente?.focos;
+  if(focos){
+    const foco={pos:grupo.position.clone(),cor:new Color(0xe5d5ff),raio:8,forca:12,noturno:false};
+    foco.pos.y+=3.31;
+    focos.push(foco);
+    liberar.push(()=>{const i=focos.indexOf(foco);if(i>=0)focos.splice(i,1);});
+  }
   const raiz=0x211420,noz=0x673f36,bronze=0x96613c,ouro=0xdfb26d,vinho=0x692537;
   const aro=(no,y,r,t)=>m.somar(no,new TorusGeometry(r,t,6,36),M4(0,y,0,Math.PI/2),bronze,ouro);
   b.barra(grupo,0,.828,0,0,.911,0,.803,.817,raiz,noz,36);

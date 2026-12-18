@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Limbo com véu violeta, névoa de horizonte, reflexo, ondas de passos e luz fria na mesa. Ida e volta conferidas sem rede.
 - [x] Sulcos, manchas de relva e sombras curtas na base dos troncos, rochas e construções. Vistos na estrada da floresta e na clareira.
 - [x] Água turva com transição local, nenúfares e bruma em movimento no Pântano. Conferi os canais de dia e ao pôr do sol.
 - [x] Pântano em (−700, −640) com canais, ilha, arcadas de pedra, rosácea vazada e acesso pela estrada do norte. Visto na tela.
