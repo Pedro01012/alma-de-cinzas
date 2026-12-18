@@ -33,25 +33,11 @@ import { iniciarMorte } from './logica/morte.js';
 import { Sombra, sincronizarSombra } from './logica/sombra.js';
 import { registrarVela, acender } from './logica/velas.js';
 import { Hud2 } from './interface/hud2.js';
+import { Lugares, findOpen, marcador, MARCADORES } from './logica/lugares.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
-const _f = new THREE.Vector3(), _q = new THREE.Vector3();
-
-// primeiro ponto livre (sem colisores num raio r, chão firme e seco) numa espiral em volta de (x, z); determinístico
-function findOpen(x, z, r, maxR) {
-  const wd = G.world, wl = wd.def.waterLevel, n = new THREE.Vector3();
-  for (let rad = 0; rad <= maxR; rad += 5) {
-    const steps = rad === 0 ? 1 : Math.ceil(rad * 0.45);
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2, px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
-      if (wd.height(px, pz) < wl + 0.6 || wd.normalAt(px, pz, n).y < 0.93) continue;
-      _q.set(px, 0, pz); if (wd.resolve(_q, r)) continue;
-      return { x: px, z: pz };
-    }
-  }
-  return { x, z };
-}
+const _f = new THREE.Vector3();
 
 function boot() {
   if (Object.hasOwn(QUALITY, params.get('q'))) G.settings.quality = params.get('q');   // ?q=baixo|medio|alto|ultra (testes por captura: o Chromium por software leva segundos por quadro no alto)
@@ -66,6 +52,7 @@ function boot() {
   buildComposer(G.scene, G.camera);
   G.sky = new Sky(G.scene); G.light = new Lighting(G.scene, G.sky);
   G.world = criarMundo('valdoria');
+  G.lugares = new Lugares({ cena: G.scene, mundo: () => G.world });   // monta a estaca, a mesa… quando se chega perto e os tira quando se vai embora (src/logica/lugares.js)
   G.phase = +(params.get('p') ?? 2.55);
   G.light.apply(atmoAt(G.phase)); G.sky.bakeEnv();
   addEventListener('resize', resize);
@@ -205,6 +192,8 @@ function boot() {
       G.director.update(dt);
       cr.update(dt, pl, null); fx.update(dt);
     } else if (G.mode === 'title') { G.dt = dt; pl.update(dt, null, cr.yaw); cr.title(dt, pl); fx.update(dt); }
+    // os Lugares (estaca, mesa…) montam em volta de quem olha: o cavaleiro, ou a câmera livre dos testes; no título não há povoado nem mesa
+    if (G.mode !== 'title') G.lugares.update(G.mode === 'dev' ? cam.position.x : pl.pos.x, G.mode === 'dev' ? cam.position.z : pl.pos.z);
     // a chama-guia só guia no jogo, com o pacto feito e o cavaleiro vivo; em cena, no título, na câmera livre e na morte ela se apaga sozinha (e parada na pausa)
     if (!G.paused) G.lanterna.update(dt, pl, G.mode === 'play' && !pl.dead && temLanterna() ? G.objetivo.alvoEm(G.reino) : null);
     G.hud.update(pl);
@@ -240,7 +229,7 @@ function boot() {
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
     criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena
-    logica: { Npc, Interacao, escolher, atualizarNpcs, registrarVela, acender, Sombra, trocarReino, mudarReino, REINOS },   // a lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }); registrarVela(marcador); await acender(marcador))
+    logica: { Npc, Interacao, escolher, atualizarNpcs, registrarVela, acender, Sombra, trocarReino, mudarReino, REINOS, marcador, MARCADORES, findOpen },   // a lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }); registrarVela(marcador); await acender(marcador); marcador('praca'))
     freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
     snap,
     // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })

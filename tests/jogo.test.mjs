@@ -123,6 +123,26 @@ test('limparMundo devolve as fichas de ataque: sem inimigo vivo ninguém segura 
   assert.equal(G.combat.attackers, 0);
 });
 
+test('limparMundo reinicia os Lugares: nada do povoado fica montado no título nem num jogo novo', async () => {
+  const { G, jogo } = montar();
+  let reiniciou = 0;
+  G.lugares = { reiniciar: () => { reiniciou++; } };
+  await jogo.limparMundo();
+  assert.equal(reiniciou, 1);
+});
+
+test('limparMundo funciona sem Lugares em G, e um reiniciar que lança não impede de limpar o resto', async () => {
+  const { G, jogo } = montar();
+  await jogo.limparMundo();                                  // sem G.lugares
+  const npc = npcFalso(G);
+  G.lugares = { reiniciar() { throw new Error('quebrou'); } };
+  const { chamadas, restaurar } = silenciar();
+  try { await jogo.limparMundo(); } finally { restaurar(); }
+  assert.equal(npc.descartado, true);
+  assert.equal(chamadas.length, 1);
+  assert.match(String(chamadas[0][0]), /Lugares/);
+});
+
 test('limparMundo zera G.prog', async () => {
   const { G, jogo } = montar();
   G.prog = novoProgresso();

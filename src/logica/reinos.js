@@ -2,22 +2,24 @@
 //   trocarReino(id, chegada, { semFade })  a troca de verdade: escurece a tela, troca, grava (motivo 'reino'), espera as texturas, clareia
 //   mudarReino(id, chegada)                o miolo síncrono, sem tela nem gravação (a morte e o começo de um jogo já têm a tela coberta)
 //   garantirReino(id, ponto)               o começo de um jogo e o título: só troca se o mundo carregado é outro
-// Sequência (§5.10): 1 escurece; 2 limpa NPCs, inimigos, interações e a Sombra do reino que sai; 3 `world.dispose()` e novo `World`;
-// 4 luz, céu e `preload` em volta da chegada; 5 põe Aldren e clareia. Avisa `reino {de, para}` com tudo já no lugar.
+// Sequência (§5.10): 1 escurece; 2 limpa NPCs, inimigos, interações e a Sombra do reino que sai; 3 `world.dispose()`, os Lugares do reino que
+// sai se reiniciam e nasce o novo `World` (a Valdoria só depois dos achatamentos de lugares.js: o terreno gerado não muda); 4 luz, céu e `preload`
+// em volta da chegada; 5 põe Aldren, os Lugares da chegada montam e clareia. Avisa `reino {de, para}` com tudo já no lugar.
 // Quem registra pontos de interação (Velas, a mesa do pacto) registra de novo na chegada: a troca limpa todos.
 import { G } from '../state.js';
 import { World } from '../world.js';
 import valdoria, { atmoAt } from '../realms/valdoria.js';
 import limbo from '../realms/limbo.js';
 import { sincronizarSombra } from './sombra.js';
+import { aplicarAchatamentos } from './lugares.js';
 
 // A lista tem de ser a de `REINOS_VALIDOS` (progresso.js): um jogo salvo só pode dizer um destes reinos.
 export const REINOS = { valdoria, limbo };
 export const DURACAO_DO_FADE = 0.6;        // s de jogo: o palco anda com o laço do jogo, não com o relógio da parede
 export const LIMITE_DA_ESPERA_MS = 8000;   // quanto esperar as texturas do reino novo antes de clarear a tela assim mesmo
 
-// O que cria o mundo de verdade. Fica num objeto para os testes trocarem: o `World` precisa de WebGL.
-export const costuras = { novoMundo: (def) => new World(def) };
+// O que cria o mundo de verdade e o que prepara o terreno dele. Ficam num objeto para os testes trocarem: o `World` precisa de WebGL.
+export const costuras = { novoMundo: (def) => new World(def), achatar: aplicarAchatamentos };
 
 export const reinoConhecido = (id) => typeof id === 'string' && Object.hasOwn(REINOS, id);
 const desconhecido = (id) => new Error(`reino desconhecido: "${id}" (os reinos são: ${Object.keys(REINOS).join(', ')})`);
@@ -25,6 +27,7 @@ const seguro = (onde, fn) => { try { fn(); } catch (e) { console.error(`[reinos]
 
 export function criarMundo(id) {
   if (!reinoConhecido(id)) throw desconhecido(id);
+  if (id === 'valdoria') costuras.achatar();             // o terreno lê os achatamentos ao gerar cada pedaço: têm de entrar antes de o mundo nascer
   return costuras.novoMundo(REINOS[id]);
 }
 
@@ -61,6 +64,13 @@ function posicionar(chegada) {
   if (!p) return;
   p.teleport(chegada.x, chegada.z, Number.isFinite(chegada.yaw) ? chegada.yaw : p.yaw);
   if (G.camRig) G.camRig.snap(p, p.yaw);
+}
+
+// Os Lugares montam em volta da chegada já na troca (a mesa do pacto tem de estar montada quando a cena a procura), e não só no próximo quadro.
+// No título não: ele não mostra o povoado, e o laço do jogo monta o que for preciso quando o jogo começa.
+function montarLugares(chegada) {
+  if (G.mode === 'title') return;
+  seguro('os Lugares da chegada', () => G.lugares?.update(chegada.x, chegada.z));
 }
 
 // Tudo o que é do reino que sai (desenho §5.10, passo 2). Cada parte é isolada: uma que falha não deixa o resto de pé.
@@ -105,6 +115,7 @@ export function mudarReino(id, chegada) {
     G.world.preload(chegada.x, chegada.z);
     marcar(id);
     posicionar(chegada);
+    montarLugares(chegada);                              // monta o que ficou perto da chegada e solta o que ficou longe
     return null;
   }
   const de = G.reino;
@@ -112,6 +123,7 @@ export function mudarReino(id, chegada) {
   const def = REINOS[id];
   limparReino();
   if (anterior) seguro('o dispose do mundo', () => anterior.dispose());
+  seguro('os Lugares do reino que sai', () => G.lugares?.reiniciar());   // as peças e os colisores deles se foram com o mundo
   let novo = null;
   try {
     novo = criarMundo(id);
@@ -125,6 +137,7 @@ export function mudarReino(id, chegada) {
   }
   marcar(id);
   posicionar(chegada);
+  montarLugares(chegada);
   sincronizarSombra();                                   // a Sombra do progresso, se for deste reino (escondida se for de outro)
   tocarMusicaDoReino();
   if (G.events) G.events.emit('reino', { de, para: id });

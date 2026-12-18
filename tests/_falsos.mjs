@@ -53,7 +53,7 @@ export function limparG() {
   G.reino = 'valdoria';
   if (desfazerCosturas) { desfazerCosturas(); desfazerCosturas = null; }
   G.npcs = []; G.enemies = []; G.combat = null; G.powers = null; G.arrows = null; G.camRig = null; G.palco = null; G.light = null; G.sky = null;
-  G.audio = null; G.chefe = null; G.mode = 'title';
+  G.audio = null; G.chefe = null; G.mode = 'title'; G.lugares = null;
 }
 
 // O Player de verdade avisa assim quando cai e quando renasce.
@@ -90,10 +90,11 @@ export function palcoFalso(reg, { adiar = false } = {}) {
 
 let desfazerCosturas = null;
 
-// Põe em G o que a troca de reino toca (mundo, luz, céu, câmera, música, palco, NPCs, inimigos, poderes, flechas, fichas de ataque)
-// e liga `costuras.novoMundo` a mundos falsos. `limparG()` devolve a costura ao que era. O resto vem de `prepararG` (opções iguais).
-//   reg: tudo o que a troca fez, em ordem, como texto ('dispose:valdoria', 'novoMundo:limbo', 'luz', 'ceu', 'preload:limbo:0,40',
-//        'jogador:0,40', 'camera', 'musica:limbo', 'evento:reino', 'salvar:reino', 'palco:escurecer:0.6' ...).
+// Põe em G o que a troca de reino toca (mundo, luz, céu, câmera, música, palco, Lugares, NPCs, inimigos, poderes, flechas, fichas de ataque)
+// e liga `costuras.novoMundo` a mundos falsos e `costuras.achatar` a um registro. `limparG()` devolve as costuras ao que eram.
+// O resto vem de `prepararG` (opções iguais).
+//   reg: tudo o que a troca fez, em ordem, como texto ('dispose:valdoria', 'lugares:reiniciar', 'achatar', 'novoMundo:limbo', 'luz', 'ceu',
+//        'preload:limbo:0,40', 'jogador:0,40', 'camera', 'lugares:0,40', 'musica:limbo', 'evento:reino', 'salvar:reino', 'palco:escurecer:0.6' ...).
 export function prepararReinos({ costuras, adiar = false, ...opcoes } = {}) {
   const m = prepararG(opcoes);
   const reg = [], atmos = [], musicas = [], mundos = [];
@@ -111,13 +112,15 @@ export function prepararReinos({ costuras, adiar = false, ...opcoes } = {}) {
   G.sky = { bakeEnv: () => reg.push('ceu') };
   G.audio = { music: (id) => { musicas.push(id); reg.push(`musica:${id}`); return id === null || temas.has(id); } };
   G.palco = palcoFalso(reg, { adiar });
+  G.lugares = { reiniciar: () => reg.push('lugares:reiniciar'), update: (x, z) => reg.push(`lugares:${x},${z}`) };
   G.world = mundoFalso({ id: 'valdoria', height: () => 0 }, reg);
   G.player.teleport = ((original) => (x, z, yaw) => { original(x, z, yaw); reg.push(`jogador:${x},${z}`); })(G.player.teleport);
   G.events.on('reino', () => reg.push('evento:reino'));
   const salvar = G.jogo.salvarAgora;
   G.jogo.salvarAgora = async (motivo) => { reg.push(`salvar:${motivo}`); return salvar(motivo); };
 
-  const original = costuras.novoMundo;
+  const original = costuras.novoMundo, achatarOriginal = costuras.achatar;
+  costuras.achatar = () => reg.push('achatar');
   costuras.novoMundo = (def) => {
     reg.push(`novoMundo:${def.id}`);
     const faltam = quebrar.get(def.id) ?? 0;
@@ -127,7 +130,7 @@ export function prepararReinos({ costuras, adiar = false, ...opcoes } = {}) {
     mundos.push(mundo);
     return mundo;
   };
-  desfazerCosturas = () => { costuras.novoMundo = original; };
+  desfazerCosturas = () => { costuras.novoMundo = original; costuras.achatar = achatarOriginal; };
 
   return Object.assign(m, {
     reg, atmos, musicas, mundos, temas, palco: G.palco,

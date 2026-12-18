@@ -70,6 +70,7 @@ export function criarJogo(deps) {
     const sombra = G.sombra; G.sombra = null;
     if (sombra) seguro('o dispose da Sombra', () => sombra.dispose?.());
     seguro('a interação', () => G.interacao?.limpar());
+    seguro('os Lugares', () => G.lugares?.reiniciar());      // a estaca, a mesa e os colisores deles não ficam para o título nem para o jogo novo
     seguro('o objetivo', () => G.objetivo?.limpar?.());
     seguro('a Lanterna', () => G.lanterna?.acender?.(false));
     G.chefe = null;

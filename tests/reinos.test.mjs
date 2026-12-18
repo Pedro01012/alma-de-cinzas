@@ -62,7 +62,7 @@ test('atmosferaDe: def.atmo(fase), senão def.atmoFixed, senão o ciclo do dia (
 test('mudarReino segue a ordem do desenho: tira o mundo velho, cria o novo, acende a luz, assa o céu, carrega o chão e põe o cavaleiro', () => {
   mudarReino('limbo', PONTO);
   assert.deepEqual(sequencia(), [
-    'dispose:valdoria', 'novoMundo:limbo', 'luz', 'ceu', 'preload:limbo:0,40', 'jogador:0,40', 'camera', 'musica:limbo', 'evento:reino',
+    'dispose:valdoria', 'lugares:reiniciar', 'novoMundo:limbo', 'luz', 'ceu', 'preload:limbo:0,40', 'jogador:0,40', 'camera', 'lugares:0,40', 'musica:limbo', 'evento:reino',
   ]);
   assert.equal(G.world.id, 'limbo');
   assert.equal(G.player.yaw, Math.PI);
@@ -139,7 +139,7 @@ test('para o reino em que já está, só reposiciona: sem aviso, sem trocar o mu
   assert.equal(r, null);
   assert.equal(G.world, mundo);
   assert.equal(n.disposto, false);
-  assert.deepEqual(m.reg, ['preload:valdoria:10,20', 'jogador:10,20', 'camera']);
+  assert.deepEqual(m.reg, ['preload:valdoria:10,20', 'jogador:10,20', 'camera', 'lugares:10,20']);
   assert.deepEqual(m.avisos('reino'), []);
   assert.deepEqual([G.player.pos.x, G.player.pos.z, G.player.yaw], [10, 20, 1]);
 });
@@ -232,6 +232,66 @@ test('se algo falha depois de o mundo novo nascer, o mundo meio pronto é descar
   assert.deepEqual([G.player.pos.x, G.player.pos.z], [0, 0], 'o cavaleiro nem saiu do lugar');
 });
 
+// ---------- achatamentos e Lugares (src/logica/lugares.js) ----------
+
+test('os achatamentos entram antes de a Valdoria ser construída (o terreno já gerado não muda); o Limbo não tem o que achatar', () => {
+  criarMundo('limbo');
+  assert.deepEqual(m.reg, ['novoMundo:limbo']);
+  m.reg.length = 0;
+  criarMundo('valdoria');
+  assert.deepEqual(m.reg, ['achatar', 'novoMundo:valdoria']);
+});
+
+test('voltar à Valdoria também achata, logo antes de o mundo nascer', () => {
+  mudarReino('limbo', PONTO);
+  m.reg.length = 0;
+  mudarReino('valdoria', { x: -80, z: 700, yaw: 0 });
+  assert.deepEqual(sequencia().slice(0, 3), ['dispose:limbo', 'lugares:reiniciar', 'achatar']);
+  assert.equal(m.reg.indexOf('novoMundo:valdoria'), m.reg.indexOf('achatar') + 1);
+});
+
+test('os Lugares do reino que sai são reiniciados logo depois do dispose do mundo e antes de o novo nascer', () => {
+  mudarReino('limbo', PONTO);
+  const i = (r) => m.reg.indexOf(r);
+  assert.ok(i('dispose:valdoria') >= 0 && i('dispose:valdoria') < i('lugares:reiniciar') && i('lugares:reiniciar') < i('novoMundo:limbo'), m.reg.join(' > '));
+});
+
+test('os Lugares da chegada montam com o cavaleiro já lá e antes do aviso `reino` (a cena do pacto procura a mesa já montada)', () => {
+  let visto = null;
+  G.events.on('reino', () => { visto = [...m.reg]; });
+  mudarReino('limbo', PONTO);
+  assert.ok(visto, 'o aviso saiu');
+  assert.ok(visto.includes('lugares:0,40'), 'a chegada montou antes de o aviso sair');
+  assert.ok(visto.indexOf('jogador:0,40') < visto.indexOf('lugares:0,40'), 'e depois de o cavaleiro chegar');
+});
+
+test('para o reino em que já está, os Lugares também se atualizam na chegada nova', () => {
+  mudarReino('valdoria', { x: 10, z: 20, yaw: 1 });
+  assert.deepEqual(m.reg.filter((r) => r.startsWith('lugares:')), ['lugares:10,20']);
+});
+
+test('no modo título a chegada não monta Lugares, mas o reino que sai continua sendo limpo', () => {
+  G.mode = 'title';
+  mudarReino('limbo', PONTO);
+  assert.deepEqual(m.reg.filter((r) => r.startsWith('lugares:')), ['lugares:reiniciar']);
+});
+
+test('sem Lugares em G (o campo de treino antigo, testes de outras áreas) a troca funciona do mesmo jeito', () => {
+  G.lugares = null;
+  assert.deepEqual(mudarReino('limbo', PONTO), { de: 'valdoria', para: 'limbo' });
+  assert.equal(G.world.id, 'limbo');
+});
+
+test('um Lugares que lança, ao reiniciar ou ao montar, só é registrado: a troca segue e o aviso sai', () => {
+  G.lugares = { reiniciar() { throw new Error('quebrou ao reiniciar'); }, update() { throw new Error('quebrou ao montar'); } };
+  const erro = mock.method(console, 'error', () => {});
+  try { mudarReino('limbo', PONTO); } finally { erro.mock.restore(); }
+  assert.equal(G.world.id, 'limbo');
+  assert.deepEqual(m.avisos('reino'), [{ de: 'valdoria', para: 'limbo' }]);
+  const avisos = erro.mock.calls.map((c) => String(c.arguments[0]));
+  assert.equal(avisos.filter((a) => /Lugares/.test(a)).length, 2, avisos.join(' | '));
+});
+
 // ---------- garantirReino (o começo de um jogo e o título) ----------
 
 test('garantirReino só troca se o mundo carregado é outro; avisa, mas não escurece nem salva', () => {
@@ -263,7 +323,7 @@ test('trocarReino escurece, troca, avisa, salva com o motivo "reino" e só entã
   await trocarReino('limbo', PONTO);
   assert.deepEqual(sequencia(), [
     `palco:escurecer:${FADE}`,
-    'dispose:valdoria', 'novoMundo:limbo', 'luz', 'ceu', 'preload:limbo:0,40', 'jogador:0,40', 'camera', 'musica:limbo', 'evento:reino',
+    'dispose:valdoria', 'lugares:reiniciar', 'novoMundo:limbo', 'luz', 'ceu', 'preload:limbo:0,40', 'jogador:0,40', 'camera', 'lugares:0,40', 'musica:limbo', 'evento:reino',
     'salvar:reino',
     `palco:clarear:${FADE}`,
   ]);

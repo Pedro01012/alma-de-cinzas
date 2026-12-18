@@ -17,6 +17,7 @@ export const G = {
   objetivo: null,    // objetivo atual
   sombra: null,      // a Sombra com as Cinzas perdidas na última morte (src/logica/sombra.js); null enquanto não há
   morte: null,       // controle da morte: runa, Sombra, tela e ponto de renascer (src/logica/morte.js)
+  lugares: null,     // o carregador de Lugares: monta a estaca, a mesa… perto de quem olha e os tira ao se afastar (src/logica/lugares.js)
   lanterna: null,    // Lanterna (aponta o caminho)
   jogo: null,        // fluxo do jogo: novo, continuar, voltar ao título
   chefe: null,       // chefe em luta (barra de vida)
