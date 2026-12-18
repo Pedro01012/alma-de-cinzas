@@ -132,7 +132,7 @@ function tronco(b,p,fino){
   }
 }
 
-const verdeCarvalho=[0x769d34,0x739f3a,0x86b445,0xb6c848,0x7aa74a];
+const verdeCarvalho=[0x899c4c,0x6c9247,0x91ad54,0xbfc35b,0x72964f];
 const verdeBetula=[0xa6bc4a,0x92ab3c,0xaccf63,0xb7c347];
 function folhagemCaduca(ch,m,birch,lod,variante){
   const cor=birch?verdeBetula:verdeCarvalho;
@@ -143,18 +143,24 @@ function folhagemCaduca(ch,m,birch,lod,variante){
     ponto.set(x,y,z).applyMatrix4(m);
     ch.copas.push([ponto.x,ponto.y,ponto.z,r*k,h*k,tom,giro+a]);
   }
-  if(lod===1){
+  if(lod===0){
+    // A copa cresce nas bifurcações do tronco. Cada galho recebe um
+    // aglomerado com tamanho e tom próprios para quebrar o contorno circular.
+    for(let i=0;i<5;i++){
+      const a=i*2.3999;
+      const d=(birch?1.24:1.92)*(.96+.17*Math.sin(24*variante+i));
+      const y=3.73+i*.29+(birch?.51:0);
+      const r=(birch?.94:1.44)*(.96+.15*Math.cos(17*variante+i*4));
+      folhas(Math.cos(a)*d,y,Math.sin(a)*d,r,r*(birch?.96:.74),a);
+      const ponta=ch.copas[ch.copas.length-1];
+      ponta[5]=cor[(i+Math.floor(variante*13))%cor.length];
+    }
+    folhas(.11,5.56,-.23,birch?1.37:2.05,birch?1.8:1.43,.55);
+    folhas(-.41,6.27,-.14,birch?.87:1.33,birch?1.19:1.04,2.17);
+  }else if(lod===1){
     if(birch)folhas(0,5.2,0,2.27,2.26,0);
     else folhas(0,4.99,0,3.19,2.49,0);
-  }else if(birch){
-    folhas(-.16,5.98,-.21,1.47,1.61,0);
-    folhas(.85,4.61,.36,1.41,1.31,1.3);
-    folhas(-.9,4.56,-.33,1.36,1.24,2.3);
-  }else{
-    folhas(.16,5.94,-.33,2.28,1.89,0);
-    folhas(1.57,4.43,.53,1.71,1.45,.7);
-    folhas(-1.45,4.42,-.66,1.92,1.54,2.1);
-    folhas(-.45,4.07,1.46,1.53,1.22,3.7);
+
   }
 }
 
@@ -178,7 +184,7 @@ const BUILD = {
     else b.add(cyl(0.26, 0.44, 3.6, 5), M4(0, 1.8, 0), p.barkLo, p.barkHi, 0.06);
     const d = L === 0 ? 1 : 0;
     const blobs = L === 2 ? [[0, 5, 0, 2.7]] : [[0, 4.9, 0, 2.5], [1.5, 4.2, 0.5, 1.8], [-1.4, 4.4, -0.6, 1.9], [0.3, 6.1, -0.3, 1.6], [-0.4, 4.0, 1.5, 1.6]];
-    blobs.forEach((s, i) => b.add(blobGeo(s[3]*(cartoes?.68:1), i + 3, 0.22, cartoes?0:d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, cartoes?0x527335:p.leafHi, 0.1, i));
+    blobs.forEach((s, i) => b.add(blobGeo(s[3]*(cartoes?.55:1), i + 3, 0.22, cartoes?0:d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, cartoes?0x527335:p.leafHi, 0.1, i));
     if (L===0 && !cartoes) ramos(b,p,blobs,55,5);
     return { geo: b.build(), r: 0.5, h: 7 };
   },
@@ -203,7 +209,7 @@ const BUILD = {
     if(L===0)tronco(b,p,true);
     else b.add(cyl(0.12, 0.2, 4.6, 6), M4(0, 2.3, 0, 0, 0, 0.05), p.barkLo, p.barkHi, 0.05);
     const bl = L === 2 ? [[0, 5.2, 0, 1.8]] : [[0, 5.2, 0, 1.6], [0.9, 4.4, 0.4, 1.2], [-0.8, 4.6, -0.3, 1.25], [0.1, 6.2, 0, 1.1]];
-    bl.forEach((s, i) => b.add(blobGeo(s[3]*(cartoes?.68:1), i + 11, 0.2, cartoes?0:d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, cartoes?0x527335:p.leafHi, 0.1, i));
+    bl.forEach((s, i) => b.add(blobGeo(s[3]*(cartoes?.55:1), i + 11, 0.2, cartoes?0:d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, cartoes?0x527335:p.leafHi, 0.1, i));
     if (L===0 && !cartoes) ramos(b,p,bl,71,5);
     return { geo: b.build(), r: 0.3, h: 7 };
   },
