@@ -46,6 +46,17 @@ test('cenaPara mistura suave da pose atual até a de cena, chama aoFim uma vez e
   assert.equal(fim, 1);
 });
 
+test('um corte seguido na hora de uma subida: a subida parte do corte, não da câmera de antes', () => {
+  const { cam, rig, jogador } = montar();
+  const corte = new THREE.Vector3(10, 5, 20), fim = new THREE.Vector3(-30, 8, 4);
+  rig.cenaPara({ x: corte.x, y: corte.y, z: corte.z }, { x: 10, y: 5, z: 30 }, 0, () => {});
+  rig.cenaPara({ x: fim.x, y: fim.y, z: fim.z }, { x: 0, y: 1, z: 0 }, 2, () => {});     // nenhum quadro entre os dois: a cena final da Praça faz isto
+  andar(rig, jogador, 1e-6);
+  perto(cam.position, corte, 1e-3);              // o corte valeu: a subida começa nele
+  andar(rig, jogador, 1);                        // a meio caminho (a curva suave vale 0,5)
+  perto(cam.position, corte.clone().lerp(fim, 0.5), 1e-3);
+});
+
 test('cenaVoltar mistura de volta para a câmera do jogador, chama aoFim e devolve o seguimento', () => {
   const { cam, rig, jogador } = montar();
   const p0 = cam.position.clone();

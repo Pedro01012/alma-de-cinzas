@@ -78,13 +78,17 @@ export class CameraRig {
   // ---- câmera de cena (o Diretor chama pelo Palco: cam / camJogador) ----
   // Vai para a pose de cena (câmera em `pos`, olhando para `alvo`; ambos {x,y,z}) em `dur` s e fica nela até cenaVoltar/cenaFim.
   // `aoFim()` é chamado ao chegar (na hora se dur <= 0) e SEMPRE: uma chamada nova, cenaVoltar ou cenaFim liberam a anterior.
+  // Um corte (dur <= 0) já vale como a pose atual: uma subida chamada logo em seguida parte dele, não da câmera de antes.
   // O seguimento do jogador continua rodando por baixo, então a volta acompanha o jogador vivo.
   cenaPara(pos, alvo, dur, aoFim) {
     this._cenaLiberar();
     this.cenaDe.pos.copy(this.baseP); this.cenaDe.look.copy(this.baseL);
     this.cenaAlvo.pos.set(pos.x, pos.y, pos.z); this.cenaAlvo.look.set(alvo.x, alvo.y, alvo.z);
     this.cenaModo = 1; this.cenaT = 0; this.cenaDur = dur > 0 ? dur : 0; this.cenaAoFim = aoFim || null;
-    if (this.cenaDur === 0) this._cenaLiberar();
+    if (this.cenaDur === 0) {                          // corte: a pose já vale para quem for chamado agora (um corte seguido de uma subida parte dele, sem esperar o quadro)
+      this.baseP.copy(this.cenaAlvo.pos); this.baseL.copy(this.cenaAlvo.look);
+      this._cenaLiberar();
+    }
   }
   // Volta para a câmera do jogador em `dur` s; `aoFim()` ao chegar (na hora se não há cena ou dur <= 0).
   cenaVoltar(dur, aoFim) {
