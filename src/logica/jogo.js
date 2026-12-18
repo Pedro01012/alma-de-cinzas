@@ -71,12 +71,14 @@ export function criarJogo(deps) {
     if (sombra) seguro('o dispose da Sombra', () => sombra.dispose?.());
     seguro('a interação', () => G.interacao?.limpar());
     seguro('os Lugares', () => G.lugares?.reiniciar());      // a estaca, a mesa e os colisores deles não ficam para o título nem para o jogo novo
+    seguro('os gatilhos', () => G.gatilhos?.limpar());       // o da Praça, o do pacto… os capítulos registram de novo ao entrar
     seguro('o objetivo', () => G.objetivo?.limpar?.());
     seguro('a Lanterna', () => G.lanterna?.acender?.(false));
     G.chefe = null;
     seguro('os poderes', () => G.powers?.clear());
     seguro('as flechas', () => G.arrows?.clear());
     seguro('o palco', () => { G.palco?.limpar?.(); G.palco?.clarear?.(0); });   // sem cartão, faixas nem tela preta de uma cena anterior
+    seguro('o clima', () => G.events?.emit('clima', { tipo: 'limpo' }));         // a chuva do prólogo não cai sobre o título; o capítulo que entra pede o clima dele depois
     G.prog = null;
   }
 
@@ -107,6 +109,12 @@ export function criarJogo(deps) {
     deps.reporJogador(prog.retorno ?? null);
     deps.iniciar(travar);
     return entrarNoCapitulo(prog, continuando);
+  }
+
+  // Abre o capítulo de um progresso que já está pronto, sem ler nem gravar o disco (o `__dev.cena(id)`: pular para um capítulo com um
+  // progresso coerente, nas capturas de teste). Faz o que um começo de jogo faz: descarta o mundo, põe o cavaleiro no retorno e chama o capítulo.
+  function abrirCapitulo(prog, { travar = false, continuando = true } = {}) {
+    return depoisDaCena(() => comecar(prog, travar, continuando));
   }
 
   // ---- o que o jogador chama ----
@@ -163,5 +171,5 @@ export function criarJogo(deps) {
     });
   }
 
-  return { novoJogo, continuar, campoDeTreino, voltarAoTitulo, salvarAgora, limparMundo };
+  return { novoJogo, continuar, campoDeTreino, voltarAoTitulo, salvarAgora, limparMundo, abrirCapitulo };
 }

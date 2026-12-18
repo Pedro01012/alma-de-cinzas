@@ -6,6 +6,7 @@ import { novoProgresso } from '../src/logica/progresso.js';
 import { Eventos } from '../src/logica/eventos.js';
 import { Diretor } from '../src/logica/diretor.js';
 import { Interacao } from '../src/logica/interacao.js';
+import { Gatilhos } from '../src/logica/gatilhos.js';
 
 const silenciar = () => {
   const original = console.error;
@@ -53,7 +54,7 @@ function montar({ salvo = null, capitulos = {}, resposta = true } = {}) {
     mode: 'title', paused: false, prog: null, reino: 'valdoria',
     npcs: [], enemies: [], events: eventos,
     salvar: criarSalvar(disco),
-    interacao: new Interacao(eventos),
+    interacao: new Interacao(eventos), gatilhos: new Gatilhos(),
     objetivo: null, lanterna: null, sombra: null, chefe: null,
     powers: { clear: () => log.push('powers.clear') },
     arrows: { clear: () => log.push('arrows.clear') },
@@ -526,4 +527,102 @@ test('podeSalvar é falso no campo de treino, em cena e na luta de chefe', () =>
 
 test('os avisos do título são os do desenho', () => {
   assert.equal(AVISOS.ilegivel, 'O jogo salvo não pôde ser lido');
+});
+
+// ---------------------------------------------------------------- gatilhos e clima ao descartar o mundo
+
+test('limparMundo limpa os gatilhos: o da Praça não sobra para o título nem para o jogo seguinte', async () => {
+  const { G, jogo } = montar();
+  G.gatilhos.registrar({ id: 'praca', x: 0, z: 0, raio: 30, usar() {} });
+  await jogo.limparMundo();
+  assert.equal(G.gatilhos.lista.length, 0);
+});
+
+test('limparMundo funciona sem G.gatilhos, e um limpar que lança não impede de limpar o resto', async () => {
+  const { G, jogo } = montar();
+  G.gatilhos = undefined;
+  await jogo.limparMundo();                                  // sem G.gatilhos
+  const npc = npcFalso(G);
+  G.gatilhos = { limpar() { throw new Error('quebrou'); } };
+  const { chamadas, restaurar } = silenciar();
+  try { await jogo.limparMundo(); } finally { restaurar(); }
+  assert.equal(npc.descartado, true);
+  assert.equal(chamadas.length, 1);
+  assert.match(String(chamadas[0][0]), /gatilhos/);
+});
+
+test('limparMundo avisa clima "limpo": a chuva do prólogo não cai sobre o título', async () => {
+  const { jogo, eventos } = montar();
+  const climas = [];
+  eventos.on('clima', (d) => climas.push(d));
+  await jogo.limparMundo();
+  assert.deepEqual(climas, [{ tipo: 'limpo' }]);
+});
+
+test('um jogo novo limpa o clima ANTES de o capítulo pedir o dele (a chuva da ponte é a última palavra)', async () => {
+  const { G, jogo, eventos } = montar({ capitulos: { ponte: { entrar: () => { G.events.emit('clima', { tipo: 'chuva' }); } } } });
+  const climas = [];
+  eventos.on('clima', (d) => climas.push(d.tipo));
+  await jogo.novoJogo(true);
+  assert.deepEqual(climas, ['limpo', 'chuva']);
+});
+
+// ---------------------------------------------------------------- abrirCapitulo (o __dev.cena: um capítulo a partir de um progresso pronto, sem disco)
+
+test('abrirCapitulo abre o capítulo do progresso dado, em jogo, sem ler nem gravar o disco', async () => {
+  const chamadas = [];
+  const { G, jogo, disco, log } = montar({
+    salvo: { ...novoProgresso(), cinzas: 5 },
+    capitulos: { vale: { entrar: async (continuando) => { chamadas.push([continuando, G.mode, G.prog.cinzas]); } } },
+  });
+  const antes = disco.estado.principal;
+  const prog = { ...novoProgresso(), capitulo: 'vale', cinzas: 99, retorno: { reino: 'valdoria', x: 7, z: 8, yaw: 0 } };
+  await jogo.abrirCapitulo(prog);
+  assert.equal(G.prog, prog, 'o progresso dado é o do jogo');
+  assert.deepEqual(chamadas, [[true, 'play', 99]], 'já em jogo e como quem continua um jogo pronto');
+  assert.ok(log.includes('repor:7,8'), 'o cavaleiro vai ao retorno do progresso');
+  assert.ok(log.includes('iniciar:false'), 'sem travar o mouse por padrão: é ferramenta de teste');
+  assert.equal(disco.estado.principal, antes, 'o jogo salvo do jogador não é tocado');
+  assert.equal(disco.gravacoes, 0);
+});
+
+test('abrirCapitulo repassa travar e continuando', async () => {
+  const chamadas = [];
+  const { jogo, log } = montar({ capitulos: { ponte: { entrar: (c) => { chamadas.push(c); } } } });
+  await jogo.abrirCapitulo({ ...novoProgresso() }, { travar: true, continuando: false });
+  assert.deepEqual(chamadas, [false]);
+  assert.ok(log.includes('iniciar:true'));
+});
+
+test('abrirCapitulo deixa o jogo pronto antes do primeiro await (como o campo de treino)', () => {
+  const { G, jogo } = montar({ capitulos: { ponte: { entrar() {} } } });
+  jogo.abrirCapitulo({ ...novoProgresso() });
+  assert.equal(G.mode, 'play');
+  assert.equal(G.prog.capitulo, 'ponte');
+});
+
+test('abrirCapitulo descarta o mundo de antes: NPCs, inimigos e gatilhos não passam para o capítulo novo', async () => {
+  const { G, jogo } = montar({ capitulos: { ponte: { entrar() {} } } });
+  const npc = npcFalso(G); inimigoFalso(G);
+  G.gatilhos.registrar({ id: 'velho', x: 0, z: 0, raio: 5, usar() {} });
+  await jogo.abrirCapitulo({ ...novoProgresso() });
+  assert.equal(npc.descartado, true);
+  assert.equal(G.enemies.length, 0);
+  assert.equal(G.gatilhos.lista.length, 0);
+});
+
+test('abrirCapitulo pula a cena que estiver tocando e só abre o capítulo depois que ela terminou', async () => {
+  const ordem = [];
+  const { G, jogo } = montar({ capitulos: { ponte: { entrar() { ordem.push('entrar'); } } } });
+  G.mode = 'play';
+  const tocando = G.director.tocar({ id: 'longa', rodar: async (d) => { await d.espera(999); }, fim() { ordem.push('fim'); } });
+  await jogo.abrirCapitulo({ ...novoProgresso() });
+  assert.deepEqual(ordem, ['fim', 'entrar']);
+  assert.deepEqual(await tocando, { pulada: true });
+});
+
+test('abrirCapitulo de um capítulo sem entrar() não lança: o jogo fica em jogo no ponto do retorno', async () => {
+  const { G, jogo } = montar();
+  await assert.doesNotReject(jogo.abrirCapitulo({ ...novoProgresso(), capitulo: 'duelo' }));
+  assert.equal(G.mode, 'play');
 });

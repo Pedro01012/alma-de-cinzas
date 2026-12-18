@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G } from '../src/state.js';
 import { Eventos, NOMES } from '../src/logica/eventos.js';
 import { Interacao } from '../src/logica/interacao.js';
+import { Gatilhos } from '../src/logica/gatilhos.js';
 import { novoProgresso } from '../src/logica/progresso.js';
 
 // O cavaleiro como a lógica o enxerga. `recuperar()` conta quantas vezes o descanso o chamou.
@@ -27,6 +28,7 @@ export function prepararG({ pacto = true, prog } = {}) {
   G.events = new Eventos();
   for (const nome of NOMES) G.events.on(nome, (d) => visto.push({ nome, d }));
   G.interacao = new Interacao(G.events);
+  G.gatilhos = new Gatilhos();
   G.reino = 'valdoria';
   G.prog = prog === undefined ? { ...novoProgresso(), flags: pacto ? { pacto: true } : {} } : prog;
   G.scene = new THREE.Scene();
@@ -49,7 +51,7 @@ const ENTRADAS = new Set(['jogador:morreu', 'jogador:reviveu']);
 
 export function limparG() {
   if (G.sombra) { G.sombra.dispose(); G.sombra = null; }
-  G.prog = null; G.events = null; G.interacao = null; G.player = null; G.menus = null; G.jogo = null; G.scene = null; G.world = null;
+  G.prog = null; G.events = null; G.interacao = null; G.gatilhos = null; G.player = null; G.menus = null; G.jogo = null; G.scene = null; G.world = null;
   G.reino = 'valdoria';
   if (desfazerCosturas) { desfazerCosturas(); desfazerCosturas = null; }
   G.npcs = []; G.enemies = []; G.combat = null; G.powers = null; G.arrows = null; G.camRig = null; G.palco = null; G.light = null; G.sky = null;

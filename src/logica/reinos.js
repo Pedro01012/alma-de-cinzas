@@ -5,7 +5,7 @@
 // Sequência (§5.10): 1 escurece; 2 limpa NPCs, inimigos, interações e a Sombra do reino que sai; 3 `world.dispose()`, os Lugares do reino que
 // sai se reiniciam e nasce o novo `World` (a Valdoria só depois dos achatamentos de lugares.js: o terreno gerado não muda); 4 luz, céu e `preload`
 // em volta da chegada; 5 põe Aldren, os Lugares da chegada montam e clareia. Avisa `reino {de, para}` com tudo já no lugar.
-// Quem registra pontos de interação (Velas, a mesa do pacto) registra de novo na chegada: a troca limpa todos.
+// Quem registra pontos de interação (Velas, a mesa do pacto) ou gatilhos de área registra de novo na chegada: a troca limpa todos.
 import { G } from '../state.js';
 import { World } from '../world.js';
 import valdoria, { atmoAt } from '../realms/valdoria.js';
@@ -82,6 +82,7 @@ function limparReino() {
   const sombra = G.sombra; G.sombra = null;
   if (sombra) seguro('o dispose da Sombra', () => sombra.dispose());
   seguro('a interação', () => G.interacao?.limpar());
+  seguro('os gatilhos', () => G.gatilhos?.limpar());     // os do reino que sai (a cena da Praça, o pacto): quem precisa de um no reino novo registra na chegada
   seguro('os poderes', () => G.powers?.clear());
   seguro('as flechas', () => G.arrows?.clear());
   G.chefe = null;

@@ -12,6 +12,7 @@ export const G = {
   prog: null,        // progresso do jogo salvo (null no campo de treino)
   salvar: null,      // criarSalvar(backend)
   interacao: null,   // pontos de interação [E]
+  gatilhos: null,    // gatilhos de área: disparam sozinhos, uma vez, quando o cavaleiro chega perto (src/logica/gatilhos.js)
   palco: null,       // interface das cenas (fala, faixas, fade, cartões)
   menus: null,       // menus: título, pausa, pergunta sim/não e tela de morte (src/interface/menus.js)
   objetivo: null,    // objetivo atual

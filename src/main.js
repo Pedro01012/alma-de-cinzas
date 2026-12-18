@@ -34,6 +34,8 @@ import { Sombra, sincronizarSombra } from './logica/sombra.js';
 import { registrarVela, acender } from './logica/velas.js';
 import { Hud2 } from './interface/hud2.js';
 import { Lugares, findOpen, marcador, MARCADORES } from './logica/lugares.js';
+import { Gatilhos } from './logica/gatilhos.js';
+import { CAPITULOS, progDoCapitulo, restaurarFase } from './historia/prologo.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
 const params = new URLSearchParams(location.search);
@@ -43,6 +45,7 @@ function boot() {
   if (Object.hasOwn(QUALITY, params.get('q'))) G.settings.quality = params.get('q');   // ?q=baixo|medio|alto|ultra (testes por captura: o Chromium por software leva segundos por quadro no alto)
   G.events = new Eventos();
   G.interacao = new Interacao(G.events);                           // pontos de [E] (fala, vela, porta…); a interface lê G.interacao.atual
+  G.gatilhos = new Gatilhos();                                     // gatilhos de área: disparam sozinhos, uma vez, quando o cavaleiro chega perto (a cena da Praça, o pacto…)
   G.salvar = criarSalvar(escolherBackend());
   G.audio = audio;
   audio.setVolumes(G.settings);
@@ -104,7 +107,7 @@ function boot() {
       await G.jogo.voltarAoTitulo();
     },
   });
-  G.jogo = criarJogo({ G, menus: G.menus, iniciar, aoTitulo, reporJogador, montarCampoDeTreino });
+  G.jogo = criarJogo({ G, menus: G.menus, capitulos: CAPITULOS, iniciar, aoTitulo, reporJogador, montarCampoDeTreino });
   G.morte = iniciarMorte();                                           // ouve jogador:morreu/reviveu: runa, Sombra, salvamento, tela de morte e ponto de renascer
   G.onLockLost = () => pause();
   addEventListener('blur', () => pause());
@@ -137,6 +140,7 @@ function boot() {
   function reporJogador(onde) {
     const p = G.player;
     p.target = null; p.guard = false; p.aiming = false; p.charging = false; p.sprinting = false;
+    if (!G.prog) restaurarFase();                                         // o título e o campo de treino voltam à hora do dia de antes da história (antes do mundo, que nasce com a hora de G.phase)
     // o mundo certo antes de pôr o cavaleiro nele: continuar um jogo cujo retorno é no Limbo, ou um jogo novo / o título vindos do Limbo.
     // Sem ponto (jogo novo, título, treino) o reino é a Valdoria, no ponto de partida.
     const ponto = onde && Number.isFinite(onde.x) && Number.isFinite(onde.z) ? onde : null;
@@ -176,6 +180,7 @@ function boot() {
       pl.update(sdt, inp, cr.yaw);
       if (G.sombra) G.sombra.update(sdt, pl);                     // a Sombra flutua e devolve as Cinzas a quem a toca (só no jogo: em cena e na pausa ela espera)
       G.interacao.update(pl, inp);                              // depois do jogador (usa a posição e o giro deste quadro) e depois do Palco (o E que abre uma fala não a fecha)
+      if (!pl.dead) G.gatilhos.update(pl.pos.x, pl.pos.z);      // um gatilho de área pode começar uma cena agora (o modo vira 'cutscene' e o resto do quadro ainda é do jogo); caído, não dispara
       if (inp.hit('KeyG') && temLanterna()) G.lanterna.acender(!G.lanterna.acesa);   // G liga e desliga a chama-guia (só depois do pacto)
       atualizarNpcs(G.npcs, sdt, pl);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(sdt);      // de trás para frente: um corpo que some sai da lista
@@ -226,6 +231,7 @@ function boot() {
     morrer() { G.player.die(); return snap(); },                 // mata o cavaleiro agora (a morte de verdade: runa, Sombra, salvamento e tela); renasce sozinho depois de T.respawnAfter
     salvar(motivo = 'dev') { return G.jogo.salvarAgora(motivo); },   // grava G.prog → Promise<boolean>
     carregar() { return G.salvar.carregar(); },                  // o que há no disco: { ok, prog, origem } | { ok: false, motivo }; só consulta, não aplica
+    cena(id) { return G.jogo.abrirCapitulo(progDoCapitulo(id)); },   // pula para o começo de um capítulo (ponte, praca, duelo, limbo, vale, livre) com um progresso coerente; não lê nem grava o jogo salvo → Promise (da entrada, não da cena)
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
     criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena

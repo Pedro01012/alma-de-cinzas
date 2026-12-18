@@ -102,6 +102,26 @@ test('os pontos de interação do reino que sai somem (e um usar() pendente é s
   assert.equal(G.interacao.pontos.length, 0);
 });
 
+test('os gatilhos do reino que sai somem; mudar de lugar dentro do mesmo reino não os tira', () => {
+  G.gatilhos.registrar({ id: 'praca', x: 0, z: 0, raio: 30, usar() {} });
+  mudarReino('valdoria', PONTO);                         // já é este o mundo: só o cavaleiro muda de lugar
+  assert.equal(G.gatilhos.lista.length, 1, 'no mesmo reino o gatilho segue armado');
+  mudarReino('limbo', PONTO);
+  assert.equal(G.gatilhos.lista.length, 0);
+});
+
+test('um limpar de gatilhos que lança não impede a troca de reino', () => {
+  G.gatilhos = { limpar() { throw new Error('quebrou'); } };
+  const npc = m.npc();
+  const original = console.error, avisos = [];
+  console.error = (...a) => { avisos.push(a); };
+  try { mudarReino('limbo', PONTO); } finally { console.error = original; }
+  assert.equal(G.world.id, 'limbo');
+  assert.equal(npc.disposto, true);
+  assert.equal(avisos.length, 1);
+  assert.match(String(avisos[0][0]), /gatilhos/);
+});
+
 test('o combate do reino que sai some: poderes, flechas, alvo, trava da câmera, chefe e fichas de ataque', () => {
   const e = m.inimigo();
   G.player.target = e; G.camRig.lock = e; G.chefe = e; G.combat.attackers = 2;
