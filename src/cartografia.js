@@ -1,6 +1,10 @@
 // Cartas dos reinos em metros. Desenhada uma só vez, na primeira consulta.
 import feeria, { eixo } from './realms/feeria.js';
-import valdoria, { height, zones, roadD, riverD, RIVER1, RIVER2, ROADS } from './realms/valdoria.js';
+import { casas as casasVale } from './realms/vale-claro.js';
+import { casas as casasPedra, giro } from './realms/pedra-fria.js';
+import { talhoes } from './realms/campos.js';
+import { TRILHA } from './realms/arvore-morta.js';
+import valdoria, { PLACES, height, zones, roadD, riverD, RIVER1, RIVER2, ROADS } from './realms/valdoria.js';
 import { mulberry32, noise2, clamp } from './util.js';
 
 export const raio=valdoria.size;
@@ -49,6 +53,161 @@ function pinheiro(c,x,z,l) {
   c.restore();
 }
 
+// Curvas de nível da mesma grade de alturas usada para o sombreado.
+// A interpolação nas arestas evita saltos de uma célula para a outra.
+function cotas(c,h,n,passo){
+  const cruzamentos=new Float32Array(8);
+  c.save();
+  c.translate(-raio+passo/2,-raio+passo/2);
+  c.scale(passo,passo);
+  c.lineCap='round';
+  c.beginPath();
+  let cont=0;
+  function aresta(a,b,x,z,dx,dz,nivel){
+    if((a<nivel)===(b<nivel))return;
+    const t=(nivel-a)/(b-a);
+    cruzamentos[cont++]=x+t*dx;
+    cruzamentos[cont++]=z+t*dz;
+  }
+  function ligar(i,j){
+    c.moveTo(cruzamentos[i],cruzamentos[i+1]);
+    c.lineTo(cruzamentos[j],cruzamentos[j+1]);
+  }
+  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
+    const k=j*n+i, a=h[k],b=h[k+1],d=h[k+n],e=h[k+n+1];
+    const minimo=Math.min(a,b,d,e),maximo=Math.max(a,b,d,e);
+    for(let nivel=Math.max(10,Math.ceil(minimo/10)*10);nivel<=maximo;nivel+=10){
+      if(nivel>70 && nivel%20!==0)continue;
+      cont=0;
+      aresta(a,b,i,j,1,0,nivel);
+      aresta(b,e,i+1,j,0,1,nivel);
+      aresta(e,d,i+1,j+1,-1,0,nivel);
+      aresta(d,a,i,j+1,0,-1,nivel);
+      if(cont===4)ligar(0,2);
+      else if(cont===8){
+        if((a<nivel)===((a+b+d+e)*.25<nivel)){ligar(0,2);ligar(4,6);}
+        else {ligar(0,6);ligar(2,4);}
+      }
+    }
+  }
+  c.strokeStyle='#653d2749';c.lineWidth=1.14/passo;c.stroke();
+  c.restore();
+}
+
+function telhado(c,x,z,angulo,w=8,d=7,cor='#984b30'){
+  c.save();
+  c.translate(x,z);c.rotate(-angulo);
+  c.fillStyle='#432e216e';c.fillRect(-w*.5+1.3,-d*.5+1.8,w,d);
+  c.fillStyle=cor;c.fillRect(-w*.5,-d*.5,w,d);
+  c.fillStyle='#ffe5a260';c.fillRect(-w*.5,-d*.5,w*.5,d);
+  c.strokeStyle='#492e22';c.lineWidth=.69;c.strokeRect(-w*.5,-d*.5,w,d);
+  trilha(c,[[0,-d*.5],[0,d*.5]],'#f9d396',.42);
+  c.restore();
+}
+function disco(c,x,z,r,cor){
+  c.beginPath();c.arc(x,z,r,0,Math.PI*2);c.fillStyle=cor;c.fill();
+  c.strokeStyle='#4e3023';c.lineWidth=.72;c.stroke();
+}
+
+function rotulo(c,s,nome,x,z,dx,dz){
+  if(s<2.45)return;
+  const a=x+dx,b=z+dz,dir=Math.sign(dx);
+  c.save();
+  c.globalAlpha*=clamp((s-2.45)/.64,0,1);
+  const linha=[[x,z],[a-dir*6,b],[a,b]];
+  trilha(c,linha,'#ffedbc',3.6/s);
+  trilha(c,linha,'#614127',1.32/s);
+  disco(c,x,z,2.95/s,'#ffdc95');
+  c.translate(a+dir*1.35,b);
+  c.scale(1/s,1/s);
+  c.font='700 21px "Cormorant Garamond",serif';
+  c.textAlign=dir>0?'left':'right';
+  c.textBaseline='middle';
+  c.lineJoin='round';c.lineWidth=4;
+  c.strokeStyle='#ffe7b3';c.fillStyle='#4b301e';
+  c.strokeText(nome,0,0);c.fillText(nome,0,0);
+  c.restore();
+}
+function jardim(c,x,z,r){
+  disco(c,x+1,z+1,r,'#817043');
+  disco(c,x,z,r,'#697640');
+  c.fillStyle='#cad186';
+  c.beginPath();c.arc(x-r*.21,z-r*.22,r*.54,0,Math.PI*2);c.fill();
+}
+
+// A planta baixa aparece no zoom de bairro sem ampliar pixels do pergaminho.
+export function povoacoes(c,u,v,s,w,h){
+  if(s<.92)return;
+  c.save();
+  c.translate(u,v);c.scale(s,s);
+  c.globalAlpha=clamp((s-.92)/.71,0,1);
+  const perto=({x,z})=>u+x*s>-140*s&&u+x*s<w+140*s&&v+z*s>-140*s&&v+z*s<h+140*s;
+  if(perto(PLACES.valeClaro)){
+    for(const [x,z,a,b] of talhoes){
+      c.fillStyle='#bc873c';c.fillRect(x,z,a-x,b-z);
+      c.strokeStyle='#724727';c.lineWidth=.68;c.strokeRect(x,z,a-x,b-z);
+      for(let i=x+2;i<a;i+=2.67)trilha(c,[[i,z+1],[i,b-1]],i%2>1?'#d8a455':'#eec773',1.37);
+      for(let i=z;i<b;i+=6.5)for(const ponta of [x,a])disco(c,ponta,i,.61,'#795338');
+    }
+    c.save();c.translate(PLACES.valeClaro.x,PLACES.valeClaro.z);
+    const chao=c.createRadialGradient(0,0,18,0,0,48);
+    chao.addColorStop(0,'#dcbf87');chao.addColorStop(1,'#dfc49000');
+    c.fillStyle=chao;c.fillRect(-48,-48,96,96);
+    for(const pontos of [[[0,0],[-11,-12],[-22,-21]],[[0,0],[21,-8],[26,-14]],
+      [[0,-46],[0,0],[1,41]],[[-29,4],[0,0],[28,-1]],[[0,0],[18,16],[28,19]]]){
+      trilha(c,pontos,'#b88854',3.87);trilha(c,pontos,'#e5c488',2.48);
+    }
+    disco(c,0,0,10.4,'#d0ad7b');
+    disco(c,0,0,8.35,'#e5c996');
+    disco(c,0,0,1.7,'#8d7056');
+    for(const [x,z,rot,w,d,,telha] of casasVale)telhado(c,x,z,rot,w,d,
+      telha===0x38516a?'#455165':telha===0x97582d||telha===0x936531?'#af7536':'#974327');
+    for(const [x,z] of [[-7,16],[8,13],[9,25],[15,10],[-26,18],[-12,-9],[8,-8],[25,5]])
+      jardim(c,x,z,1.84);
+    telhado(c,-6.4,-23,.32,9,16,'#46535c');
+    disco(c,13,-57,4,'#d9c290');
+    for(const s of [-1,1])trilha(c,[[7,-57-s*6],[19,-57+s*6]],'#674129',1.21);
+    rotulo(c,s,'Casa de Aveline',-15,3,-26,21);
+    rotulo(c,s,'Forja de Hilda',17,4.5,25,7);
+    rotulo(c,s,'Capela',-6.4,-23,-28,-7);
+    c.restore();
+  }
+  if(perto(PLACES.pedraFria)){
+    c.save();c.translate(PLACES.pedraFria.x,PLACES.pedraFria.z);c.rotate(-giro);
+    c.fillStyle='#dfc594';c.fillRect(-45,-42,90,84);
+    for(const pts of [[[0,43],[0,1],[-26,-42]],[[-24,-33],[-24,19],[0,21],[24,19],[24,-28],[6,-16],[0,0]]]){
+      trilha(c,pts,'#b68658',4.7);trilha(c,pts,'#cfa96e',2.98);
+    }
+    for(const [x,z] of [[-25,8],[24,20],[23,-12],[-36,34],[-10,34],[34,-30]])jardim(c,x,z,2.41);
+    for(const s of [-1,1]){
+      const porta=s>0?0:-25.67;
+      trilha(c,[[s*45,-42],[s*45,42]],'#534737',2.62);
+      trilha(c,[[-45,s*42],[porta-5,s*42]],'#534737',2.62);
+      trilha(c,[[porta+5,s*42],[45,s*42]],'#534737',2.62);
+      for(const t of [-1,1])disco(c,t*45,s*42,4.9,'#726a5c');
+    }
+    telhado(c,6,-26,0,17,12,'#485662');
+    disco(c,6,-35,4.8,'#756558');
+    disco(c,-9.3,2.83,2.1,'#6498a3');
+    casasPedra.forEach(([x,z,r],i)=>telhado(c,x,z,r,i%2?7:8.2,7,i%4?'#536371':'#995136'));
+    c.rotate(giro);
+    const a=Math.cos(giro),b=Math.sin(giro);
+    rotulo(c,s,'Salão',6*a-26*b,-26*a-6*b,31,-18);
+    rotulo(c,s,'Poço',-9.3*a+2.83*b,2.83*a+9.3*b,-42,-29);
+    c.restore();
+  }
+  if(perto(PLACES.arvore))telhado(c,PLACES.arvore.x-7.7,PLACES.arvore.z-4.4,.52,5.8,4.8,'#b47732');
+  if(perto(PLACES.pantano)){
+    c.save();c.translate(PLACES.pantano.x,PLACES.pantano.z);
+    for(const lado of [-1,1]){
+      trilha(c,[[lado*5.6,-10],[lado*5.6,11]],'#785947',1.35);
+      for(let i=0;i<4;i++)disco(c,lado*5.6,-10+i*7,1.4,'#716858');
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 export function pintarCarta() {
   const tam=raio*2, n=336, passo=tam/n, rng=mulberry32(126112);
   const relevo=new OffscreenCanvas(n,n), pincel=relevo.getContext('2d');
@@ -69,6 +228,7 @@ export function pintarCarta() {
   const papel=new OffscreenCanvas(tam,tam), c=papel.getContext('2d');
   c.drawImage(relevo,0,0,tam,tam);
   c.translate(raio,raio);
+  cotas(c,alturas,n,passo);
   for(let z=-raio;z<raio;z+=18) for(let x=-raio;x<raio;x+=21) {
     const u=x+rng()*18,v=z+rng()*17, f=zones(u,v);
     const h=alturas[Math.floor((v+raio)/passo)*n+Math.floor((u+raio)/passo)];
@@ -77,7 +237,9 @@ export function pintarCarta() {
     } else if(h>55 && rng()<.125 && roadD(u,v)>42) {
       montanha(c,u,v,25+rng()*38+h*.15,rng);
     } else if(rng()<.046+.67*f.forest+.18*f.swamp && roadD(u,v)>18 && riverD(u,v)>16) {
-      pinheiro(c,u,v,15+rng()*20);
+      const dim=15+rng()*20;
+      if(Math.hypot(u+80,v-700)>56 && Math.hypot(u-480,v-420)>77 && Math.hypot(u+700,v+640)>57)
+        pinheiro(c,u,v,dim);
     }
   }
   // A última curva do rio contorna o costão elevado do Farol.
@@ -95,6 +257,12 @@ export function pintarCarta() {
   for(const rua of ROADS) trilha(c,rua,'#f1d49c',10);
   c.setLineDash([12,7]);
   for(const rua of ROADS) trilha(c,rua,'#88492e',4);
+  c.setLineDash([]);
+  const {x,z}=PLACES.pantano;
+  const caminhos=[TRILHA,[[x,z-55],[x,z+11]]];
+  for(const rua of caminhos)trilha(c,rua,'#ffeca9',6.5);
+  c.setLineDash([4,5]);
+  for(const rua of caminhos)trilha(c,rua,'#783e26',2.94);
   c.setLineDash([]);
   // Marcas da grade e hachuras da linha costeira, a partir da altitude real.
   for(let k=-1000;k<=1000;k+=250) {

@@ -7,6 +7,10 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  mapa:{carta:[-48,70,.501],paisagem:true},
+  vila:{carta:[-80,665,10.8],paisagem:true},
+  cidadela:{carta:[480,420,10.8],paisagem:true},
+  canais:{cam:[-719,-657,.58,-700,-631,7.48],sol:3.35,fov:56,absoluta:true},
   pantano:{cam:[-700,-685,1.94,-700,-640,7.4],sol:3.25,fov:47,paisagem:true,heroi:[-700.59,-678,0]},
   rosacea:{cam:[-698.7,-652,1.24,-700,-629,9.48],sol:2.78,fov:58},
   ruinas:{cam:[-728,-658,3.68,-700,-638,6.65],sol:2.54,fov:48,paisagem:true,absoluta:true},
@@ -49,10 +53,22 @@ const fotos={
 const pedidos=process.argv.slice(2);
 if(!pedidos.length||pedidos.some(n=>!Object.hasOwn(fotos,n)))throw new Error('Escolha entre '+Object.keys(fotos).join(', '));
 
-async function fotografar({cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
+async function fotografar({carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
   const {G,THREE}=window.__dev;
   await G.world.pbr.pronto;
   __dev.start();__dev.freeze();__dev.clear();
+  if(carta){
+    // Simula a visita aos pontos só nesta captura, sem gravar no progresso.
+    const m=G.mapa;
+    for(const [,p] of m.locais)m.explorar(p);
+    G.player.teleport(-60,520,Math.PI);
+    m.abrir();
+    await document.fonts.ready;
+    m.x=carta[0];m.z=carta[1];
+    m.escala=carta[2]>1?m.min*carta[2]:Math.max(m.min,carta[2]);
+    m.desenhar();
+    return {carta:m.reino,descobertas:m.visitas.size};
+  }
   if(feeria){
     G.world.preload(-830,150);G.player.teleport(-830,150,0);
     __dev.run(.65,{keys:['KeyE']});

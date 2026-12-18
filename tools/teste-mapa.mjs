@@ -52,6 +52,22 @@ try {
   await pagina.evaluate(()=>__dev.player.teleport(480,420,Math.PI));
   await tecla('m'); await mapa.waitFor({state:'visible'});
   assert.equal(await mapa.locator('nav button').count(),2);
+  const locais=await pagina.evaluate(()=>{
+    const m=__dev.G.mapa;
+    const captura=m.travado;
+    m.fechar(false);
+    m.explorar({x:-300,z:-250});
+    m.explorar({x:-700,z:-640});
+    m.abrir();m.travado=captura;
+    return [...m.visitas].map(i=>m.locais[i][0]);
+  });
+  assert.deepEqual(locais,['Vale-Claro','Pedra-Fria','Árvore Morta','Ruínas do Pântano']);
+  await mapa.getByRole('button',{name:/Árvore Morta/}).click();
+  assert.equal(await cx(),-300);
+  await mapa.getByRole('button',{name:/Ruínas do Pântano/}).click();
+  assert.equal(await cx(),-700);
+  await mapa.getByRole('button',{name:/Pedra-Fria/}).click();
+  assert(await pagina.evaluate(()=>__dev.G.mapa.escala>__dev.G.mapa.min*8));
   await pagina.setViewportSize({width:800,height:450});
   await mapa.locator('.sair').click();
   await pagina.waitForFunction(()=>!__dev.G.paused && __dev.input.locked);

@@ -143,6 +143,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
+- [x] Curvas de nível, duas rotas novas, planta das vilas e nove locais em Valdoria. Teste offline e capturas de M.
 - [x] Andorinha, mergulho e folhas em WebAudio. Amostra local renderizada com os três efeitos.
 - [x] Bússola no HUD, guia opcional para os portais e mapa de Feéria com trilha, relevo, lagos e descobertas separadas.
 - [x] Mapa de Valdoria com descoberta gradual, sete locais, zoom, arraste e distâncias durante a partida. Teclado e mouse verificados offline.

@@ -556,7 +556,7 @@ function moinho(p) {
 }
 
 // Mantém livres as saídas para a floresta, a encruzilhada e Pedra-Fria.
-const casas = [
+export const casas = [
   [-15,3,1.80, 8,7,4.0, lousa,anil], // Aveline
   [17,4.5,-1.86, 8.6,8,5.8, telha,madeira], // Hilda
   [10,-16,-0.55, 7,8,5.7, 0x98402b,musgo],

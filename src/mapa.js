@@ -4,7 +4,7 @@ import { G } from './state.js';
 import { clamp } from './util.js';
 import { PLACES } from './realms/valdoria.js';
 import { ARCO, TRONO } from './realms/feeria.js';
-import { pintarCarta, cartaFeeria, rosa } from './cartografia.js';
+import { povoacoes, pintarCarta, cartaFeeria, rosa } from './cartografia.js';
 
 const valdoria=[
   ['Vale-Claro',PLACES.valeClaro,80,'vila'],
@@ -14,6 +14,8 @@ const valdoria=[
   ['Pedra-Fria',PLACES.pedraFria,102,'vila'],
   ['Círculo de Pedras',PLACES.circulo,70,'circulo'],
   ['Fortaleza de Cinzas',PLACES.fortaleza,117,'forte'],
+  ['Árvore Morta',PLACES.arvore,40,'arvore'],
+  ['Ruínas do Pântano',PLACES.pantano,57,'ruinas'],
 ];
 const atlas={
   valdoria:{lugares:valdoria,pintar:pintarCarta,legenda:'Reino dos vivos'},
@@ -21,6 +23,8 @@ const atlas={
     pintar:cartaFeeria,legenda:'O crepúsculo que não termina'},
 };
 const desenhos={
+  arvore:'M-6 9 Q0 8 -1 1 L1 -4 -1 -10 M-4 9 H6 M1 9 L0 2 7 -2 9 -6 M5 -1 L4 -7 M-1 2 L-7 -2 -9 -6 M-5 -1 L-5 -6 -8 -9 M1 -4 L4 -9',
+  ruinas:'M-10 9 H-3 M3 9 H10 M-8 9 V-2 L-5 -7 -1 -10 M1 -10 L6 -6 8 -2 V9 M-5 8 V0 L0 -4 5 0 V8 M-10 0 H-4 M4 0 H10',
   arco:'M-8 9 V-1 A8 8 0 0 1 8 -1 V9 M-4 9 V-1 A4 4 0 0 1 4 -1 V9 M-10 9 H-2 M2 9 H10',
   trono:'M-9 -6 L-4 -1 0 -10 4 -1 9 -6 7 5 -7 5 Z M-7 8 H7',
   vila:'M-10 1 L0 -9 10 1 M-7 -1 V8 H7 V-1 M-2 8 V2 H2 V8',
@@ -180,7 +184,7 @@ export class Mapa {
       const botao=document.createElement('button');
       botao.innerHTML=`<svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="${desenhos[icone]}"/></svg>
         <span>${nome}</span><small>${metros(distancia(pos,G.player.pos))}</small>`;
-      botao.onclick=()=>this.centrar(pos);
+      botao.onclick=()=>this.centrar(pos,icone==='vila'?8.2:3.9);
       nav.appendChild(botao);
     }
     this.el.querySelector('footer').innerHTML=G.input.lastDevice==='pad'?
@@ -207,9 +211,9 @@ export class Mapa {
     this.escala=Math.max(this.w/(this.raio*1.8),this.min*(this.reino==='feeria'?2.25:1.3));
     this.desenhar();
   }
-  centrar(pos) {
+  centrar(pos,zoom=3.9) {
     this.x=pos.x; this.z=pos.z;
-    this.escala=Math.max(this.escala,this.min*3.9);
+    this.escala=Math.max(this.escala,this.min*zoom);
     G.audio.sfx('selecao');
     this.desenhar();
   }
@@ -230,7 +234,13 @@ export class Mapa {
     this.x=clamp(this.x,-a,a); this.z=clamp(this.z,-b,b);
     const u=w/2-this.x*s,v=h/2-this.z*s, r=raio*s;
     c.fillStyle='#242d2a'; c.fillRect(0,0,w,h);
+    if(2*r<w || 2*r<h){
+      c.beginPath();
+      for(let k=-h;k<w;k+=12){c.moveTo(k,0);c.lineTo(k+h,h);}
+      c.strokeStyle='#c5ab7340';c.lineWidth=1;c.stroke();
+    }
     c.drawImage(this.folha.carta,u-r,v-r,2*r,2*r);
+    if(this.reino==='valdoria')povoacoes(c,u,v,s,w,h);
     c.drawImage(this.folha.nevoa,u-r,v-r,2*r,2*r);
     const vinheta=c.createRadialGradient(w/2,h/2,.28*h,w/2,h/2,Math.hypot(w,h)*.5);
     vinheta.addColorStop(0,'#331b0900'); vinheta.addColorStop(1,'#2b160944');
@@ -276,7 +286,16 @@ export class Mapa {
       c.textAlign=inverter?'right':'left';
       // Afasta a legenda da seta quando o cavaleiro entra no local.
       const desvio=junto&&Math.abs(y-pz)<26?(inverter?Math.min(0,px-x):Math.max(0,px-x)):0;
-      const tx=(inverter?-1:1)*24+desvio;
+      let tx=(inverter?-1:1)*24+desvio;
+      if(icone==='vila' && s>1.5){
+        const sentido=inverter?-1:1, recuo=(i===0?42:68)*s;
+        if(inverter?x-recuo-largura>32:x+recuo+largura<w-32){
+          tx=sentido*recuo;
+          c.save();c.strokeStyle='#674629';c.lineWidth=1.4;
+          c.beginPath();c.moveTo(tx-sentido*21,0);c.lineTo(tx-sentido*5,0);c.stroke();
+          c.restore();
+        }
+      }
       c.strokeText(nome,tx,0); c.fillText(nome,tx,0); c.restore();
     }
     const alvo=this.folha.alvo;
