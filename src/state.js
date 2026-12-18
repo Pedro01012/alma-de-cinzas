@@ -22,6 +22,8 @@ export const G = {
   lanterna: null,    // Lanterna (aponta o caminho)
   jogo: null,        // fluxo do jogo: novo, continuar, voltar ao título
   chefe: null,       // chefe em luta (barra de vida)
+  duelo: null,       // o duelo impossível com Gorthak, enquanto dura (src/historia/duelo.js); o main.js o atualiza todo quadro de jogo
+  ajuda: '',         // dicas de uma linha no HUD (ex.: as do duelo); '' esconde (src/interface/hud2.js)
   reino: 'valdoria', // reino atual (id)
   // progresso
   save: null,

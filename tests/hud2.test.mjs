@@ -128,6 +128,19 @@ test('chefe sem vida máxima válida não gera NaN na barra', () => {
   assert.equal(ler(G).chefePct, 0);
 });
 
+test('as dicas de ajuda (G.ajuda) vêm como texto; vazio, ausente ou algo que não é texto some', () => {
+  const G = mundo();
+  assert.equal(ler(G).ajuda, '', 'sem G.ajuda não há dica');
+  G.ajuda = 'Botão direito: guarda · Espaço: rolar';
+  assert.equal(ler(G).ajuda, 'Botão direito: guarda · Espaço: rolar');
+  G.ajuda = '';
+  assert.equal(ler(G).ajuda, '');
+  G.ajuda = 42;
+  assert.equal(ler(G).ajuda, '', 'só texto vale');
+  G.ajuda = null;
+  assert.equal(ler(G).ajuda, '');
+});
+
 test('um texto de interação em função que devolve algo que não é texto vira aviso vazio', () => {
   const G = mundo();
   G.interacao.atual = { id: 'a', texto: () => undefined };
@@ -228,13 +241,33 @@ test('Hud2 reescreve só o que mudou (as Cinzas): uma escrita', async () => {
   });
 });
 
+test('Hud2: a dica de ajuda mostra o texto, some quando vazia e um quadro igual não escreve nada', async () => {
+  await comDomFalso(async () => {
+    const { Hud2 } = await import('../src/interface/hud2.js');
+    const hud = new Hud2(elementoFalso());
+    const G = mundoCheio();
+    hud.update(G);
+    assert.equal(hud.ajuda.classList.contains('on'), false, 'sem G.ajuda a dica fica escondida');
+    G.ajuda = 'Botão direito: guarda · Espaço: rolar';
+    hud.update(G);
+    assert.equal(hud.ajudaTexto.textContent, 'Botão direito: guarda · Espaço: rolar');
+    assert.equal(hud.ajuda.classList.contains('on'), true);
+    escritas = 0;
+    hud.update(G);
+    assert.equal(escritas, 0);
+    G.ajuda = '';
+    hud.update(G);
+    assert.equal(hud.ajuda.classList.contains('on'), false);
+  });
+});
+
 test('Hud2 sem jogo e sem objetivo esconde tudo', async () => {
   await comDomFalso(async () => {
     const { Hud2 } = await import('../src/interface/hud2.js');
     const hud = new Hud2(elementoFalso());
     hud.update(mundoCheio());
     hud.update(mundo({ prog: null }));
-    for (const parte of [hud.objetivo, hud.dica, hud.marca, hud.cinzas, hud.frascos, hud.chefe]) assert.equal(parte.classList.contains('on'), false);
+    for (const parte of [hud.objetivo, hud.dica, hud.ajuda, hud.marca, hud.cinzas, hud.frascos, hud.chefe]) assert.equal(parte.classList.contains('on'), false);
   });
 });
 

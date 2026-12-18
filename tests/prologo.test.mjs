@@ -10,14 +10,15 @@ import { validar } from '../src/logica/salvar.js';
 import { marcador } from '../src/logica/lugares.js';
 import { atmoAt } from '../src/realms/valdoria.js';
 import { FALAS } from '../src/historia/falas.js';
+import { Duelo, DICAS } from '../src/historia/duelo.js';
 import {
-  CAPITULOS, GATILHO_PRACA, FASE, POSES, INICIO_DUELO, PLANOS, ALTURA_DO_FOCO, enquadrar,
-  aplicarFase, restaurarFase, progDoCapitulo, irParaCapitulo, montarPraca, cenaAbertura, cenaPraca,
+  CAPITULOS, GATILHO_PRACA, FASE, POSES, INICIO_DUELO, FIM_DO_DUELO, PLANOS, PLANOS_FIM, VELA_DA_JANELA, ALTURA_DO_FOCO, enquadrar,
+  aplicarFase, restaurarFase, progDoCapitulo, irParaCapitulo, montarPraca, cenaAbertura, cenaPraca, cenaPracaFim,
 } from '../src/historia/prologo.js';
 import { prepararG, limparG } from './_falsos.mjs';
 
 const girar = () => new Promise((resolver) => setImmediate(resolver));
-const PRACA = marcador('praca'), PONTE = marcador('ponte'), ESTACA = marcador('estaca'), CAPELA = marcador('capela');
+const PRACA = marcador('praca'), PONTE = marcador('ponte'), ESTACA = marcador('estaca'), CAPELA = marcador('capela'), JANELA = marcador('janelaAveline');
 const NORTE = -Math.PI / 2;                                                       // o ângulo (atan2(dz, dx)) do norte, −Z
 const volta = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));   // diferença entre dois ângulos, de 0 a π
 const silenciar = () => {
@@ -32,6 +33,12 @@ function preparar({ aberturaVista = true } = {}) {
   const base = prepararG({ pacto: false });
   const reg = [];                                          // o que o palco, a câmera, a luz e o jogador fizeram, em ordem
   G.npcs = []; G.enemies = []; G.mode = 'play'; G.phase = 2.55;
+  G.combat = {                                             // o mínimo que `spawn` e o `dispose` de um inimigo tocam
+    ents: G.enemies, attackers: 0,
+    add(e) { if (!G.enemies.includes(e)) G.enemies.push(e); },
+    remove(e) { const i = G.enemies.indexOf(e); if (i >= 0) G.enemies.splice(i, 1); },
+    release() {}, alert() {},
+  };
   if (aberturaVista) G.prog.flags.aberturaVista = true;
   G.world = { id: 'valdoria', def: {}, height: () => 0, preload: (x, z) => reg.push(['preload', x, z]) };
   // `atmoAt` devolve sempre o MESMO objeto (reaproveitado): guardamos, na hora da chamada, os números que dizem a hora do dia
@@ -75,6 +82,7 @@ async function ate(fim, passos = 500) {
 }
 const npc = (id) => G.npcs.find((n) => n.id === id);
 const ids = (prefixo) => G.npcs.filter((n) => n.id.startsWith(prefixo));
+const gorthak = () => G.enemies.find((e) => e.cfg.id === 'gorthak');          // o Gorthak da luta (um inimigo; o da cena da Praça é um NPC)
 
 // ---------- as constantes ----------
 
@@ -522,8 +530,9 @@ test('ao fim da cena da praça: capítulo duelo, Gorthak e Aldren nas posições
   assert.deepEqual(m.avisos('capitulo').map((c) => c.id), ['praca', 'duelo']);
   assert.deepEqual([G.player.pos.x, G.player.pos.z], [INICIO_DUELO.aldren.x, INICIO_DUELO.aldren.z]);
   assert.ok(volta(G.player.yaw, INICIO_DUELO.aldren.yaw) < 1e-9);
-  const g = npc('gorthak');
+  const g = gorthak();
   assert.deepEqual([g.pos.x, g.pos.z], [INICIO_DUELO.gorthak.x, INICIO_DUELO.gorthak.z]);
+  assert.equal(npc('gorthak'), undefined, 'o Gorthak da cena deu lugar ao da luta');
   assert.deepEqual(m.nomes('faixas').at(-1), ['faixas', false]);
   assert.deepEqual(m.nomes('clarear').at(-1), ['clarear', 0]);
   assert.deepEqual(G.prog.retorno, { reino: 'valdoria', ...INICIO_DUELO.aldren }, 'se cair no duelo, recomeça no duelo');
@@ -631,8 +640,354 @@ test('duelo.entrar põe Aldren e Gorthak nas posições do começo, define o ret
   G.objetivo.definir({ id: 'velho', texto: 'Velho objetivo' });
   await CAPITULOS.duelo.entrar(true);
   assert.deepEqual([G.player.pos.x, G.player.pos.z], [INICIO_DUELO.aldren.x, INICIO_DUELO.aldren.z]);
-  assert.deepEqual([npc('gorthak').pos.x, npc('gorthak').pos.z], [INICIO_DUELO.gorthak.x, INICIO_DUELO.gorthak.z]);
+  assert.deepEqual([gorthak().pos.x, gorthak().pos.z], [INICIO_DUELO.gorthak.x, INICIO_DUELO.gorthak.z]);
   assert.deepEqual(G.prog.retorno, { reino: 'valdoria', ...INICIO_DUELO.aldren });
   assert.equal(G.objetivo.atual, null);
-  assert.equal(G.npcs.length, 27, 'o elenco da praça está de pé (ao continuar um jogo no duelo ele não existe ainda)');
+  assert.equal(G.npcs.length, 26, 'o elenco da praça está de pé, menos o Gorthak da cena (ao continuar um jogo no duelo ele não existe ainda)');
+  assert.equal(G.enemies.length, 1, 'e o Gorthak da luta é o único inimigo');
 });
+
+test('duelo.entrar abre a luta: o Gorthak da cena (NPC) dá lugar ao da luta (inimigo) no mesmo lugar, e a barra de chefe, o piso de vida, as dicas e a vida cheia valem desde o primeiro quadro', async () => {
+  G.player.hp = 12;
+  await CAPITULOS.duelo.entrar(false);
+  assert.equal(npc('gorthak'), undefined, 'o Gorthak da cena saiu');
+  const g = gorthak();
+  assert.ok(g, 'o Gorthak da luta é um inimigo');
+  assert.deepEqual([g.pos.x, g.pos.z, g.yaw], [INICIO_DUELO.gorthak.x, INICIO_DUELO.gorthak.z, INICIO_DUELO.gorthak.yaw]);
+  assert.equal(g.passivo, true, 'ele só acorda quando o duelo manda');
+  assert.equal(g.aggro, false);
+  assert.equal(G.chefe, g);
+  assert.ok(G.duelo instanceof Duelo);
+  assert.equal(G.duelo.fase, 'ativo');
+  assert.equal(G.player.hpPiso, 0.1);
+  assert.equal(G.player.hp, G.player.maxHp, 'o duelo começa de vida cheia (o arquivo não guarda a vida)');
+  assert.equal(G.ajuda, DICAS);
+  assert.deepEqual(m.avisos('chefe:inicio'), [{ id: 'gorthak', nome: 'Gorthak, o Rei-Lobo' }]);
+});
+
+test('duelo.entrar duas vezes não deixa dois duelos nem dois Gorthaks: o primeiro é cancelado e descartado', async () => {
+  await CAPITULOS.duelo.entrar(false);
+  const primeiro = G.duelo, g1 = gorthak();
+  await CAPITULOS.duelo.entrar(false);
+  assert.equal(primeiro.fase, 'cancelado');
+  assert.notEqual(G.duelo, primeiro);
+  assert.equal(G.enemies.filter((e) => e.cfg.id === 'gorthak').length, 1);
+  assert.notEqual(gorthak(), g1, 'um Gorthak novo');
+  assert.equal(G.chefe, gorthak());
+  assert.equal(G.player.hpPiso, 0.1);
+  assert.equal(m.avisos('chefe:fim').length, 1, 'o primeiro duelo avisou que acabou, e só ele');
+});
+
+test('montarPraca({ gorthak: false }) monta o resto do elenco sem o Gorthak da cena (o duelo põe o inimigo no lugar dele)', () => {
+  montarPraca({ gorthak: false });
+  assert.equal(G.npcs.length, 26);
+  assert.equal(npc('gorthak'), undefined);
+  assert.ok(npc('aveline') && npc('corvino'));
+  montarPraca();                                                    // sem opção, o elenco inteiro
+  assert.equal(G.npcs.length, 27);
+  assert.ok(npc('gorthak'));
+});
+
+// ---------- o fim do duelo e a cena final da praça (§8.2: de "Era uma boa lâmina…" até "Enterrem o cavaleiro com ela…") ----------
+
+// Entra no duelo e devolve o que o termina (o piso é atingido). O registro só guarda, daqui em diante, o que a cena final faz:
+// além do palco, entram nele os avisos `som`, `arma:partida` e `capitulo`, na ordem em que acontecem.
+async function abrirOFim() {
+  G.prog.capitulo = 'duelo';                                          // como o jogo faz ao trocar de capítulo (irParaCapitulo)
+  await CAPITULOS.duelo.entrar(false);
+  const duelo = G.duelo;
+  m.reg.length = 0;
+  for (const nome of ['som', 'arma:partida', 'capitulo']) G.events.on(nome, (d) => m.reg.push([nome, d.id]));
+  return () => { G.events.emit('jogador:piso', {}); duelo.update(1 / 60); };
+}
+const terminarODuelo = async () => ate(await abrirOFim());
+
+test('quando o duelo acaba (o piso é atingido) a cena final começa: barra de chefe, piso e dicas já desfeitos, duelo esquecido, modo cena', async () => {
+  G.prog.capitulo = 'duelo';
+  await CAPITULOS.duelo.entrar(false);
+  const duelo = G.duelo;
+  G.palco.travarFalas = true;
+  G.events.emit('jogador:piso', {});
+  duelo.update(1 / 60);
+  await girar();
+  assert.equal(G.director.ativo, true);
+  assert.deepEqual(m.avisos('cena:inicio').map((c) => c.id), ['praca_fim']);
+  assert.equal(G.mode, 'cutscene');
+  assert.equal(G.chefe, null);
+  assert.equal(G.duelo, null);
+  assert.equal(G.player.hpPiso, 0);
+  assert.equal(G.ajuda, '');
+  assert.equal(m.avisos('duelo:fim').length, 1);
+});
+
+test('um duelo cancelado (voltar ao título, trocar de reino) não começa a cena final, mesmo que o piso chegue depois', async () => {
+  G.prog.capitulo = 'duelo';
+  await CAPITULOS.duelo.entrar(false);
+  const duelo = G.duelo;
+  duelo.cancelar();
+  G.events.emit('jogador:piso', {});
+  duelo.update(1 / 60);
+  await girar();
+  assert.equal(G.director.ativo, false);
+  assert.deepEqual(m.avisos('cena:inicio'), []);
+  assert.equal(m.avisos('duelo:fim').length, 0);
+});
+
+test('se o capítulo já não é o do duelo quando ele acaba (um salto de teste), a cena final não toca', async () => {
+  G.prog.capitulo = 'duelo';
+  await CAPITULOS.duelo.entrar(false);
+  const duelo = G.duelo;
+  G.prog.capitulo = 'vale';
+  G.events.emit('jogador:piso', {});
+  duelo.update(1 / 60);
+  await girar();
+  assert.equal(G.director.ativo, false);
+  assert.equal(G.duelo, null, 'o duelo acabado não fica pendurado em G');
+});
+
+test('a cena final: faixas, um corte de câmera antes de cada fala e as cinco falas do roteiro na ordem', async () => {
+  await terminarODuelo();
+  const lista = m.nomes('faixas', 'cam', 'fala');
+  assert.deepEqual(lista[0], ['faixas', true], 'as faixas de cinema primeiro');
+  assert.deepEqual(lista.at(-1), ['faixas', false], 'e tiradas no fim');
+  const falas = lista.filter((r) => r[0] === 'fala').map((r) => [r[1], r[2]]);
+  assert.deepEqual(falas, FALAS.praca_fim);
+  let camera = false;
+  for (const r of lista) {
+    if (r[0] === 'cam') camera = true;
+    if (r[0] === 'fala') { assert.ok(camera, `um corte antes de ${r[1]}: "${r[2].slice(0, 20)}…"`); camera = false; }
+  }
+});
+
+test('depois do corte, Aldren cai ao norte da estaca, de frente para ela, e Gorthak fica em pé ao lado dele, de frente para ele', async () => {
+  await terminarODuelo();
+  const corte = m.reg.findIndex((r) => r[0] === 'cam');
+  const salto = m.reg.findIndex((r) => r[0] === 'teleport');
+  assert.ok(corte >= 0 && salto > corte, 'primeiro a câmera corta, depois Aldren muda de lugar (ninguém vê o salto)');
+  assert.ok(salto < m.reg.findIndex((r) => r[0] === 'fala'), 'e ele já está caído quando a primeira fala começa');
+  const a = FIM_DO_DUELO.aldren, g = FIM_DO_DUELO.gorthak;
+  assert.deepEqual(m.reg[salto].slice(1), [a.x, a.z, a.yaw]);
+  const inimigo = gorthak();
+  assert.deepEqual([inimigo.pos.x, inimigo.pos.z], [g.x, g.z]);
+  assert.ok(volta(inimigo.yaw, Math.atan2(a.x - g.x, a.z - g.z)) < 0.05, 'Gorthak olha para Aldren');
+  assert.ok(a.z < ESTACA.z && Math.abs(a.x - ESTACA.x) < 0.5, 'Aldren cai ao norte da estaca');
+  assert.ok(g.x < a.x && g.z < ESTACA.z, 'Gorthak fica a oeste de Aldren (a linha de Aveline até ele fica livre)');
+  for (const p of [a, g]) assert.ok(Math.hypot(p.x - PRACA.x, p.z - PRACA.z) <= 5, 'perto da estaca, longe do povo em volta (a 5,8 m ou mais)');
+  assert.ok(Math.hypot(a.x - g.x, a.z - g.z) >= 1.7, 'não se tocam (o raio de Gorthak é 0,85 m)');
+});
+
+test('Gorthak e o povo ficam quietos na cena final: ele não acorda sozinho e Aveline olha para Aldren caído', async () => {
+  await terminarODuelo();
+  const inimigo = gorthak();
+  assert.equal(inimigo.aggro, false);
+  assert.equal(inimigo.passivo, true);
+  assert.equal(G.chefe, null);
+});
+
+test('a espada se parte uma vez só: aviso arma:partida {espada}, flags.espadaPartida e metade do dano, antes da primeira fala', async () => {
+  await terminarODuelo();
+  const avisos = m.nomes('arma:partida');
+  assert.deepEqual(avisos, [['arma:partida', 'espada']]);
+  assert.equal(G.prog.flags.espadaPartida, true);
+  assert.equal(G.player.danoMul, 0.5);
+  assert.ok(m.reg.findIndex((r) => r[0] === 'arma:partida') < m.reg.findIndex((r) => r[0] === 'fala'), 'a lâmina quebra antes de Gorthak falar dela');
+});
+
+test('Aldren cai sem passar pela morte: a pose de queda entra por cima, o estado fica livre, e não há aviso de morte nem tela de morte', async () => {
+  const chamadas = [];
+  G.player.an = { playOvr: (...a) => chamadas.push(['playOvr', ...a]), clearOvr: () => chamadas.push(['clearOvr']), stopMove: () => chamadas.push(['stopMove']) };
+  G.player.deathC = { id: 'queda' };
+  G.player.state = 'hurt';                                                           // o golpe final o deixou cambaleando
+  await terminarODuelo();
+  assert.deepEqual(chamadas.filter((c) => c[0] === 'playOvr'), [['playOvr', G.player.deathC, 1, true]], 'a queda, uma vez, ficando no chão');
+  assert.equal(m.avisos('jogador:morreu').length, 0);
+  assert.deepEqual(m.telas, []);
+});
+
+test('o fim da cena final: a tela fica preta ANTES do capítulo limbo (avisado e gravado), sem faixas, de volta ao jogo', async () => {
+  await terminarODuelo();
+  assert.equal(G.prog.capitulo, 'limbo');
+  const escuro = m.reg.findIndex((r) => r[0] === 'escurecer' && r[1] === 0);
+  const limbo = m.reg.findIndex((r) => r[0] === 'capitulo' && r[1] === 'limbo');
+  assert.ok(escuro >= 0 && limbo > escuro, 'escurecer(0) vem antes de passar ao Limbo');
+  assert.ok(m.reg.some((r) => r[0] === 'escurecer' && r[1] > 0), 'a cena que acabou escureceu devagar');
+  assert.equal(m.reg.filter((r) => r[0] === 'capitulo').length, 1, 'só o Limbo foi avisado depois do duelo');
+  assert.deepEqual(m.saves.at(-1).motivo, 'capitulo');
+  assert.equal(m.saves.at(-1).prog.capitulo, 'limbo');
+  assert.equal(m.saves.at(-1).prog.flags.espadaPartida, true, 'o jogo salvo já leva a lâmina partida');
+  assert.equal(G.mode, 'play');
+  assert.equal(G.director.ativo, false);
+  assert.equal(m.nomes('camera:fim').length, 1, 'a câmera voltou ao jogador');
+});
+
+test('a cena final pulada logo no começo (antes de a espada se partir): o fim parte a espada, uma vez só, e termina no Limbo no escuro', async () => {
+  G.palco.cam = () => new Promise(() => {});                          // a primeira câmera nunca termina: a cena fica parada antes de partir a espada
+  const fim = ate(await abrirOFim());
+  await girar();
+  assert.equal(G.director.ativo, true);
+  assert.equal(m.nomes('arma:partida').length, 0, 'ainda inteira');
+  G.director.pular();
+  const r = await fim;
+  assert.equal(r.pulada, true);
+  assert.equal(m.nomes('arma:partida').length, 1);
+  assert.equal(G.prog.flags.espadaPartida, true);
+  assert.equal(G.player.danoMul, 0.5);
+  assert.equal(G.prog.capitulo, 'limbo');
+  assert.ok(m.reg.findIndex((r2) => r2[0] === 'escurecer' && r2[1] === 0) < m.reg.findIndex((r2) => r2[0] === 'capitulo' && r2[1] === 'limbo'));
+  assert.deepEqual(m.nomes('faixas').at(-1), ['faixas', false]);
+  assert.equal(G.mode, 'play');
+});
+
+test('a cena final pulada numa fala (depois de a espada partir) não parte a espada de novo', async () => {
+  G.palco.travarFalas = true;
+  const fim = ate(await abrirOFim());
+  for (let i = 0; i < 200 && m.nomes('fala').length < 1; i++) await girar();
+  assert.equal(m.nomes('fala').length, 1, 'parada na primeira fala');
+  assert.equal(m.nomes('arma:partida').length, 1);
+  G.director.pular();
+  const r = await fim;
+  assert.equal(r.pulada, true);
+  assert.equal(m.nomes('arma:partida').length, 1, 'uma vez só');
+  assert.equal(G.prog.capitulo, 'limbo');
+  assert.equal(m.nomes('faixas').filter((f) => f[1] === false).length, 1, 'o fim rodou uma vez');
+});
+
+test('uma cena final que lança erro no meio também termina no Limbo, com a espada partida e o modo de volta (nenhum caminho deixa o jogo preso em cena)', async () => {
+  const s = silenciar();
+  let r;
+  try {
+    const fim = await abrirOFim();
+    G.palco.cam = () => { throw new Error('a câmera quebrou'); };
+    r = await ate(fim);
+  } finally { s.restaurar(); }
+  assert.equal(r.pulada, false);
+  assert.equal(G.prog.capitulo, 'limbo');
+  assert.equal(m.nomes('arma:partida').length, 1);
+  assert.equal(G.mode, 'play');
+  assert.equal(G.director.ativo, false);
+  assert.equal(s.chamadas.length, 1, 'o erro da cena foi registrado');
+  assert.deepEqual(m.nomes('faixas').at(-1), ['faixas', false]);
+});
+
+test('a cena final avisa os sons: a espada que parte (onde Aldren cai), a canção de Aveline e a tocha (na estaca), nessa ordem', async () => {
+  const avisos = [];
+  G.events.on('som', (d) => avisos.push(d));
+  await terminarODuelo();
+  const dela = avisos.filter((d) => ['espadaPartida', 'cancao', 'tocha'].includes(d.id));         // os sinos e o fogo da vila avisam antes
+  assert.deepEqual(dela.map((d) => d.id), ['espadaPartida', 'cancao', 'tocha']);
+  assert.deepEqual([dela[0].x, dela[0].z], [FIM_DO_DUELO.aldren.x, FIM_DO_DUELO.aldren.z]);
+  for (const d of dela.slice(1)) assert.deepEqual([d.x, d.z], [ESTACA.x, ESTACA.z]);
+  const verso = m.reg.findIndex((r) => r[0] === 'fala' && r[2] === FALAS.praca_fim[3][1]);
+  const cancao = m.reg.findIndex((r) => r[0] === 'som' && r[1] === 'cancao');
+  const tocha = m.reg.findIndex((r) => r[0] === 'som' && r[1] === 'tocha');
+  const corteDoVerso = m.reg.slice(0, verso).map((r) => r[0]).lastIndexOf('cam');
+  assert.ok(corteDoVerso >= 0 && corteDoVerso < cancao && cancao < verso, 'a canção começa com a câmera já no rosto dela, antes do verso');
+  assert.ok(tocha > verso, 'a tocha desce depois do verso');
+});
+
+test('PLANOS_FIM: o foco de cada câmera cai acima da caixa de fala, a câmera fica acima do chão e longe do que filma', async () => {
+  await terminarODuelo();
+  const cameras = m.nomes('cam').map((r) => r[1]);
+  assert.equal(cameras.filter((c) => c.dur === 0).length, PLANOS_FIM.length, 'um corte por plano');
+  let i = -1;
+  for (const c of cameras) {
+    if (c.dur === 0) i++;
+    const plano = c.dur === 0 ? PLANOS_FIM[i].de : PLANOS_FIM[i].ate;
+    assert.ok(plano, `o plano ${i} tem ${c.dur === 0 ? 'corte' : 'movimento lento'}`);
+    const foco = { x: PRACA.x + plano.alvo[0], y: plano.alvo[1], z: PRACA.z + plano.alvo[2] };
+    const t = naTela(xyz(c.pos), xyz(c.alvo), xyz(foco));
+    assert.ok(t.z >= 1.5, `plano ${i}: a câmera fica a ${t.z.toFixed(2)} m do foco (mínimo 1,5 m)`);
+    assert.ok(t.y > 0.25 && t.y < 0.5, `plano ${i}: o foco cai em y = ${t.y.toFixed(3)} (a caixa de fala cobre a parte de baixo)`);
+    assert.ok(Math.abs(t.x) < 0.05, `plano ${i}: o foco fica no meio da largura (x = ${t.x.toFixed(3)})`);
+    assert.ok(c.pos.y >= 0.45, `plano ${i}: a câmera está a ${c.pos.y} m do chão`);
+  }
+});
+
+test('PLANOS_FIM: a câmera não entra em ninguém (o elenco, Gorthak em pé e Aldren caído, nos lugares de verdade) e ninguém fica na frente do foco', () => {
+  montarPraca({ gorthak: false });
+  const altura = (id) => (id.startsWith('aldeao') ? 1.1 : id.startsWith('soldado') ? 1.85 : id === 'corvino' ? 1.8 : id === 'aveline' ? 1.65 : 1.8);
+  const atores = G.npcs.map((n) => ({ id: n.id, x: n.pos.x, z: n.pos.z, alt: altura(n.id) }));
+  atores.push({ id: 'gorthak', x: FIM_DO_DUELO.gorthak.x, z: FIM_DO_DUELO.gorthak.z, alt: 2.8 });
+  atores.push({ id: 'aldren (pés)', x: FIM_DO_DUELO.aldren.x, z: FIM_DO_DUELO.aldren.z, alt: 0.4 });         // caído, de costas, com a cabeça para o norte
+  atores.push({ id: 'aldren (peito)', x: FIM_DO_DUELO.aldren.x, z: FIM_DO_DUELO.aldren.z - 0.8, alt: 0.4 });
+  atores.push({ id: 'aldren (cabeça)', x: FIM_DO_DUELO.aldren.x, z: FIM_DO_DUELO.aldren.z - 1.5, alt: 0.4 });
+  assert.ok(atores.length >= 28, 'o elenco inteiro');
+  PLANOS_FIM.forEach((plano, i) => {
+    for (const [nome, q] of [['corte', plano.de], ['fim do movimento', plano.ate]].filter(([, v]) => v)) {
+      const cam = [PRACA.x + q.pos[0], q.pos[1], PRACA.z + q.pos[2]], foco = [PRACA.x + q.alvo[0], q.alvo[1], PRACA.z + q.alvo[2]];
+      const rotulo = `plano ${i + 1} (${nome})`;
+      for (const a of atores) {
+        const d = Math.hypot(a.x - cam[0], a.z - cam[2]);
+        assert.ok(!(d < 1 && cam[1] < a.alt + 0.3), `${rotulo}: a câmera está dentro de ${a.id} (a ${d.toFixed(2)} m)`);
+        const ex = foco[0] - cam[0], ez = foco[2] - cam[2], naFrente = d > 0 && (a.x - cam[0]) * ex + (a.z - cam[2]) * ez > d * Math.hypot(ex, ez) * Math.cos((55 * Math.PI) / 180);
+        const perto = Math.hypot(Math.max(0, d - 0.35), Math.max(0, cam[1] - a.alt));
+        assert.ok(!(naFrente && perto < 1.2 && a.alt > 1), `${rotulo}: a câmera está colada em ${a.id} (a ${perto.toFixed(2)} m do corpo dele, na frente dela)`);
+        const vx = foco[0] - cam[0], vz = foco[2] - cam[2], t = ((a.x - cam[0]) * vx + (a.z - cam[2]) * vz) / (vx * vx + vz * vz);
+        if (t <= 0.02 || t >= 0.97) continue;
+        const lado = Math.hypot(a.x - (cam[0] + vx * t), a.z - (cam[2] + vz * t)), linha = cam[1] + (foco[1] - cam[1]) * t;
+        assert.ok(!(lado < 0.55 && linha < a.alt), `${rotulo}: ${a.id} fica na frente do foco (a ${lado.toFixed(2)} m da linha de visão, que passa a ${linha.toFixed(2)} m do chão)`);
+      }
+    }
+  });
+});
+
+test('depois da tocha a câmera não mostra mais Aveline (o fogo não aparece), nem no corte, nem no meio, nem no fim do movimento', async () => {
+  await terminarODuelo();
+  const tocha = m.reg.findIndex((r) => r[0] === 'som' && r[1] === 'tocha');
+  assert.ok(tocha >= 0, 'a tocha avisa');
+  const depois = m.reg.slice(tocha).filter((r) => r[0] === 'cam').map((r) => r[1]);
+  assert.equal(depois.length, 2, 'o corte e o movimento até a janela');
+  const [corte, subida] = depois;
+  assert.equal(corte.dur, 0);
+  assert.ok(subida.dur >= 5, 'a subida é lenta');
+  const visivel = (pos, alvo) => [0.1, 0.9, 1.7].some((y) => {
+    const t = naTela(xyz(pos), xyz(alvo), [ESTACA.x, y, ESTACA.z], 62, 21 / 9);          // até numa tela ultralarga
+    return t.z > 0 && Math.abs(t.x) < 1.1 && Math.abs(t.y) < 1.1;
+  });
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+    const pos = { x: corte.pos.x + (subida.pos.x - corte.pos.x) * k, y: corte.pos.y + (subida.pos.y - corte.pos.y) * k, z: corte.pos.z + (subida.pos.z - corte.pos.z) * k };
+    const alvo = { x: corte.alvo.x + (subida.alvo.x - corte.alvo.x) * k, y: corte.alvo.y + (subida.alvo.y - corte.alvo.y) * k, z: corte.alvo.z + (subida.alvo.z - corte.alvo.z) * k };
+    assert.equal(visivel(pos, alvo), false, `a ${Math.round(k * 100)}% do caminho Aveline está no quadro`);
+  }
+});
+
+test('a câmera final sobe até a janela de Aveline: termina de 3 a 8 m da vela, acima da cabeça dos soldados, com a vela no foco, durante a última fala', async () => {
+  await terminarODuelo();
+  const cameras = m.nomes('cam').map((r) => r[1]);
+  const ultima = cameras.at(-1), corte = cameras.at(-2);
+  assert.ok(ultima.dur > 0 && corte.dur === 0);
+  const vela = [VELA_DA_JANELA.x, alturaDoChao() + VELA_DA_JANELA.y, VELA_DA_JANELA.z];
+  const t = naTela(xyz(ultima.pos), xyz(ultima.alvo), vela);
+  assert.ok(t.z >= 3 && t.z <= 8, `a câmera termina a ${t.z.toFixed(2)} m da vela`);
+  assert.ok(Math.abs(t.x) < 0.05 && t.y > 0.25 && t.y < 0.5, `a vela cai em (${t.x.toFixed(3)}, ${t.y.toFixed(3)}) da tela: no meio, acima da caixa de fala`);
+  assert.ok(ultima.pos.y >= 2.5, `a câmera chega a ${ultima.pos.y} m: acima dos soldados (1,85 m)`);
+  assert.ok(ultima.pos.y > corte.pos.y + 1.5, 'e sobe de verdade em relação ao corte de onde saiu');
+  assert.ok(ultima.pos.x > VELA_DA_JANELA.x, 'a câmera olha para a janela vindo da praça (de leste)');
+  const iUltima = m.reg.findIndex((r) => r[0] === 'cam' && r[1] === ultima), iFala = m.reg.findIndex((r) => r[0] === 'fala' && r[2] === FALAS.praca_fim[4][1]);
+  assert.ok(iUltima >= 0 && iFala > iUltima, 'a subida já corre quando Gorthak fala por cima dela');
+});
+
+test('a vela da janela fica a 1,5 m do marcador janelaAveline, na direção para onde ele olha', () => {
+  const d = Math.hypot(VELA_DA_JANELA.x - JANELA.x, VELA_DA_JANELA.z - JANELA.z);
+  assert.ok(Math.abs(d - 1.5) < 1e-9);
+  assert.ok(volta(Math.atan2(VELA_DA_JANELA.x - JANELA.x, VELA_DA_JANELA.z - JANELA.z), JANELA.yaw) < 1e-9);
+  assert.ok(VELA_DA_JANELA.y > 1 && VELA_DA_JANELA.y < 2, 'altura do peitoril, sobre o chão');
+});
+
+test('cenaPracaFim é uma cena de verdade: id, rodar e fim', () => {
+  assert.equal(cenaPracaFim.id, 'praca_fim');
+  assert.equal(typeof cenaPracaFim.rodar, 'function');
+  assert.equal(typeof cenaPracaFim.fim, 'function');
+});
+
+test('limbo.entrar (provisório até a Tarefa 18): a tela clareia e Aldren se levanta, para o jogo não ficar preso no preto depois do duelo', async () => {
+  const chamadas = [];
+  G.player.an = { clearOvr: () => chamadas.push('clearOvr'), stopMove() {} };
+  G.player.state = 'free';
+  await CAPITULOS.limbo.entrar(false);
+  assert.deepEqual(chamadas, ['clearOvr']);
+  assert.ok(m.nomes('clarear').length >= 1);
+});
+
+// o chão do mundo falso de teste é plano em y = 0
+function alturaDoChao() { return G.world.height(0, 0); }

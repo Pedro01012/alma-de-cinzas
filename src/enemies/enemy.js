@@ -2,6 +2,8 @@
 // poise, atordoamento, morte e corpo que afunda. O comportamento vem da ficha `cfg` (veja legion.js).
 // Contrato de entidade (docs/ARQUITETURA.md §9, usado por combat.js):
 //   { pos, vel, yaw, radius, height, team:'enemy', alive, aggro, stunned, st, timeK, takeHit(pkt) → 0|1|2|4, stun(t), stagger(t), wake(), hurtDot(d,tipo), update(dt) }
+// Campos opcionais da ficha, para chefes (src/enemies/gorthak.js): `passivo` (só acorda por wake()), `semCambalear` (ignora stagger() e golpe pesado),
+// `aparado` (s: aparar o faz recuar nesse tempo, sem janela de dano), `danoFixo` (todo golpe tira `dmg`, sem o multiplicador do golpe).
 // Sem alocações por quadro: vetores e tabelas temporários no módulo.
 import * as THREE from 'three';
 import { G } from '../state.js';
@@ -25,12 +27,14 @@ export class Enemy {
     this.team = 'enemy'; this.radius = cfg.radius; this.height = cfg.height;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = yaw; this.look = yaw; this.home = { x, z, yaw };
     this.grounded = true; this.wx = 0; this.wz = 0; this.k = 12;
-    this.maxHp = cfg.hp; this.hp = cfg.hp; this.maxPoise = cfg.poise; this.poise = cfg.poise; this.poiseT = 0;
+    this.maxHp = cfg.hp; this.hp = cfg.hp; this.hpMin = 0; this.maxPoise = cfg.poise; this.poise = cfg.poise; this.poiseT = 0;
     this.alive = true; this.aggro = false; this.state = 'idle'; this.stT = 0; this.deadT = 0; this.sink = 0; this.recT = 0;
     this.stunT = 0; this.stunned = false; this.stagDur = 0;
     this.st = newStatus(); this.timeK = 1;                              // estados alterados (status.js) e fator de tempo (1 normal, <1 lento, 0 parado)
     this.token = false; this.tokenT = 0; this.atkCool = 0.5 + this.rnd(); this.m = null; this.mi = 0; this.next = 0; this.chain = 0; this.hitSet = []; this.shocked = false;
     this.guarding = false; this.guardT = 0; this.guardCool = 0; this.guardStam = cfg.guardStam || 0; this.seenAtk = -1;
+    this.passivo = !!cfg.passivo;                                       // sem percepção: só acorda por wake() (a cena decide)
+    this.golpeImparavel = null; this._golpeDaCena = false;              // (e, golpe) → true: a cena decide o golpe que está na janela de acerto, no lugar do combate (o fim do duelo do prólogo); true = este golpe já foi dela
     this.dir = this.rnd() < 0.5 ? -1 : 1; this.dirT = 2 + this.rnd() * 3; this.idleT = 2 + this.rnd() * 4;
     this.rig = new Rig(cfg.kit, { scale: cfg.scale }); this.rig.root.name = 'inimigo-' + cfg.id + '-' + this.id; G.scene.add(this.rig.root);
     this.w = getWeapon(cfg.weapon); equip(this.rig, cfg.weapon, cfg.equip);
@@ -47,7 +51,7 @@ export class Enemy {
   // percebeu o jogador: entra em combate e avisa quem está perto
   wake() {
     if (this.aggro || !this.alive) return;
-    this.aggro = true; if (this.state === 'idle' || this.state === 'return') this._go('chase');
+    this.passivo = false; this.aggro = true; if (this.state === 'idle' || this.state === 'return') this._go('chase');
     this.atkCool = Math.max(this.atkCool, 0.45 + this.rnd() * 0.4);              // tempo de reação: não ataca no mesmo instante em que percebe o jogador
     this.rig.flash(0.7, 0.3, 0.12, 0.22);
     if (G.combat) G.combat.alert(this.pos.x, this.pos.z, this.cfg.alertR, this);
@@ -56,13 +60,36 @@ export class Enemy {
   // atordoado (aparado, guarda quebrada): fica aberto a golpes críticos por `t` segundos
   stun(t) {
     if (!this.alive) return;
+    const c = this.cfg;
+    if (c.aparado) return this._recuar(c.aparado);                      // chefe: aparar o faz recuar, sem janela de dano
+    if (c.semCambalear) return;
     this.stunT = Math.max(this.stunT, t); this.stunned = true;
     this._staggerFor(t);
     this.rig.flash(0.3, 0.5, 0.8, 0.25);
   }
   // interrompe o que faz (golpe, guarda, ficha de ataque) e cambaleia por t s, sem ficar aberto a golpe crítico (≠ stun)
-  stagger(t) { if (this.alive) this._staggerFor(t); }
+  stagger(t) { if (this.alive && !this.cfg.semCambalear) this._staggerFor(t); }
+  // aparado por quem tem `aparado` na ficha: larga o golpe e a ficha de ataque, é empurrado para longe de quem aparou e fica `t` s em recover (não fica atordoado)
+  _recuar(t) {
+    const c = this.cfg, P = G.player;
+    this.guarding = false; this._drop(); this.m = null; this.an.stopMove(); this.an.mspeed = 1;
+    this.recT = t; this._go('recover'); this.atkCool = Math.max(this.atkCool, c.cool[0]);
+    if (P) {
+      const dx = this.pos.x - P.pos.x, dz = this.pos.z - P.pos.z, il = 1 / (Math.hypot(dx, dz) || 1);
+      this.vel.x += dx * il * 2.4; this.vel.z += dz * il * 2.4;
+      this.an.hit(angDiff(this.yaw, Math.atan2(-dx, -dz)), 0.5);
+    }
+    this.rig.flash(0.3, 0.5, 0.8, 0.25);
+  }
+  // A cena tomou o lugar do combate (fim do duelo do prólogo): larga tudo, para onde está e não percebe mais ninguém. wake() o traz de volta.
+  pacificar() {
+    this.aggro = false; this.passivo = true; this.guarding = false; this._drop(); this.m = null; this.golpeImparavel = null; this.hitSet.length = 0;
+    this.an.stopMove(); this.an.mspeed = 1; this.an.clearOvr(); this.wx = this.wz = 0;
+    this.home.x = this.pos.x; this.home.z = this.pos.z; this.home.yaw = this.yaw; this.look = this.yaw; this.idleT = 1e9;     // fica olhando para onde olha
+    this._go('idle');
+  }
   _staggerFor(t) {
+    if (this.cfg.semCambalear) return;
     this.guarding = false; this._drop(); this.m = null;
     if (this.state !== 'stagger') { this.an.stopMove(); this.an.mspeed = 1; this.an.playOvr(STAG, 1, true); this._go('stagger'); this.stagDur = t; }
     else this.stagDur = Math.max(this.stagDur - this.stT, t) + this.stT;       // já cambaleando: só estende
@@ -86,7 +113,7 @@ export class Enemy {
     if (c.shield && !this.guarding && this.guardStam < c.guardStam) this.guardStam = Math.min(c.guardStam, this.guardStam + 10 * dt);
     if (this.token) { this.tokenT += dt; if (this.tokenT > 7 && this.state !== 'attack') this._drop(); }
     // percepção: cone à frente + um raio de "ouvido" em volta
-    if (!this.aggro) { if (P.alive && (d < c.sense || (d < c.sight && Math.abs(angDiff(this.yaw, toP)) < c.fov * 0.5))) this.wake(); }
+    if (!this.aggro) { if (!this.passivo && P.alive && (d < c.sense || (d < c.sight && Math.abs(angDiff(this.yaw, toP)) < c.fov * 0.5))) this.wake(); }
     else if (!P.alive || d > c.lose) { this.aggro = false; this.guarding = false; this._drop(); if (this.state !== 'stagger') { this.m = null; this.an.stopMove(); this._go('return'); } }
     // máquina de estados: define a velocidade desejada (wx, wz) e a rapidez com que é alcançada (k)
     this.wx = 0; this.wz = 0; this.k = 12;
@@ -157,7 +184,7 @@ export class Enemy {
   _planAttack() { const r = this.rnd(); this.next = r < 0.5 ? 0 : r < 0.78 ? 2 : 1; this.chain = this.rnd() < this.cfg.chain ? 1 : 0; }
   _startAttack(i) {
     const m = this.w.lightC[i % this.w.lightC.length], c = this.cfg;
-    this.m = m; this.mi = i; this.an.play(m.c, c.windSpeed); this.an.mspeed = c.windSpeed; this.hitSet.length = 0; this.shocked = false;
+    this.m = m; this.mi = i; this.an.play(m.c, c.windSpeed); this.an.mspeed = c.windSpeed; this.hitSet.length = 0; this.shocked = false; this._golpeDaCena = false;
     this._go('attack'); this.guarding = false;
     this.rig.flash(0.7, 0.3, 0.1, 0.2);                            // brilho curto: o sinal de que o golpe vem aí
   }
@@ -167,7 +194,10 @@ export class Enemy {
     // a preparação é lenta (dá para ler e reagir), o golpe em si é rápido
     an.mspeed = tA < m.hit[0] - 0.05 ? c.windSpeed : c.strikeSpeed;
     if (tA < m.hit[0] * 0.6) this.yaw = dampAngle(this.yaw, toP, c.turn * 0.8, dt);           // ainda mira durante o começo da preparação
-    if (tA >= m.hit[0] && tA <= m.hit[1]) G.combat.melee(this, m, c.dmg, this.hitSet);
+    if (tA >= m.hit[0] && tA <= m.hit[1]) {
+      if (this.golpeImparavel && !this._golpeDaCena && this.golpeImparavel(this, m)) this._golpeDaCena = true;     // a cena bateu: o resto da janela de acerto não bate de novo
+      if (!this._golpeDaCena) G.combat.melee(this, m, c.danoFixo ? c.dmg / m.dmg : c.dmg, this.hitSet);
+    }
     // avanço logo antes da janela de acerto
     const a0 = Math.max(0, m.hit[0] - 0.2), a1 = m.hit[0] + 0.06;
     if (m.lunge && tA >= a0 && tA <= a1) { const v = m.lunge * c.lunge * an.mspeed / (a1 - a0); this.wx = Math.sin(this.yaw) * v; this.wz = Math.cos(this.yaw) * v; this.k = 26; }
@@ -214,7 +244,7 @@ export class Enemy {
         this.stun(1.1 + 0.15 * P.stagger);
       } else { this.guardStam -= dmg * c.guardCost; dmg *= 1 - c.absorb; blocked = true; }
     }
-    this.hp = Math.max(0, this.hp - dmg);
+    this.hp = Math.max(this.hpMin, this.hp - dmg);                                    // `hpMin`: a cena segura a vida de um chefe acima de um piso (o duelo do prólogo)
     if (!this.aggro) this.wake();
     const a = this.m && this.state === 'attack' && this.an.moveTime < this.m.hit[0] ? 1.35 : 1;      // quem está preparando o golpe aguenta menos
     if (blocked) {
@@ -230,13 +260,13 @@ export class Enemy {
     const kb = this.st.freeze > 0 ? 0 : 1.2 + P.stagger * 0.9;                       // congelado não é empurrado (a velocidade ficaria guardada até o degelo)
     this.vel.x += P.nx * kb; this.vel.z += P.nz * kb;
     if (this.hp <= 0) { this.die(P); return 4; }
-    if (this.state !== 'stagger' && (this.poise <= 0 || P.stagger >= 3)) { this.poise = this.maxPoise * 0.6; this._staggerFor(0.7 + 0.1 * P.stagger); }
+    if (this.state !== 'stagger' && !c.semCambalear && (this.poise <= 0 || P.stagger >= 3)) { this.poise = this.maxPoise * 0.6; this._staggerFor(0.7 + 0.1 * P.stagger); }
     return 1;
   }
   // dano contínuo (queimadura): sem empurrão, poise nem hit-stop
   hurtDot(dmg, kind = 'fire') {
     if (!this.alive) return;
-    const r = this.cfg.res && this.cfg.res[kind]; this.hp = Math.max(0, this.hp - dmg * (r === undefined ? 1 : r));
+    const r = this.cfg.res && this.cfg.res[kind]; this.hp = Math.max(this.hpMin, this.hp - dmg * (r === undefined ? 1 : r));
     if (!this.aggro) this.wake();
     if (this.hp <= 0) this.die(null);
   }

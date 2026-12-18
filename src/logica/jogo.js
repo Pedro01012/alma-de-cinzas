@@ -62,6 +62,9 @@ export function criarJogo(deps) {
 
   // O mundo some e `G.prog` zera, sem esperar nada. Cada parte é isolada: uma que falha não deixa o resto de pé.
   function descartarMundo() {
+    const duelo = G.duelo; G.duelo = null;                   // primeiro: ele desfaz o piso de vida e a barra de chefe, e o Gorthak ainda existe para largar a luta
+    if (duelo) seguro('o duelo', () => duelo.cancelar());
+    G.ajuda = '';
     for (let i = G.npcs.length - 1; i >= 0; i--) { const n = G.npcs[i]; seguro('o dispose de um NPC', () => n.dispose()); }
     G.npcs.length = 0;
     for (let i = G.enemies.length - 1; i >= 0; i--) { const e = G.enemies[i]; seguro('o dispose de um inimigo', () => e.dispose()); }

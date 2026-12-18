@@ -1,6 +1,6 @@
-// Os capítulos do prólogo (desenho §5.1–5.2; ROTEIRO §8.1–8.2): a Ponte, a Praça e o começo do duelo. É aqui que a história decide
-// quando começar, onde pôr cada um e o que o Diretor mostra; o desenho de tudo (modelos, casas, chuva, sons) é do GPT e chega pelos avisos
-// (`clima`, `som`, `capitulo`) e pelas poses dos NPCs.
+// Os capítulos do prólogo (desenho §5.1–5.6; ROTEIRO §8.1–8.2): a Ponte, a Praça, o duelo com Gorthak e o fim da Praça. É aqui que a história
+// decide quando começar, onde pôr cada um e o que o Diretor mostra; o desenho de tudo (modelos, casas, chuva, sons) é do GPT e chega pelos
+// avisos (`clima`, `som`, `capitulo`, `arma:partida`) e pelas poses dos NPCs.
 //
 //   CAPITULOS[id].entrar(continuando)   o que o jogo chama ao começar ou continuar um capítulo (src/logica/jogo.js)
 //   irParaCapitulo(id)                  a troca de verdade: muda o capítulo do progresso, entra nele e grava (motivo 'capitulo')
@@ -11,18 +11,21 @@
 // importa para o capítulo da Ponte: Aldren já está no ponto de retorno que o arquivo guardou, e não é tirado de lá.
 //
 // A Praça nasce de um gatilho de área (src/logica/gatilhos.js): a 30 m do centro a cena começa. Pular a cena, perdê-la por um erro ou
-// fechar o jogo no meio levam ao mesmo lugar: o `fim` da cena sempre passa ao capítulo seguinte, com tudo posto.
+// fechar o jogo no meio levam ao mesmo lugar: o `fim` da cena sempre passa ao capítulo seguinte, com tudo posto. O duelo (src/historia/duelo.js)
+// sempre termina, e quando termina a cena final da Praça toca e leva ao Limbo.
 //
 // Convenções de lugar: o centro da praça é o marcador `praca`; os pontos de câmera abaixo são relativos a ele (x leste, z SUL, y para cima;
 // o NORTE é −z, de onde Aldren chega pela ponte). O personagem olha para +Z: yaw 0 = para o sul.
 import { G } from '../state.js';
 import { Npc } from '../logica/npcs.js';
+import { spawn } from '../enemies/index.js';
 import { marcador } from '../logica/lugares.js';
 import { definirRetorno } from '../logica/morte.js';
 import { atmosferaDe } from '../logica/reinos.js';
 import { CAPITULOS_VALIDOS, novoProgresso } from '../logica/progresso.js';
 import { mulberry32 } from '../util.js';
 import { FALAS } from './falas.js';
+import { Duelo } from './duelo.js';
 
 const PONTE = marcador('ponte'), PRACA = marcador('praca'), ESTACA = marcador('estaca'), CAPELA = marcador('capela'), JANELA = marcador('janelaAveline');
 
@@ -42,6 +45,25 @@ const CHEGADA_PONTE = Object.freeze({ x: PONTE.x, z: PONTE.z, yaw: YAW_PONTE });
 export const INICIO_DUELO = Object.freeze({
   aldren: Object.freeze({ x: PRACA.x, z: PRACA.z - 6.5, yaw: 0 }),
   gorthak: Object.freeze({ x: PRACA.x, z: PRACA.z - 1.9, yaw: Math.PI }),
+});
+
+const SEMENTE_GORTHAK = 0x601a;
+
+// A cena final: Aldren caído de costas ao norte da estaca, de pés para ela (Aveline o vê de frente), e Gorthak em pé a oeste dele, de frente
+// para ele. A 4 m do centro, bem dentro do povo (que fica a 6 m ou mais), e fora da linha entre Aveline e Aldren.
+const ALDREN_FIM = Object.freeze({ x: ESTACA.x, z: ESTACA.z - 3.6 });
+const GORTHAK_FIM = Object.freeze({ x: ESTACA.x - 1.9, z: ESTACA.z - 3.3 });
+export const FIM_DO_DUELO = Object.freeze({
+  aldren: Object.freeze({ ...ALDREN_FIM, yaw: 0 }),
+  gorthak: Object.freeze({ ...GORTHAK_FIM, yaw: Math.atan2(ALDREN_FIM.x - GORTHAK_FIM.x, ALDREN_FIM.z - GORTHAK_FIM.z) }),
+});
+
+// A vela que ainda arde na janela de Aveline, "a última chama": 1,5 m à frente do marcador da primeira Vela, na direção para onde ele olha,
+// à altura do peitoril (`y` é a altura sobre o chão). A câmera da cena final termina nela. O desenho da casa e da vela é do GPT.
+export const VELA_DA_JANELA = Object.freeze({
+  x: JANELA.x + Math.sin(JANELA.yaw) * 1.5,
+  y: 1.45,
+  z: JANELA.z + Math.cos(JANELA.yaw) * 1.5,
 });
 
 export const OBJETIVOS = Object.freeze({
@@ -96,10 +118,10 @@ function avisarSons() {
 }
 
 // A vila sob a chuva do fim da tarde, com o elenco da praça de pé: a ponte, a praça e o duelo começam todos assim.
-function prepararVila(fase) {
+function prepararVila(fase, opcoes) {
   aplicarFase(fase);
   G.events?.emit('clima', { tipo: 'chuva' });
-  montarPraca();
+  montarPraca(opcoes);
   avisarSons();
 }
 
@@ -166,7 +188,8 @@ function garantirNpc(id, dados, pose) {
 
 // Aveline na estaca, Gorthak a pé, Corvino com o pergaminho, 16 aldeões de cabeça baixa e 8 soldados da Legião em volta, de frente para a estaca.
 // Sempre os mesmos lugares (semente fixa, sorteados na mesma ordem mesmo quando parte do elenco já existe) e a pelo menos 0,9 m um do outro.
-export function montarPraca() {
+// `gorthak: false` deixa o Gorthak de fora: no duelo ele é um inimigo (src/enemies/gorthak.js), não o NPC da cena.
+export function montarPraca({ gorthak = true } = {}) {
   const rnd = mulberry32(SEMENTE_DO_POVO);
   const passo = (2 * Math.PI - 2 * ABERTURA) / (ALDEOES - 1);
   const em = (passos, r, semente) => {                                      // um ponto do arco (em passos desde a borda da entrada), com um tremor de ±0,02 rad para não parecer régua
@@ -179,7 +202,7 @@ export function montarPraca() {
   for (let j = 0; j < SOLDADOS; j++) soldados.push(em(2 * j + 0.5, 7.6 + 0.3 * rnd(), 140 + j));   // entre dois aldeões, um passo atrás deles
 
   garantirNpc('aveline', { modelo: 'aveline', x: ESTACA.x, z: ESTACA.z, yaw: ESTACA.yaw }, POSES.amarrada);
-  garantirNpc('gorthak', { modelo: 'gorthak', ...INICIO_DUELO.gorthak }, 'parado');
+  if (gorthak) garantirNpc('gorthak', { modelo: 'gorthak', ...INICIO_DUELO.gorthak }, 'parado');
   garantirNpc('corvino', { modelo: 'corvino', x: PRACA.x - 3.2, z: PRACA.z - 1.6, yaw: Math.PI }, POSES.ler);
   aldeoes.forEach((a, i) => garantirNpc(`aldeao-${i}`, { modelo: 'aldeao', ...a }, POSES.cabecaBaixa));
   soldados.forEach((s, j) => garantirNpc(`soldado-${j}`, { modelo: 'soldado', ...s }, 'parado'));
@@ -255,7 +278,93 @@ export const cenaPraca = {
     d.clarear(0);
     const corvino = npcPorId('corvino');
     if (corvino) d.pose(corvino, 'parado');
-    irParaCapitulo('duelo');                                        // o duelo (Tarefa 17) assume daqui; por ora Aldren fica no começo dele
+    irParaCapitulo('duelo');                                        // o duelo (src/historia/duelo.js) assume daqui
+  },
+};
+
+// ---------- a cena final da Praça (§8.2: de "Era uma boa lâmina…" até "Enterrem o cavaleiro com ela…") ----------
+
+// Os planos da cena final, no formato de PLANOS: um corte (`de`) por plano e, no último, o movimento lento até a vela (`ate`). Os quatro primeiros
+// vão com as quatro primeiras falas de FALAS.praca_fim (a quarta é o verso da canção); o quinto, com a última, a de Gorthak, por cima da subida.
+// Depois da tocha nenhum plano mostra Aveline (o fogo não aparece): o corte vai para o céu, da altura dos olhos de Aldren caído, e a câmera sobe
+// para o oeste até a janela da casa dela.
+export const PLANOS_FIM = Object.freeze([
+  { de: { pos: [1.9, 0.9, -1.3], alvo: [-1.9, 2.3, -3.3] } },                                   // Gorthak, de baixo para cima, em pé ao lado de Aldren: "Era uma boa lâmina."
+  { de: { pos: [1.4, 0.8, -4.0], alvo: [0, 1.3, 0] } },                                         // Aveline inteira, na estaca, vista do chão ao lado de Aldren: "Olhe para mim."
+  { de: { pos: [1.2, 1.55, -2.5], alvo: [0, 1.6, 0] } },                                        // Aveline: "Eu não tenho medo do escuro."
+  { de: { pos: [0.7, 1.55, -1.6], alvo: [0, 1.62, 0] } },                                       // Aveline, perto: o verso
+  {
+    de: { pos: [1.6, 0.5, -5.0], alvo: [-5.0, 9.0, -5.2] },                                     // o céu e a chuva, para o oeste
+    ate: { pos: [-7.6, 3.3, -2.0], alvo: [VELA_DA_JANELA.x - PRACA.x, VELA_DA_JANELA.y, VELA_DA_JANELA.z - PRACA.z], dur: 8 },   // sobe, acima da cabeça dos soldados, até a vela
+  },
+]);
+
+const som = (id, { x, z }) => G.events?.emit('som', { id, x, z });
+
+// A lâmina se parte, uma vez só (a cena pulada também a parte, no `fim`): metade do dano daqui em diante, até Hilda refazê-la (Vale-Claro).
+function partirEspada() {
+  const prog = G.prog;
+  if (!prog) return;
+  const jaPartida = prog.flags.espadaPartida === true;
+  prog.flags.espadaPartida = true;
+  if (G.player) G.player.danoMul = 0.5;
+  if (!jaPartida) G.events?.emit('arma:partida', { id: 'espada' });
+}
+
+// Aldren cai e fica caído, sem passar pela morte (nada de tela de morte, nem aviso de morte): a queda do Player por cima, o estado livre.
+function derrubarAldren() {
+  const p = G.player;
+  if (!p) return;
+  p.state = 'free'; p.stT = 0; p.m = null;
+  p.an?.stopMove?.();
+  if (p.an && p.deathC) p.an.playOvr(p.deathC, 1, true);
+}
+
+// Gorthak, o inimigo do duelo, vai para o lado de Aldren, de frente para ele, e fica quieto ali (pacificar() faz daquele o novo lugar dele).
+function posicionarGorthak() {
+  const g = (G.enemies ?? []).find((e) => e.cfg?.id === 'gorthak');
+  if (!g) return;
+  const { x, z, yaw } = FIM_DO_DUELO.gorthak;
+  g.pos.x = x; g.pos.z = z; g.vel.set(0, 0, 0); g.yaw = yaw;
+  g.pacificar();
+}
+
+// O fim da Praça: o duelo acabou (Aldren no piso de vida). A lâmina se parte, Gorthak a comenta, Aveline chama Aldren e canta, a tocha desce, e a
+// câmera já sobe para a vela da janela dela (Aveline queimando não aparece). A tela escurece, e o `fim` (também o da cena pulada ou com erro)
+// passa ao Limbo com a tela preta e a lâmina partida.
+export const cenaPracaFim = {
+  id: 'praca_fim',
+  async rodar(d) {
+    const aveline = npcPorId('aveline');
+    d.faixas(true);
+    await d.cam(camera(PLANOS_FIM[0].de));                          // o corte esconde a troca de lugar: Aldren cai ao norte da estaca e Gorthak vem para o lado dele
+    colocarAldren(FIM_DO_DUELO.aldren);
+    posicionarGorthak();
+    if (aveline) await d.olhar(aveline, G.player.pos);              // "Aveline o encontra com os olhos"
+    som('espadaPartida', FIM_DO_DUELO.aldren);
+    partirEspada();
+    derrubarAldren();
+    await d.espera(1.2);
+    await d.fala(...FALAS.praca_fim[0]);
+    for (let i = 1; i <= 3; i++) {
+      await d.cam(camera(PLANOS_FIM[i].de));
+      if (i === 3) som('cancao', ESTACA);                           // Aveline canta, baixo: o verso começa com a câmera já no rosto dela
+      await d.fala(...FALAS.praca_fim[i]);
+    }
+    await d.espera(0.6);
+    som('tocha', ESTACA);                                           // a tocha desce e o fogo pega; a câmera já saiu de lá
+    const ultimo = PLANOS_FIM[4];
+    await d.cam(camera(ultimo.de));
+    d.cam(camera(ultimo.ate)).catch(() => {});                      // a subida até a vela corre por baixo da última fala
+    await d.fala(...FALAS.praca_fim[4]);
+    await d.espera(1);
+    await d.escurecer(2.5);
+  },
+  fim(d) {
+    partirEspada();                                                 // pulada antes do corte, a lâmina se parte do mesmo jeito (uma vez só)
+    d.faixas(false);
+    d.escurecer(0);                                                 // a tela fica preta: quem entra no Limbo clareia dela
+    irParaCapitulo('limbo');
   },
 };
 
@@ -287,13 +396,48 @@ function entrarNaPraca() {
   void G.director?.tocar(cenaPraca);
 }
 
-// Até a Tarefa 17 trazer o duelo de verdade: Aldren e Gorthak nas posições do começo, e o retorno ali (cair no duelo recomeça nele).
+// Larga o duelo que estiver em andamento (cancelado, sem aviso de fim) e o Gorthak dele: entrar no capítulo de novo recomeça a luta limpa.
+function desfazerDuelo() {
+  const antigo = G.duelo;
+  G.duelo = null;
+  if (antigo) {
+    try { antigo.cancelar(); } catch (e) { console.error('[prologo] não consegui cancelar o duelo:', e); }
+  }
+  for (const e of [...(G.enemies ?? [])]) if (e.cfg?.id === 'gorthak') e.dispose();
+}
+
+// O duelo acabou sozinho (o piso de vida foi atingido): a cena final começa, se ainda é a vez dela. Um duelo cancelado (voltar ao título, trocar
+// de reino) nunca chega aqui, e um duelo que já não é o de G não faz nada.
+function aoTerminarODuelo(duelo) {
+  if (G.duelo !== duelo) return;
+  G.duelo = null;
+  if (G.prog?.capitulo !== 'duelo') return;
+  void G.director?.tocar(cenaPracaFim);
+}
+
+// §5.6: Aldren e Gorthak nas posições do começo, vida cheia, e o duelo (que sempre termina). O retorno é o começo dele: cair no duelo, ou
+// continuar um jogo salvo nele, recomeça a luta. O Gorthak da luta é um inimigo; o NPC da cena da Praça, se veio dela, sai.
 function entrarNoDuelo() {
-  prepararVila(FASE.praca);
+  desfazerDuelo();
+  prepararVila(FASE.praca, { gorthak: false });
   G.objetivo?.limpar();
   G.gatilhos?.remover('praca');
+  npcPorId('gorthak')?.dispose();
   colocarAldren(INICIO_DUELO.aldren);
   definirRetorno({ reino: 'valdoria', ...INICIO_DUELO.aldren });
+  G.player?.recuperar?.();
+  const { x, z, yaw } = INICIO_DUELO.gorthak;
+  const gorthak = spawn('gorthak', x, z, yaw, SEMENTE_GORTHAK);
+  const duelo = new Duelo({ x: PRACA.x, z: PRACA.z });
+  G.duelo = duelo;
+  duelo.iniciar(gorthak);
+  duelo.terminou.then(() => aoTerminarODuelo(duelo));
+}
+
+// Até a Tarefa 18 trazer o Limbo de verdade: Aldren se levanta da queda e a tela clareia, para o jogo não ficar preso no preto do fim da Praça.
+function entrarNoLimboProvisorio() {
+  G.player?.an?.clearOvr?.();
+  void G.palco?.clarear?.(1.5);
 }
 
 // Todo capítulo avisa `capitulo {id}` ao entrar; sem progresso (campo de treino) não há capítulo nenhum.
@@ -312,7 +456,7 @@ export const CAPITULOS = {
   ponte: capitulo('ponte', entrarNaPonte),
   praca: capitulo('praca', entrarNaPraca),
   duelo: capitulo('duelo', entrarNoDuelo),
-  limbo: capitulo('limbo', () => {}),        // Tarefa 18
+  limbo: capitulo('limbo', entrarNoLimboProvisorio),        // Tarefa 18
   vale: capitulo('vale', () => {}),          // Tarefa 19
   livre: capitulo('livre', () => {}),        // Tarefa 20
 };

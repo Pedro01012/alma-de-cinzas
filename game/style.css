@@ -109,10 +109,11 @@ html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#eadfc6;
    Contrato para o redesenho: `.ui-hud2` mora DENTRO de `.hud` (some junto com ele no título, nas cenas e na câmera livre). A lógica só troca
    texto, a classe `.on` (parte visível), `.cheio` (frasco cheio) e a largura de `.ui-chefe-vida`; todo o resto é CSS livre. Estrutura:
    .ui-objetivo(.on) > .ui-objetivo-rotulo + .ui-objetivo-texto · .ui-status > .ui-marca(.on) > 7 × i.ui-runa(.on), .ui-cinzas(.on) > .ui-cinzas-rotulo + .ui-cinzas-n,
-   .ui-frascos(.on) > i.ui-frasco(.cheio) · .ui-dica(.on) > b.ui-dica-tecla + .ui-dica-texto · .ui-chefe(.on) > .ui-chefe-nome + .ui-chefe-barra > i.ui-chefe-vida */
+   .ui-frascos(.on) > i.ui-frasco(.cheio) · .ui-dica(.on) > b.ui-dica-tecla + .ui-dica-texto · .ui-ajuda(.on) > .ui-ajuda-texto (dicas de uma linha, ex.: as do duelo)
+   · .ui-chefe(.on) > .ui-chefe-nome + .ui-chefe-barra > i.ui-chefe-vida */
 .ui-hud2 { position: absolute; inset: 0; pointer-events: none; }
-.ui-objetivo, .ui-dica, .ui-chefe { position: absolute; opacity: 0; transition: opacity .35s; }
-.ui-objetivo.on, .ui-dica.on, .ui-chefe.on { opacity: 1; }
+.ui-objetivo, .ui-dica, .ui-ajuda, .ui-chefe { position: absolute; opacity: 0; transition: opacity .35s; }
+.ui-objetivo.on, .ui-dica.on, .ui-ajuda.on, .ui-chefe.on { opacity: 1; }
 .ui-objetivo { left: 30px; top: 26px; max-width: clamp(160px, 24vw, 300px); padding: 6px 34px 8px 12px; border-left: 2px solid rgba(216, 192, 138, .7); background: linear-gradient(90deg, rgba(8, 8, 12, .42), rgba(8, 8, 12, 0)); text-shadow: 0 1px 3px #000, 0 2px 10px #000; }
 .ui-objetivo-rotulo { display: block; margin-bottom: 3px; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #d8c08a; }
 .ui-objetivo-texto { display: block; font-size: 17px; line-height: 1.3; color: #f0e2bd; }
@@ -131,6 +132,8 @@ html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#eadfc6;
 .ui-dica { left: 50%; bottom: 15vh; display: flex; align-items: center; gap: 12px; padding: 5px 40px 5px 10px; transform: translateX(-50%); white-space: nowrap; background: linear-gradient(90deg, transparent, rgba(8, 8, 12, .62) 16%, rgba(8, 8, 12, .62) 84%, transparent); text-shadow: 0 2px 8px #000; }
 .ui-dica-tecla { display: inline-block; min-width: 1.5em; box-sizing: border-box; padding: 2px 9px; border: 1px solid rgba(216, 192, 138, .75); border-radius: 3px; background: rgba(8, 8, 12, .7); font-size: 18px; font-weight: normal; text-align: center; color: #f0e2bd; box-shadow: 0 0 10px rgba(216, 192, 138, .25); }
 .ui-dica-texto { font-size: clamp(17px, 1.6vw, 22px); color: #f6ecd2; }
+.ui-ajuda { left: 50%; bottom: calc(5vh + 62px); max-width: 92vw; box-sizing: border-box; padding: 5px 34px; transform: translateX(-50%); text-align: center; background: linear-gradient(90deg, transparent, rgba(8, 8, 12, .6) 14%, rgba(8, 8, 12, .6) 86%, transparent); text-shadow: 0 2px 8px #000; }
+.ui-ajuda-texto { font-size: clamp(14px, 1.35vw, 19px); letter-spacing: .04em; color: #f6ecd2; }
 .ui-chefe { left: 50%; bottom: 5vh; width: clamp(260px, 40vw, 560px); transform: translateX(-50%); text-align: center; text-shadow: 0 2px 8px #000; }
 .ui-chefe-nome { margin-bottom: 6px; font-size: clamp(14px, 1.5vw, 20px); letter-spacing: .24em; text-transform: uppercase; color: #f0e2bd; text-shadow: 0 0 8px #000, 0 2px 6px #000; }
 .ui-chefe-barra { height: 10px; background: rgba(8, 8, 12, .72); border: 1px solid rgba(216, 192, 138, .6); box-shadow: 0 2px 8px #000a, inset 0 0 6px #000c; }

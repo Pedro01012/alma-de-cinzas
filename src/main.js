@@ -185,6 +185,7 @@ function boot() {
       atualizarNpcs(G.npcs, sdt, pl);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(sdt);      // de trás para frente: um corpo que some sai da lista
       G.powers.update(sdt); G.arrows.update(sdt); cb.separate();
+      if (G.duelo) G.duelo.update(sdt);                           // o duelo com Gorthak: arena, piso de vida, golpe final aos 100 s (depois dos inimigos e da separação, antes da câmera); em cena e na pausa ele espera
       cr.update(dt, pl, inp); fx.update(sdt);
       G.hud.foes(G.camera, cb.ents, pl.target);
     } else if (G.mode === 'cutscene' && !G.paused) {

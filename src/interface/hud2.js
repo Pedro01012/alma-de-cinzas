@@ -1,5 +1,5 @@
-// HUD do prólogo (desenho §5.8): linha do objetivo, aviso "[E] texto" do ponto de interação, Marca da Morte (7 runas),
-// Cinzas, frascos de elixir e barra de chefe. Só a lógica e HTML simples (classes `ui-*`, CSS base em game/style.css):
+// HUD do prólogo (desenho §5.8): linha do objetivo, aviso "[E] texto" do ponto de interação, dicas de ajuda (`G.ajuda`, ex.: as do duelo),
+// Marca da Morte (7 runas), Cinzas, frascos de elixir e barra de chefe. Só a lógica e HTML simples (classes `ui-*`, CSS base em game/style.css):
 // o visual final é do GPT, que redesenha pelo CSS. As barras de vida, armas e poderes continuam em `src/hud.js`.
 //
 // `lerHud2(G, s)` decide o que aparece (puro, sem DOM, com teste no Node); a classe `Hud2` só escreve no DOM quando um valor muda.
@@ -25,13 +25,14 @@ const inteiro = (v, min, max) => {
 };
 
 // Lê de G o que o HUD mostra e preenche `s` (reaproveitado, sem alocar por quadro). Devolve `s`.
-//   objetivo, dica: texto ('' = escondido) · marcaOn, marca · cinzasOn, cinzas · frascosOn, frascosN, frascosMax · chefeOn, chefeNome, chefePct (0..100)
+//   objetivo, dica, ajuda: texto ('' = escondido) · marcaOn, marca · cinzasOn, cinzas · frascosOn, frascosN, frascosMax · chefeOn, chefeNome, chefePct (0..100)
 export function lerHud2(G, s) {
   const prog = G.prog;
   const ob = G.objetivo ? G.objetivo.atual : null;
   s.objetivo = ob ? ob.texto : '';
   const ponto = G.interacao ? G.interacao.atual : null;
   s.dica = ponto ? textoDoPonto(ponto) : '';
+  s.ajuda = typeof G.ajuda === 'string' ? G.ajuda : '';              // dicas soltas de quem está em cena (hoje as do duelo): `G.ajuda = '...'` mostra, `''` esconde
 
   const pacto = !!(prog && prog.flags && prog.flags.pacto);
   s.marcaOn = pacto;                                                  // a Marca só existe depois do pacto
@@ -87,6 +88,9 @@ export class Hud2 {
     el('ui-dica-tecla', this.dica, 'b', 'E');
     this.dicaTexto = el('ui-dica-texto', this.dica, 'span');
 
+    this.ajuda = el('ui-ajuda', this.raiz);
+    this.ajudaTexto = el('ui-ajuda-texto', this.ajuda, 'span');
+
     this.chefe = el('ui-chefe', this.raiz);
     this.chefeNome = el('ui-chefe-nome', this.chefe);
     this.chefeVida = el('ui-chefe-vida', el('ui-chefe-barra', this.chefe), 'i');
@@ -99,6 +103,7 @@ export class Hud2 {
     const s = lerHud2(G, this._s);
     if (this._mudou('objetivo')) { this.objetivoTexto.textContent = s.objetivo; this.objetivo.classList.toggle('on', !!s.objetivo); }
     if (this._mudou('dica')) { this.dicaTexto.textContent = s.dica; this.dica.classList.toggle('on', !!s.dica); }
+    if (this._mudou('ajuda')) { this.ajudaTexto.textContent = s.ajuda; this.ajuda.classList.toggle('on', !!s.ajuda); }
 
     const marcaMudou = this._mudou('marca'), marcaOnMudou = this._mudou('marcaOn');
     if (marcaOnMudou) this.marca.classList.toggle('on', s.marcaOn);

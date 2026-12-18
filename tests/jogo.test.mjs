@@ -144,6 +144,33 @@ test('limparMundo funciona sem Lugares em G, e um reiniciar que lança não impe
   assert.match(String(chamadas[0][0]), /Lugares/);
 });
 
+test('limparMundo cancela o duelo em andamento, o esquece e apaga as dicas: o título não herda a luta nem a barra de chefe', async () => {
+  const { G, jogo } = montar();
+  let cancelou = 0;
+  const duelo = { cancelar() { cancelou++; } };
+  G.duelo = duelo; G.ajuda = 'Botão direito: guarda';
+  await jogo.limparMundo();
+  assert.equal(cancelou, 1);
+  assert.equal(G.duelo, null);
+  assert.equal(G.ajuda, '');
+});
+
+test('limparMundo funciona sem duelo em G, e um cancelar que lança não impede de limpar o resto', async () => {
+  const { G, jogo } = montar();
+  await jogo.limparMundo();                                  // sem G.duelo
+  assert.equal(G.duelo ?? null, null);
+  const npc = npcFalso(G);
+  G.duelo = { cancelar() { throw new Error('quebrou'); } };
+  G.ajuda = 'dica';
+  const { chamadas, restaurar } = silenciar();
+  try { await jogo.limparMundo(); } finally { restaurar(); }
+  assert.equal(npc.descartado, true);
+  assert.equal(G.duelo, null, 'o duelo que falhou ao cancelar também é esquecido');
+  assert.equal(G.ajuda, '');
+  assert.equal(chamadas.length, 1);
+  assert.match(String(chamadas[0][0]), /duelo/);
+});
+
 test('limparMundo zera G.prog', async () => {
   const { G, jogo } = montar();
   G.prog = novoProgresso();

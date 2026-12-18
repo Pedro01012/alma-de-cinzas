@@ -133,6 +133,26 @@ test('o combate do reino que sai some: poderes, flechas, alvo, trava da câmera,
   assert.equal(G.combat.attackers, 0, 'sem inimigo vivo, ninguém segura ficha de ataque');
 });
 
+test('trocar de reino no meio do duelo o cancela e esquece (e apaga as dicas): o Gorthak ficou no reino que saiu', () => {
+  let cancelou = 0;
+  G.duelo = { cancelar() { cancelou++; } }; G.ajuda = 'Botão direito: guarda';
+  mudarReino('limbo', PONTO);
+  assert.equal(cancelou, 1);
+  assert.equal(G.duelo, null);
+  assert.equal(G.ajuda, '');
+});
+
+test('um duelo que lança ao cancelar não impede a troca de reino', () => {
+  G.duelo = { cancelar() { throw new Error('quebrou'); } };
+  const original = console.error, avisos = [];
+  console.error = (...a) => { avisos.push(a); };
+  try { assert.doesNotThrow(() => mudarReino('limbo', PONTO)); } finally { console.error = original; }
+  assert.equal(G.duelo, null);
+  assert.equal(G.world.id, 'limbo');
+  assert.equal(avisos.length, 1);
+  assert.match(String(avisos[0][0]), /duelo/);
+});
+
 test('a Sombra do reino que sai some da cena, o progresso a guarda e, no reino dela, ela volta', () => {
   G.prog.sombra = { reino: 'valdoria', x: 5, z: 6, cinzas: 30 };
   G.sombra = new Sombra(G.prog.sombra);

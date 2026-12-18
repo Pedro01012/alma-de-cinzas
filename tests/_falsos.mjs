@@ -55,7 +55,7 @@ export function limparG() {
   G.reino = 'valdoria';
   if (desfazerCosturas) { desfazerCosturas(); desfazerCosturas = null; }
   G.npcs = []; G.enemies = []; G.combat = null; G.powers = null; G.arrows = null; G.camRig = null; G.palco = null; G.light = null; G.sky = null;
-  G.audio = null; G.chefe = null; G.mode = 'title'; G.lugares = null;
+  G.audio = null; G.chefe = null; G.mode = 'title'; G.lugares = null; G.duelo = null; G.ajuda = '';
 }
 
 // O Player de verdade avisa assim quando cai e quando renasce.
