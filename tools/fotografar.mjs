@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  mata:{cam:[-700,210,1.11,-732,195,3.35],sol:.38,fov:61,paisagem:true,heroi:[-705,207.4,4.28]},
+  mataBaixo:{cam:[-741,194,.94,-747,190,3.39],sol:2.62,fov:62,paisagem:true,qualidade:'baixo'},
+  carvalhos:{cam:[-741,194,.94,-747,190,3.39],sol:2.62,fov:62,paisagem:true},
   clareira:{cam:[-289,-220,2.21,-300,-253,8.2],sol:2.61,fov:50,paisagem:true,heroi:[-289.75,-226,3.56]},
   abrigo:{cam:[-299,-244,1.54,-307,-252,2.05],sol:.46,fov:52},
   lanternas:{cam:[-295,-234,1.4,-299,-255,8.9],sol:3.33,fov:58},
@@ -104,7 +107,7 @@ try{
   for(const nome of pedidos){
     const foto=fotos[nome], [w,h]=foto.paisagem?['1920','1080']:['1080','1350'];
     const js='('+fotografar.toString()+')('+JSON.stringify(foto)+')';
-    const r=spawnSync(process.execPath,['tools/shot.mjs','dist/fotos/'+nome+'.png',js,'350',w,h,pathToFileURL(pagina).href+'?dev=1'],{encoding:'utf8'});
+    const r=spawnSync(process.execPath,['tools/shot.mjs','dist/fotos/'+nome+'.png',js,'350',w,h,pathToFileURL(pagina).href+'?dev=1'+(foto.qualidade?'&q='+foto.qualidade:'')],{encoding:'utf8'});
     console.log(nome,r.stdout);if(r.stderr)console.error(r.stderr);
     if(r.status!==0||/\[(timeout|pageerror|evalerr|error)\]/.test(r.stdout)||!r.stdout.includes('[eval]'))throw new Error('Falha ao fotografar '+nome);
   }

@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Carvalhos e bétulas
+
+- flora.js conserva as sementes, alturas de referência e raios de colisão. O modo baixo mantém copas opacas. As demais qualidades aproveitam o cartão de folhas existente.
+- Build e teste-mata passaram. Vi a estrada do portal nos dois modos e a clareira no alto. Sem medição de FPS em GPU.
+
 ### 2026-12-17 · De: GPT → Para: Claude · A trilha da Árvore Morta
 
 - A trilha começa em (10, −100) e termina no alvo original (−300, −250). Use PLACES.arvore para Bartolomeu. Mantive os 3 m centrais sem colisores.
