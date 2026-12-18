@@ -478,10 +478,14 @@ export class Player {
     this.deadT += dt; this.wx = this.wz = 0; this.k = 6;
     if (this.deadT >= T.respawnAfter) this.respawn();
   }
+  // Reabastece o cavaleiro: vida, estamina e Essência cheias, sem cansaço nem cura em curso, poderes prontos. Quem renasce e quem descansa numa Vela usam o mesmo.
+  recuperar() {
+    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.healLeft = 0;
+    for (const id of ORDEM) this.cd[id] = 0;
+  }
   respawn() {
     const reviveu = this.state === 'dead';                                       // só quem estava morto "reviveu" (o jogo também usa respawn() para repor o cavaleiro vivo)
-    this.hp = this.maxHp; this.stam = this.maxStam; this.ess = this.maxEss; this.exhausted = false; this.cm = null; this.bufCast = ''; this.shadowT = 0; this.healLeft = 0;
-    for (const id of ORDEM) this.cd[id] = 0;
+    this.recuperar(); this.cm = null; this.bufCast = ''; this.shadowT = 0;
     this.state = 'free'; this.stT = 0; this.m = null; this.an.clearOvr(); this.an.stopMove();
     this.teleport(this.spawn.x, this.spawn.z, this.spawn.yaw);
     if (G.camRig) G.camRig.snap(this, this.spawn.yaw);          // câmera atrás do cavaleiro (yaw da câmera = para onde ela olha)

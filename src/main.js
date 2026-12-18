@@ -29,6 +29,9 @@ import { Menus } from './interface/menus.js';
 import { criarJogo, podeSalvar } from './logica/jogo.js';
 import { Objetivo } from './logica/objetivo.js';
 import { Lanterna } from './logica/lanterna.js';
+import { iniciarMorte } from './logica/morte.js';
+import { Sombra, sincronizarSombra } from './logica/sombra.js';
+import { registrarVela, acender } from './logica/velas.js';
 import { Hud2 } from './interface/hud2.js';
 
 // parâmetros de URL (para testes por captura de tela): ?p=<fase solar>  ?start=1 (entra direto no jogo)  ?dev=1 (câmera livre, sem jogador)
@@ -115,9 +118,9 @@ function boot() {
     },
   });
   G.jogo = criarJogo({ G, menus: G.menus, iniciar, aoTitulo, reporJogador, montarCampoDeTreino });
+  G.morte = iniciarMorte();                                           // ouve jogador:morreu/reviveu: runa, Sombra, salvamento, tela de morte e ponto de renascer
   G.onLockLost = () => pause();
   addEventListener('blur', () => pause());
-  let telaDeMorte = false;                                            // PROVISÓRIO até a Tarefa 13 (morte.js decide o texto da runa)
 
   const cam = G.camera;
   cam.position.set(PLACES.valeClaro.x, 40, PLACES.valeClaro.z + 120);
@@ -131,6 +134,7 @@ function boot() {
     G.menus.ocultar(); G.menus.ocultarMorte(); G.hud.showHud(true);
     G.player.rig.root.visible = true;
     G.lanterna.acender(temLanterna());                                   // quem já fez o pacto continua com a Lanterna acesa (G apaga); no começo e no treino, apagada
+    sincronizarSombra();                                                 // a Sombra do progresso reaparece onde caiu; sem progresso (treino), some
     G.camRig.want = CAM.dist; G.camRig.snap(G.player, G.player.yaw);     // câmera atrás do cavaleiro, olhando para onde ele olha
     if (travar) { G.input.lock(); audio.music('valdoria'); void audio.initAudio(); }
   }
@@ -179,7 +183,8 @@ function boot() {
     if (G.mode === 'play' && !G.paused) {
       const sdt = dt * cb.tick(dt); G.dt = sdt;                  // hit-stop: o jogo quase congela por alguns milissegundos num impacto (câmera e tremor seguem em tempo real)
       pl.update(sdt, inp, cr.yaw);
-      G.interacao.update(pl, inp);                                // depois do jogador (usa a posição e o giro deste quadro) e depois do Palco (o E que abre uma fala não a fecha)
+      if (G.sombra) G.sombra.update(sdt, pl);                     // a Sombra flutua e devolve as Cinzas a quem a toca (só no jogo: em cena e na pausa ela espera)
+      G.interacao.update(pl, inp);                              // depois do jogador (usa a posição e o giro deste quadro) e depois do Palco (o E que abre uma fala não a fecha)
       if (inp.hit('KeyG') && temLanterna()) G.lanterna.acender(!G.lanterna.acesa);   // G liga e desliga a chama-guia (só depois do pacto)
       atualizarNpcs(G.npcs, sdt, pl);
       const L = cb.ents; for (let i = L.length - 1; i >= 0; i--) L[i].update(sdt);      // de trás para frente: um corpo que some sai da lista
@@ -200,8 +205,7 @@ function boot() {
     if (!G.paused) G.lanterna.update(dt, pl, G.mode === 'play' && !pl.dead && temLanterna() ? G.objetivo.alvoEm(G.reino) : null);
     G.hud.update(pl);
     G.hud2.update(G);
-    const morto = pl.dead && pl.deadT > 0.8;                         // tela de morte (PROVISÓRIO até a Tarefa 13, que escolhe o texto da runa)
-    if (morto !== telaDeMorte) { telaDeMorte = morto; if (morto) G.menus.mostrarMorte({}); else G.menus.ocultarMorte(); }
+    G.morte.atualizar(pl);                                           // a tela de morte aparece 0,8 s depois da queda, com o texto da runa decidido em jogador:morreu
     inp.endFrame();
   }
   // ---- desenhar ----
@@ -226,12 +230,13 @@ function boot() {
     // --- jogo ---
     start() { G.jogo.campoDeTreino({ travar: false }); return snap(); },   // entra no campo de treino (o jogo de antes do prólogo) sem travar o mouse; síncrono
     prog() { return G.prog; },                                   // o progresso do jogo em curso (null no campo de treino)
+    morrer() { G.player.die(); return snap(); },                 // mata o cavaleiro agora (a morte de verdade: runa, Sombra, salvamento e tela); renasce sozinho depois de T.respawnAfter
     salvar(motivo = 'dev') { return G.jogo.salvarAgora(motivo); },   // grava G.prog → Promise<boolean>
     carregar() { return G.salvar.carregar(); },                  // o que há no disco: { ok, prog, origem } | { ok: false, motivo }; só consulta, não aplica
     tocar(cena) { return G.director.tocar(cena); },              // toca uma cena { id, rodar(d), fim(d) } → Promise<{ pulada, erro? }>
     pular() { G.director.pular(); },                             // pula a cena que está tocando
     criarModelo(id, opcoes) { return criarModelo(id, opcoes); },  // corpo { root, animar, piscar, ponto, descartar } do catálogo, de um kit ou o boneco; quem chama põe a raiz na cena
-    logica: { Npc, Interacao, escolher, atualizarNpcs },         // classes da lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }))
+    logica: { Npc, Interacao, escolher, atualizarNpcs, registrarVela, acender, Sombra },   // a lógica do jogo, para os testes por captura (ex.: new __dev.logica.Npc({ id, modelo, x, z }); registrarVela(marcador); await acender(marcador))
     freeze(b = true) { G.frozen = b; },                          // congela a simulação (o desenho continua) — captura de tela determinística
     snap,
     // roda `seconds` de jogo em passos fixos com teclas/botões simulados: run(2, { keys: ['KeyW','ShiftLeft'], mouse: [0], look: [dx, dy], keep: true })

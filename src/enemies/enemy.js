@@ -11,6 +11,7 @@ import { Animator, deathAnim, staggerAnim } from '../anim.js';
 import { stepBody, BODY } from '../body.js';
 import { getWeapon, equip, unequip } from '../weapons.js';
 import { newStatus, tickStatus, clearStatus, thaw } from '../status.js';
+import { receberCinzas } from '../logica/cinzas.js';
 
 let SERIAL = 0;
 const HIT_FLASH = { fire: [0.9, 0.38, 0.08], ice: [0.28, 0.52, 0.92], lightning: [0.38, 0.55, 1.0], holy: [0.9, 0.78, 0.35], shadow: [0.32, 0.1, 0.5] };      // piscar ao levar golpe de poder (físico = bege)
@@ -240,12 +241,14 @@ export class Enemy {
     if (this.hp <= 0) this.die(null);
   }
   die(P) {
+    const vivo = this.alive;                                                          // só quem estava vivo paga as Cinzas: nenhum caminho de morte paga duas vezes
     clearStatus(this);
     this.alive = false; this.aggro = false; this.hp = 0; this.guarding = false; this._drop(); this.m = null; this.deadT = 0; this.state = 'dead';
     this.an.stopMove(); this.an.mspeed = 1; this.an.playOvr(DEATH[this.rnd() < 0.5 ? 0 : 1], 1, true);
     if (P) { this.vel.x += P.nx * 2.4; this.vel.z += P.nz * 2.4; }
     this.rig.flash(0.7, 0.2, 0.12, 0.2);
     if (G.fx) G.fx.puff(this.pos.x, this.pos.y + 0.3, this.pos.z, 7, 0.45, 0.4, 0.33, 0.55, 1.2, 0.35);
+    if (vivo && this.cfg.cinzas) receberCinzas(this.cfg.cinzas);                      // Cinzas da ficha (sem `cinzas`, não dá); no campo de treino não há progresso e nada acontece
   }
   // corpo: desliza até parar, fica deitado e depois afunda no chão até sumir
   _corpse(dt) {

@@ -15,7 +15,8 @@ export const G = {
   palco: null,       // interface das cenas (fala, faixas, fade, cartões)
   menus: null,       // menus: título, pausa, pergunta sim/não e tela de morte (src/interface/menus.js)
   objetivo: null,    // objetivo atual
-  sombra: null,      // a Sombra que persegue o jogador (Tarefa 13); null enquanto não há
+  sombra: null,      // a Sombra com as Cinzas perdidas na última morte (src/logica/sombra.js); null enquanto não há
+  morte: null,       // controle da morte: runa, Sombra, tela e ponto de renascer (src/logica/morte.js)
   lanterna: null,    // Lanterna (aponta o caminho)
   jogo: null,        // fluxo do jogo: novo, continuar, voltar ao título
   chefe: null,       // chefe em luta (barra de vida)
