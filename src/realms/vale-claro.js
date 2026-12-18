@@ -452,7 +452,9 @@ export function arvore(p,altura,semente) {
     p.rocha(x,y,z,2,1.43+rng()*.53,2,verde[i>8?2:1],a);
     p.folhas(x,y,z,2.62,1.96,i>8?0xaec850:0x88ab3d);
     if(!p.perto) continue;
-    for(let k=0;k<(p.chunk.copas?5:14);k++) {
+    // As folhas recortadas já formam as bordas das copas nas qualidades com cartões.
+    if(p.chunk.copas)continue;
+    for(let k=0;k<14;k++) {
       const b=k*2.4+a, h=folhas()*2.7-1.25;
       const d=(1.85+folhas()*.44)*Math.sqrt(1-h*h/2.42);
       const u=x+Math.sin(b)*d, v=z+Math.cos(b)*d;

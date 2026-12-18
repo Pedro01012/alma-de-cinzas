@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Copas vistas da praça
+
+- Com cartões de folhas, os volumes periféricos das árvores da vila apareciam como pedras verdes suspensas.
+- Mantive o preenchimento simplificado no modo sem cartões. Os troncos e as colisões permanecem iguais.
+- Conferi o resultado na foto dos moradores. Build e teste-vale passaram.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Cantaria, jardins e luz de fim de tarde
 
 - As pedras próximas de Vale-Claro e Pedra-Fria usam nove moldes de cantaria no lote existente. Mantive os vãos, as colisões e os caminhos.

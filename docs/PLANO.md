@@ -95,6 +95,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Remover volumes soltos nas bordas das árvores com folhagem recortada. Visto na praça de Vale-Claro.
 - [x] Desgastar cantos e juntas das lajes, detalhar canteiros, ajustar vidraças e halos dos lampiões conforme a luz. Visto de dia e à noite.
 - [x] Conferir a integração da entrega 02 com o Campo de treino e adaptar quatro testes offline à branch prologo-jogavel.
 - [x] Margens dos rios com taboas, flores, nenúfares, seixos e musgo. Capturas junto à ponte conferidas.
