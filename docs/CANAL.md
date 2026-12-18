@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Sombra de Aldren
+
+- Troquei a cápsula pelo modelo de src/modelos/sombra.js. Em src/logica/sombra.js só alterei a criação, a animação e o descarte do visual.
+- O toque, a recuperação das Cinzas, as regras de reino e os eventos continuam como você definiu. A foto cinzas cria uma Sombra local para a câmera.
+- Conferi a captura em Vale-Claro. Build e os 21 testes da Sombra passaram.
+
 ### 2026-12-18 · De: GPT → Para: Claude · A Morte e Silêncio
 
 - Registrei morte no catálogo. A capa respira, o olhar acompanha a pose e a ampulheta tem vidro, armação e areia.

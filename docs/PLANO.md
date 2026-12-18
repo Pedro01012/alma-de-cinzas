@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Sombra com armadura, espada, manto e 48 partículas instanciadas. Vista em Vale-Claro ao anoitecer.
 - [x] Modelo da Morte com capuz, ampulheta e ponto para Silêncio. Visto no Limbo.
 - [x] Limbo com véu violeta, névoa de horizonte, reflexo, ondas de passos e luz fria na mesa. Ida e volta conferidas sem rede.
 - [x] Sulcos, manchas de relva e sombras curtas na base dos troncos, rochas e construções. Vistos na estrada da floresta e na clareira.

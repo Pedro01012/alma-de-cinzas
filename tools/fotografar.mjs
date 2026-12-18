@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  cinzas:{cam:[-76.52,713.2,1.12,-78,709,1.02],sol:3.39,fov:34,paisagem:true,sombra:[-78,709]},
   limbo:{limbo:true,passos:true,cam:[1.2,15.7,1.57,0,0,1.69],heroi:[2.1,10.7,Math.PI],fov:48,paisagem:true},
   pacto:{limbo:true,cam:[-1.66,4.15,1.59,0,-.8,1.07],fov:40,paisagem:true,elenco:[['morte',0,-3.5,0,'parado',.4]]},
   ampulheta:{limbo:true,cam:[-1.07,-.17,1.78,0,-3.5,1.52],fov:35,elenco:[['morte',0,-3.5,0,'falar',.3]]},
@@ -56,7 +57,7 @@ const fotos={
 const pedidos=process.argv.slice(2);
 if(!pedidos.length||pedidos.some(n=>!Object.hasOwn(fotos,n)))throw new Error('Escolha entre '+Object.keys(fotos).join(', '));
 
-async function fotografar({limbo,passos,carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
+async function fotografar({sombra,limbo,passos,carta,cam,fov,sol,feeria,heroi,elenco=[],absoluta,tempo=0}){
   const {G,THREE}=window.__dev;
   await G.world.pbr.pronto;
   __dev.start();__dev.freeze();__dev.clear();
@@ -97,6 +98,11 @@ async function fotografar({limbo,passos,carta,cam,fov,sol,feeria,heroi,elenco=[]
     if(!passos)G.player.teleport(...heroi);
     G.player.rig.root.visible=true;
     for(let i=0;i<80;i++)G.player.sync(1/60);
+  }
+  if(sombra){
+    const [x,z]=sombra;
+    const eco=new __dev.logica.Sombra({reino:'valdoria',x,z,cinzas:47});
+    eco.visual.animar(1.03);
   }
   for(const [i,[id,x,z,yaw,anim,t]] of elenco.entries()){
     const ator=__dev.criarModelo(id,{semente:132+i,variante:i});
