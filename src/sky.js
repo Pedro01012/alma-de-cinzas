@@ -39,7 +39,26 @@ void main(){
     col += uMoonCol * (smoothstep(cos(0.034), cos(0.028), md) * 1.6 + pow(md, 60.0) * 0.35 + pow(md, 6.0) * 0.06) * uStars;
   }
   // nuvens
-  if (h > 0.0 && uCloud > 0.01) {
+  if (h > 0.0 && uCloud > 0.01 && uVeu==0.) {
+    // Camadas em perspectiva. A projeção curva segura o detalhe no horizonte.
+    vec2 vento=uWind*uTime*.007*uCloudSpeed;
+    vec2 uv=d.xz/(.084+h*.84);
+    vec2 p=uv*.82+vento;
+    float frente=fbm(p*.72);
+    float massa=fbm(p*2.45+frente*.73);
+    float fino=fbm(uv*10.8+vento*8.7+massa*.75);
+    float campo=frente*.61+massa*.30+fino*.09;
+    float dens=smoothstep(1.-uCloud-.021,1.-uCloud+.098,campo);
+    vec2 sol=normalize(uSunDir.xz+vec2(.0001))*.068;
+    float adj=fbm((p+sol)*2.45+frente*.73);
+    float luz=clamp(.58+(massa-adj)*1.91+(fino-.5)*.61,.02,1.);
+    float borda=pow(1.-dens,2.)*pow(sd,4.);
+    vec3 nuvem=mix(uCloudShade*.75,uCloudCol*1.17,luz)+uSunCol*(.59*borda+.16*pow(sd,10.));
+    vec2 veios=uv*vec2(1.35,6.8)+vento*1.77+frente*.93;
+    float cirro=smoothstep(.39,.74,fbm(veios))*smoothstep(.04,.49,h);
+    col=mix(col,uCloudCol,cirro*.22);
+    col=mix(col,nuvem,dens*smoothstep(.01,.22,h)*.96);
+  } else if (h > 0.0 && uCloud > 0.01) {
     vec2 cuv = d.xz / (h * 0.9 + 0.13);
     cuv = cuv * 1.08 + uWind * uTime * 0.012 * uCloudSpeed;
     float n = fbm(cuv);

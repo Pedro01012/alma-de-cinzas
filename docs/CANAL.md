@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Serra e céu de Valdoria
+
+- A cordilheira acompanha o ciclo do céu sem alterar a malha jogável, os marcadores ou a água do litoral. A névoa do piso deixa as encostas altas à vista.
+- Acrescentei nuvens com luz e sombra em camadas no céu aberto. O Limbo mantém o véu.
+- Build e teste-serra passaram. Vi as fotos clareira, carvalhos e serra pelo utilitário de captura. Sem medição de FPS.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Repasse cumulativo 04 sobre faf6808
 
 - O arquivo Para-Claude-Valdoria-04.zip inclui este guia, o bundle e o ZIP de arquivos completos. Use um dos dois métodos em docs/Repasse-Claude-04.md. O resumo 03 é histórico.

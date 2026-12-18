@@ -122,6 +122,19 @@ export function soloValdoria(pbr,mat) {
     mat.customProgramCacheKey=()=>'solo-valdoria-pbr';
     mat.onBeforeCompile=sh=>{
       inicial(sh);
+      // A névoa é mais densa nos vales. Um paredão alto não deve se tornar
+      // uma mancha uniforme da cor do horizonte à frente das serras.
+      sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>', `
+        #ifdef USE_FOG
+          float pico=smoothstep(46.,175.,vWP.y);
+          float longe=smoothstep(290.,920.,vFogDepth);
+          float vapor=vFogDepth*fogDensity;
+          float nevoa=1.-exp(-vapor*vapor);
+          vec3 distante=fogColor*vec3(.56,.69,.86);
+          vec3 atmosfera=mix(fogColor,distante,pico*longe);
+          vec3 pedraFria=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.42,.5,.63),pico*longe);
+          gl_FragColor.rgb=mix(pedraFria,atmosfera,nevoa*(1.-.32*pico));
+        #endif`);
       aplicarPBR(sh,mapas,`
         vec3 N=abs(inverseTransformDirection(nonPerturbedNormal,viewMatrix));
         float rocha=smoothstep(.10,.36,1.-N.y+.08*(amplo-.5));

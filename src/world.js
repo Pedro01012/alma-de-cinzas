@@ -1,3 +1,4 @@
+import { instalarSerra } from './realms/cordilheira.js';
 import { TexturasDoReino, soloValdoria, soloFeeria } from './pbr.js';
 // Mundo: terreno em quadtree com LOD, colisões 2D, vegetação por chunk, água e props estáticos.
 import * as THREE from 'three';
@@ -102,6 +103,7 @@ export class World {
     this.flora = new Flora(this);
     this.water = new Water(this);
     this.ambiente = new Ambiente(this.group);
+    if(def.id==='valdoria' && G.sky?.uniforms)this.soltarSerra=instalarSerra(this.group,G.sky,G.settings.quality);
     this.colliders = new Map(); this.cell = 8;
     this.queue = []; this.desired = new Set(); this.updTimer = 99; this.lastCam = new THREE.Vector3(1e9, 0, 1e9);
     this.splitK = 1.25 / Math.max(0.6, QUALITY[G.settings.quality].view * 0.9 + 0.1);
@@ -321,6 +323,7 @@ export class World {
     this.material.dispose();
     this.pbr?.dispose();
     this.ambiente.dispose();
+    this.soltarSerra?.();
     this.water.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     G.scene.remove(this.group);

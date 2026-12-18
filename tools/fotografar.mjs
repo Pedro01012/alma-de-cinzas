@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const fotos={
+  serra:{cam:[-103,521,2.12,109,319,58],sol:2.64,fov:48,paisagem:true,absoluta:true},
   cinzas:{cam:[-76.52,713.2,1.12,-78,709,1.02],sol:3.39,fov:34,paisagem:true,sombra:[-78,709]},
   limbo:{limbo:true,passos:true,cam:[1.2,15.7,1.57,0,0,1.69],heroi:[2.1,10.7,Math.PI],fov:48,paisagem:true},
   pacto:{limbo:true,cam:[-1.66,4.15,1.59,0,-.8,1.07],fov:40,paisagem:true,elenco:[['morte',0,-3.5,0,'parado',.4]]},
