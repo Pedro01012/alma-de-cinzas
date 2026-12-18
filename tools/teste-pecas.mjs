@@ -14,7 +14,7 @@ globalThis.XMLHttpRequest=class {
     this.onload();
   }
 };
-for(const nome of ['elmo','peitoral','ombreira']){
+for(const nome of ['elmo','peitoral','ombreira','capuz','ampulheta']){
   const pai=new Group(),reserva=new Group();
   pai.add(reserva);
   const sair=montarPeca(pai,nome,[reserva]);
