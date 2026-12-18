@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Dar relevo próprio à casca e bifurcações à Árvore Morta. Vista na clareira ao sol e ao anoitecer.
 - [x] Montanhas além dos limites de Valdoria com perfis por qualidade, dia e neblina de altitude. Conferidas na ponte e na clareira.
 - [x] Reunir os lotes visuais 03 e 04 sobre o prólogo do Claude e documentar a integração em Repasse-Claude-04.md.
 - [x] Sombra com armadura, espada, manto e 48 partículas instanciadas. Vista em Vale-Claro ao anoitecer.

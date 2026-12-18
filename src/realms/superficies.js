@@ -2,7 +2,7 @@
 // Os IDs são constantes por face. Não há uma textura nem uma chamada por casa.
 import { aplicarPBR, escala } from '../pbr.js';
 
-export const CAL = 1, PEDRA = 2, TABUA = 3, TELHA = 4, TECIDO = 5, ARDOSIA = 6, PALHA = 7, PISO = 8;
+export const CAL = 1, PEDRA = 2, TABUA = 3, TELHA = 4, TECIDO = 5, ARDOSIA = 6, PALHA = 7, PISO = 8, CASCA = 9;
 export const cobertura=tipo=>tipo===TELHA || tipo===ARDOSIA || tipo===PALHA;
 const revestimentos=['reboco','pedra_muro','madeira_viga','telhado_telha','telhado_ardosia','telhado_palha','paralelepipedo'];
 
@@ -31,7 +31,7 @@ export function fachadas(pbr,base) {
         if(indice==8.) { escalaUV=${escala('paralelepipedo')}; media=vec3(.168,.149,.132); }
         eixos=coord*escalaUV;
         vec2 dU=dFdx(eixos), dV=dFdy(eixos);
-        if(indice>0. && indice!=5.) {
+        if(indice>0. && indice<=8. && indice!=5.) {
           superficiePBR=lerPBR(camada,eixos,dU,dV);
           intensidade=1.-smoothstep(.08,.48,pixel);
           vec3 textura=clamp(superficiePBR.cor/media,vec3(.15),vec3(2.55));
@@ -73,7 +73,7 @@ export function acabamento(shader,ativo=false) {
       float pixel = length(fwidth(coord));
       float perto = 1. - smoothstep(.04,.21,pixel);
       float relevo = 0.;
-      if (${ativo===true?'abs(tipo-5.)<.5':'tipo > .5'} && perto > 0.) {
+      if ((${ativo===true?'abs(tipo-5.)<.5 || tipo>8.5':'tipo > .5'}) && perto > 0.) {
         float poro = mancha(coord*38.);
         float n = mancha(coord*2.3);
         float veio = mancha(coord*9.1);
@@ -95,6 +95,18 @@ export function acabamento(shader,ativo=false) {
           float v = mancha(vec2(coord.x*2., fibras*61.));
           tom *= .83 + .26*v + .11*sin(fibras*190.+n*4.)*fino;
           relevo += .006*v;
+        } else if (tipo>8.5) {
+          // A casca é contínua ao longo do ramo. As fissuras se interrompem
+          // em alturas diferentes, sem as emendas transversais das tábuas.
+          float ondula=mancha(coord*vec2(.44,1.4));
+          float torcao=coord.y+.13*ondula+.043*n+.006*veio;
+          float crista=mancha(vec2(coord.x*1.3,torcao*14.));
+          float sulco=mancha(vec2(coord.x*3.6,torcao*33.));
+          float corte=smoothstep(.23,.42,.75*crista+.25*sulco);
+          float liquen=smoothstep(.62,.77,.51*n+.26*veio+.23*poro);
+          tom=(.51+.55*crista+.23*sulco+.23*veio)*(.55+.49*corte);
+          relevo=.032*crista+.009*corte+.005*sulco+.003*poro*fino;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.174,.072),liquen*perto*.72);
         } else if (tipo > 3.5 && abs(tipo-5.)>.5) {
           vec2 linha = coord / vec2(.37,.46);
           linha.x += .5*mod(floor(linha.y),2.);

@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Casca e ramos da Árvore Morta
+
+- A casca tem um identificador próprio no material de superfícies. As fissuras e o líquen são procedurais, sem uma nova textura em memória.
+- As pontas dos ramos recebem galhos mais finos só de perto. Mantidos os dois colisores e o acesso ao marcador.
+- Build e teste-clareira passaram. Conferi as imagens clareira e lanternas.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Serra e céu de Valdoria
 
 - A cordilheira acompanha o ciclo do céu sem alterar a malha jogável, os marcadores ou a água do litoral. A névoa do piso deixa as encostas altas à vista.
