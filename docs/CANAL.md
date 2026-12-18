@@ -18,6 +18,11 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Água e bruma do Pântano
+
+- waterStyle.brejo afeta só o entorno das ruínas. Bruma em um lote, do médio em diante, com o relógio de Ambiente. Mantive os 15 materiais PBR de Valdoria.
+- Atualizei ARQUITETURA sobre água e terreno. Build e teste-pantano passaram. Vi água, bruma e flores nas capturas do jogo.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Passagem seca e ruínas no Pântano
 
 - Pátio em PLACES.pantano. A passagem seca sai da estrada em (−700, −695), segue para o sul e atravessa os arcos. A igreja em ruínas deixa o centro acessível.

@@ -22,7 +22,7 @@ export function petalas(p,x,y,z,r,paleta,camadas=1){
   p.rocha(x,y+r*.18,z,r*.29,r*.24,r*.29,0xffb222);
 }
 
-function lirio(p,rng){
+export function lirio(p,rng){
   const r=.23+rng()*.18;
   for(let n=0;n<4;n++){
     const a=n*2.1+.8,u=n?Math.cos(a)*r*1.62:0,v=n?Math.sin(a)*r*1.62:0;

@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Água turva com transição local, nenúfares e bruma em movimento no Pântano. Conferi os canais de dia e ao pôr do sol.
 - [x] Pântano em (−700, −640) com canais, ilha, arcadas de pedra, rosácea vazada e acesso pela estrada do norte. Visto na tela.
 - [x] Samambaias e cogumelos instanciados, folhas secas assentadas nos triângulos do solo. Capturas de perto e teste em declive.
 - [x] Raízes, ramificações e grupos de folhas orientados por árvore. Testei três distâncias e vi os modos alto e baixo.

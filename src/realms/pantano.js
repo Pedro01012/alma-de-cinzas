@@ -3,7 +3,8 @@
 import { lerp, smooth, mulberry32, noise2 } from '../util.js';
 import { Construcao, luz } from './construcao.js';
 import { PEDRA, PISO } from './superficies.js';
-import { touceira } from './margens.js';
+import { bruma } from './bruma.js';
+import { lirio, touceira } from './margens.js';
 
 const granito=0x747174, cinza=0x908675, escuro=0x504957, limo=0x515c33, ferro=0x312739;
 const materiais=new Map([[granito,PEDRA],[cinza,PEDRA],[escuro,PEDRA]]);
@@ -160,6 +161,20 @@ function ruinas(p){
 export function pantano(mundo,ch,grupo,lod,centro){
   if(ch.x0>centro.x || ch.x0+ch.size<=centro.x || ch.z0>centro.z || ch.z0+ch.size<=centro.z)return;
   const p=new Construcao(mundo,ch,grupo,lod,materiais);
-  p.colocar(centro.x,centro.z,0,ruinas);
+  p.colocar(centro.x,centro.z,0,()=>{
+    ruinas(p);
+    if(!p.perto)return;
+    const sorte=mulberry32(721889), base=mundo.height(centro.x,centro.z);
+    for(let j=0;j<76;j++){
+      const a=sorte()*6.28;
+      const x=12*Math.cos(a)+Math.sign(Math.cos(a))*sorte()*11;
+      const z=17*Math.sin(a)+sorte()*7-4;
+      const h=mundo.height(centro.x+x,centro.z+z);
+      if(h<-.18){
+        p.local(x,-base,z,a,()=>lirio(p,sorte));
+      }
+    }
+  });
+  bruma(mundo,grupo,centro);
   p.concluir();
 }

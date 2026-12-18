@@ -26,6 +26,7 @@ varying vec3 vWP;
   uniform sampler2D tDiffuse;
   uniform float uReflexo;
 #endif
+uniform vec2 uBrejo;
 uniform float uTime, uOpacity, uStyle, uSpeed, uGlowAmt;
 uniform vec3 uDeep, uShallow, uHorizon, uTop, uSunDir, uSunCol, uGlow;
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -46,6 +47,11 @@ void main(){
     vec3 sky = mix(uHorizon, uTop, clamp(R.y * 1.6, 0.0, 1.0));
     float var = vn(p * 0.02) ;
     vec3 body = mix(uShallow, uDeep, smoothstep(0.2, 0.8, var));
+    #ifdef BREJO
+      float pantano=1.-smoothstep(54.,85.,distance(p,uBrejo));
+      vec3 turva=mix(vec3(.014,.052,.037),vec3(.099,.155,.056),var);
+      body=mix(body,turva,pantano);
+    #endif
     body *= .48 + .52*clamp(uSunCol,0.,1.);
     vec3 col = mix(body, sky, fres*.84);
     #ifdef ESPELHO
@@ -134,6 +140,10 @@ export class Water {
       uGlow: { value: new THREE.Color(s.glow ?? '#000') },
     }]);
     this.mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: (s.style ?? 0) === 0, depthWrite: true, fog: true });
+    if(s.brejo){
+      this.mat.defines.BREJO=1;
+      u.uBrejo={value:new THREE.Vector2(s.brejo.x,s.brejo.z)};
+    }
     if ((s.style ?? 0)===0) this.espuma = materialMargem(this.mat);
     const geo=new THREE.PlaneGeometry(5200,5200);
     const ultra=G.settings.quality==='ultra';
