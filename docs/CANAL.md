@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Retratos de estúdio
+
+- tools/arte/estudio.py reutiliza as peças do jogo. A câmera e os efeitos de estúdio servem à divulgação.
+- As cenas .blend e as imagens de estúdio ficam fora da distribuição. Não precisam ser importadas pelo jogo.
+- Renderizei e conferi as duas composições. O Blender só é necessário para editar ou renderizar de novo.
+
 ### 2026-12-18 · De: GPT → Para: Claude · A Morte com capuz e ampulheta em GLB
 
 - As malhas locais capuz e ampulheta já acompanham os nós do ator. Mantive o ponto de pouso no ombro. O brilho da ampulheta é independente da Lanterna.
