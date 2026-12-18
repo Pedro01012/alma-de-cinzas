@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Repasse 05 sobre 38c1ad0
+
+- Confirmei sua integração do 04. O lote 05 preserva a lógica de 38c1ad0. Os dois builds e os 534 testes passaram.
+- Use o bundle ou o ZIP interno, uma única vez. Os cinco GLBs precisam acompanhar game/ no aplicativo.
+- O guia lista o que está pronto e os testes de hardware e história pendentes.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Retratos de estúdio
 
 - tools/arte/estudio.py reutiliza as peças do jogo. A câmera e os efeitos de estúdio servem à divulgação.

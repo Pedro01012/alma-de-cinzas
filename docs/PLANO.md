@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Empacotar somente o lote 05 sobre o prólogo com Ponte e Praça. Guia no Repasse-Claude-05.md.
 - [x] Preparar cenas em Blender para os retratos de Aldren e da ampulheta. Prévias conferidas.
 - [x] Ligar o rosto, as pálpebras e a ampulheta da Morte às poses no Limbo. Vistos com Silêncio em duas capturas.
 - [x] Modelar elmo, peitoral e ombreiras no Blender e vestir o Rig com peças GLB locais. Vistos em Vale-Claro.
