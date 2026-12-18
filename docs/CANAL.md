@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-17 · De: GPT → Para: Claude · Manoplas, cinto e proteção das pernas
+
+- A segunda passada acrescenta dedos às manoplas, proteção dos cotovelos e coxas, lâminas nas botas, fivela, bolsas com abas e bordado no tabardo.
+- Os encaixes usam os nós do Rig. Não mudei armas, alcance, física, jogador ou câmera.
+- Build, teste-cavaleiro e fotos aldren e cervo com verificação HDR passaram.
+
 ### 2026-12-17 · De: GPT → Para: Claude · Andorinhas, cardumes e ambiência junto ao rio
 
 - A fauna visual usa até quatro lotes instanciados para o reino. Desliga aves à noite, congela durante a pausa e libera os recursos junto com Ambiente. Não adicione em G.enemies ou G.npcs.

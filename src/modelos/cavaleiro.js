@@ -51,15 +51,46 @@ export function vestirCavaleiro(rig,qualidade){
       m.barra(ante,0,y,0,0,y-.084,0,.076-i*.005,.065-i*.005,prata,aco,10);
       anel(ante,0,y,0,.075-.005*i,.005,ouro,luz);
     }
+    // A manopla acompanha o punho, inclusive na troca para o arco.
+    const mao=rig['hand'+lado],pe=j['f'+lado];
+    m.oval(mao,s*.042,0,0,.037,.071,.063,aco,prata);
+    for(let k=0;k<4;k++){
+      const y=.051-.029*k;
+      m.oval(mao,-s*.009,y,.045,.055,.021,.034,aco,prata,0,0,0,1);
+      m.oval(mao,s*.067,y,.019,.012,.012,.012,ouro,luz);
+    }
+    m.oval(mao,-s*.048,.019,.034,.026,.052,.028,aco,prata,-.53,0,-s*.25);
+    m.oval(ante,s*.029,-.012,-.029,.071,.072,.07,aco,prata);
+    m.oval(ante,s*.082,-.008,-.063,.018,.028,.026,ouro,luz);
+    // Couraça das coxas em lâminas, sem passar por cima do tabardo.
+    for(let k=0;k<3;k++){
+      const y=-.047-k*.078;
+      m.oval(j['h'+lado],s*.043,y,0,.101,.076,.109,aco,prata);
+      m.barra(j['h'+lado],s*.114,y-.047,-.059,s*.114,y-.047,.059,.009,.009,ouro,luz);
+    }
     m.placa(j.hips,.113*s,-.29,.147,.012,.51,.011,ouro,luz,.04);
-    m.oval(j.hips,s*.183,.024,.022,.072,.09,.11,'#36211b','#95603a');
+    p.placa(j.hips,s*.193,.024,.038,.103,.134,.152,'#381e15','#8d5533');
+    p.oval(j.hips,s*.191,.035,.096,.069,.065,.042,'#5c321a','#a86e3e');
+    p.placa(j.hips,s*.191,.053,.123,.123,.012,.019,'#35201a','#d8964e');
+    m.barra(j.hips,0,-.174,.155,s*.062,-.29,.153,.005,.005,ouro,luz);
+    m.barra(j.hips,s*.062,-.29,.153,0,-.406,.148,.005,.005,ouro,luz);
+    for(let k=0;k<3;k++)m.placa(j.hips,s*.079,-.447-.023*k,.132,.014,.014,.01,ouro,luz,0,0,.785);
     m.barra(j.hips,s*.18,.033,.13,s*.18,.033,.141,.015,.012,ouro,luz);
     m.oval(canela,0,-.03,.054,.087,.1,.069,aco,prata);
     m.placa(canela,0,-.032,.122,.054,.054,.012,ouro,luz,0,0,.785);
     m.barra(canela,0,-.09,0,0,-.39,0,.086,.061,prata,aco,12);
     m.barra(canela,0,-.09,.081,0,-.39,.063,.013,.007,ouro,luz);
     anel(canela,0,-.38,0,.067,.007,ouro,luz);
+    m.oval(pe,0,-.033,.067,.082,.023,.168,'#201c22','#523d2d',0,0,0,2);
+    for(let k=0;k<4;k++){
+      const z=.023+.05*k, y=.012-.009*k;
+      m.oval(pe,0,y,z,.078,.063-.008*k,.067,aco,prata,-.1,0,0,2);
+      for(const d of [-1,1])m.oval(pe,d*.073,y,z,.008,.008,.008,ouro,luz);
+    }
   }
+  m.placa(j.hips,0,.084,.156,.094,.065,.024,ouro,luz);
+  m.placa(j.hips,0,.084,.17,.062,.043,.014,azul,safira);
+  m.placa(j.hips,0,.084,.181,.026,.026,.014,ouro,luz,0,0,.785);
   m.placa(j.spine,0,.382,.183,.056,.056,.017,ouro,luz,0,0,.785);
   m.oval(j.spine,0,.382,.193,.017,.024,.008,'#371121','#f5433e');
   for(let i=0;i<3;i++)anel(j.spine,0,.054+i*.044,0,.164+i*.01,.022,aco,prata,.78);
