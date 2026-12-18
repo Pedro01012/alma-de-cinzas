@@ -1,6 +1,7 @@
 // A Morte do roteiro §8.3. O corvo é outro ator, com encaixe próprio no ombro.
 import * as T from 'three';
 import { Oficina,junta } from './oficina.js';
+import { montarPeca } from './peca.js';
 import { rosto } from './moradores.js';
 import { clamp, smooth } from '../util.js';
 
@@ -27,7 +28,7 @@ function tecido(b,no,aneis,escuro,claro,ondas){
   b.somar(no,g,new T.Matrix4(),escuro,claro);
 }
 
-function relogio(no,b,m,areia){
+function relogio(no,m,areia){
   for(const s of lados){
     for(const j of [0,1]){
       const y=s*(.191+j*.026);
@@ -48,12 +49,15 @@ function relogio(no,b,m,areia){
   areia.barra(no,0,-.161,0,0,-.104,0,.081,.009,0xffbc56,0xffdb88,18);
   areia.barra(no,0,-.126,0,0,.02,0,.003,.003,ouro);
   m.barra(no,0,-.018,0,0,.018,0,.024,.024,metal,ouro,14);
+  return ()=>{vidro.geometry.dispose();vidro.material.dispose();};
+}
+
+function sustentar(b,no){
   b.oval(no,0,-.244,.009,.099,.038,.085,...pele);
   for(let i=0;i<4;i++){
     const x=(i-1.5)*.039;
     b.barra(no,x,-.255,.048,x,-.214,.111,.018,.013,...pele);
   }
-  return ()=>{vidro.geometry.dispose();vidro.material.dispose();};
 }
 
 function criar({escala=1,semente=0}={}){
@@ -63,7 +67,18 @@ function criar({escala=1,semente=0}={}){
   const peito=junta(corpo,0,1.59,.163),pouso=junta(corpo,.343,1.777,.035);
   root.name='A Morte';root.scale.setScalar(escala);pouso.name='pouso';
   const pano=new Oficina(),b=new Oficina(),m=new Oficina(),areia=new Oficina();
-  const trajes=new T.MeshStandardMaterial({vertexColors:true,roughness:.82,side:T.DoubleSide});
+  const trajes=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide});
+  // Luz rasante nas fibras do manto. O padrão é ancorado na roupa.
+  trajes.onBeforeCompile=sh=>{
+    sh.vertexShader='varying vec3 vTecido;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vTecido=position;');
+    sh.fragmentShader='varying vec3 vTecido;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+      float seda=pow(1.-abs(clamp(dot(normal,normalize(vViewPosition)),-1.,1.)),3.);
+      float dobra=sin(vTecido.y*210.+vTecido.x*13.);
+      float fibra=sin(430.*vTecido.y+sin(42.*vTecido.x))*(1.-smoothstep(.001,.01,fwidth(vTecido.y)));
+      outgoingLight=outgoingLight*(1.+.04*dobra+.064*fibra)+vec3(.061,.048,.106)*seda;
+      #include <opaque_fragment>`);
+  };
   const peleFosca=new T.MeshStandardMaterial({vertexColors:true,roughness:.64});
   const adornos=new T.MeshStandardMaterial({vertexColors:true,metalness:.64,roughness:.28});
   const lume=new T.MeshBasicMaterial({vertexColors:true});lume.color.setScalar(1.87);
@@ -73,7 +88,7 @@ function criar({escala=1,semente=0}={}){
   tecido(pano,capa,[[.035,.873,.72,-.31,.91,.123],[.46,.71,.6,-.233,.93,.111],
     [1.14,.476,.459,-.15,.93,.084],[1.59,.377,.281,-.043,.87,.044],
     [1.749,.355,.237,-.032,.21,.024],[1.854,.122,.153,0,.04,0]],0x252138,0xb7b6cc,11);
-  b.barra(corpo,0,1.72,0,0,1.91,0,.103,.086,...pele,14);
+  b.barra(corpo,0,1.72,0,0,1.91,0,.077,.058,...pele,14);
   rosto(b,cabeca,olhos,pele,cabelo,false,false,false,false);
   pano.oval(cabeca,0,.154,-.071,.225,.255,.191,tinta,cinza,0,0,0,4);
   // Capuz desenhado em torno da abertura do rosto. A borda e o forro
@@ -92,6 +107,15 @@ function criar({escala=1,semente=0}={}){
   borda(m,.006,.046,metal,ouro);
   tecido(pano,corpo,[[1.64,.369,.221,-.008,.09,.03],[1.724,.339,.246,-.02,.03,.042],
     [1.814,.227,.181,-.019,.08,.028],[1.854,.138,.147,-.012,.09,.026]],0x383243,0x776a89,9);
+  for(const d of lados){
+    const elegante=[
+      [0,1.604,.241],[d*.14,1.661,.231],[d*.238,1.731,.167],[d*.24,1.771,.102],
+      [d*.19,1.83,.066],[d*.13,1.857,.034]];
+    for(let j=0;j<2;j++){
+      const pontos=elegante.map(([x,y,z])=>new T.Vector3(x,y-j*.017,z));
+      m.somar(corpo,new T.TubeGeometry(new T.CatmullRomCurve3(pontos),26,.0047-j*.002,6,false),new T.Matrix4(),metal,ouro);
+    }
+  }
   m.oval(corpo,.343,1.747,.032,.092,.037,.106,metal,ouro);
   m.placa(cabeca,0,.362,.187,.045,.045,.021,metal,ouro,0,0,.785);
   for(const d of lados){
@@ -124,8 +148,20 @@ function criar({escala=1,semente=0}={}){
     const y=1.178-.166*i;
     m.placa(corpo,0,y,.205+i*.033,.033,.033,.014,metal,ouro,0,0,.785);
   }
-  const soltar=[relogio(ampulheta,b,m,areia),pano.montar(trajes),b.montar(peleFosca),m.montar(adornos),areia.montar(lume)];
-  const pontos={cabeca,peito,boca:junta(cabeca,0,.078,.157),pouso,ombro:pouso,ampulheta,
+  const antiga=junta(ampulheta);
+  sustentar(b,ampulheta);
+  const soltar=[relogio(antiga,m,areia),pano.montar(trajes),b.montar(peleFosca),m.montar(adornos),areia.montar(lume)];
+  const luz=new T.PointLight(0xffb254,.39,1.43);
+  luz.position.set(.058,.095,.055);
+  ampulheta.add(luz);
+  soltar.push(montarPeca(ampulheta,'ampulheta',[antiga],peca=>{
+    peca.traverse(o=>{if(o.material?.name==='Cristal')o.material.depthWrite=false;});
+  }));
+  let olharGLB=null;
+  soltar.push(montarPeca(cabeca,'capuz',cabeca.children.filter(o=>o.isMesh || o===olhos),peca=>{
+    olharGLB=peca.getObjectByName('Olhos');
+  }));
+  const pontos={cabeca,peito,boca:junta(cabeca,0,.064,.14),pouso,ombro:pouso,ampulheta,
     mao_d:junta(ampulheta,0,-.241),mao_e:junta(corpo,.27,.878,.177)};
   const alvo=new T.Vector3();
   let t=semente*.031,clarao=0,removida=false;
@@ -143,9 +179,14 @@ function criar({escala=1,semente=0}={}){
     cabeca.rotation.y+=(giro-cabeca.rotation.y)*k;
     cabeca.rotation.x+=(inclinar+.031*fala+.012*resp-cabeca.rotation.x)*k;
     olhos.scale.y=.85-.81*smooth(.985,1,Math.cos(t*1.27));
+    if(olharGLB){
+      olharGLB.scale.y=1-.95*smooth(.985,1,Math.cos(t*1.27));
+      olharGLB.position.y=.148*(1-olharGLB.scale.y);
+    }
     corpo.position.y=.019+.014*resp;
     capa.rotation.y=.03*Math.sin(t*.87);
     capa.rotation.x=-.029+.019*Math.cos(t*1.13);
+    luz.intensity=.39+.022*Math.sin(t*3);
     ampulheta.position.y=1.465+.014*resp+.007*fala;
     ampulheta.rotation.z=.028*Math.sin(t*1.26);
     if(clarao>0 && (clarao-=dt)<=0)trajes.emissive.setHex(0);

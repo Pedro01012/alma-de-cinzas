@@ -78,8 +78,8 @@ function geometria(copa) {
   for(let i=0;i<n;i++) {
     const y=copa?2*(i+.5)/n-1:0, h=Math.sqrt(1-y*y);
     const a=i*(copa?2.4:Math.PI/3), c=Math.cos(a), s=Math.sin(a);
-    const raio=copa?.78+rng()*.18:0;
-    const larg=copa?.55+rng()*.22:.78, alt=copa?larg:.76;
+    const raio=copa?.68+rng()*.46:0;
+    const larg=copa?.43+rng()*.28:.78, alt=copa?larg*(.78+.49*rng()):.76;
     const incl=copa?y*.78:0, escala=Math.sqrt(1-incl*incl);
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
       const t=(u*2-1)*larg, b=copa?(v*2-1)*alt:v*alt;
@@ -88,7 +88,7 @@ function geometria(copa) {
       uv.push(u,v);
       const N=new T.Vector3(c*h*.67,y*.48+.76,s*h*.67).normalize();
       normal.push(copa?N.x:0,copa?N.y:1,copa?N.z:0);
-      const luz=copa?.93+.36*y+.29*v:.21+.93*v;
+      const luz=copa?.89+.44*y+.29*v:.21+.93*v;
       cores.push(copa?luz:luz*.84,luz,copa?luz:luz*1.13);
     }
     const j=i*4;
@@ -170,6 +170,16 @@ function material(copa,tempo,trigo=false,cartao=null) {
         #endif
         #include <project_vertex>`);
     }
+    if(cartao?.name==='pbr:folhas') {
+      // Luz que atravessa a folha no contraluz. A fonte acompanha o sol real.
+      sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+        #if NUM_DIR_LIGHTS > 0
+          float contra=max(0.,dot(-directionalLights[0].direction,normalize(vViewPosition)));
+          float transmissao=.054+.36*pow(contra,3.);
+          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*transmissao*vec3(.94,.78,.26);
+        #endif
+        #include <opaque_fragment>`);
+    }
     if(relva)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',
       `#include <color_fragment>
        diffuseColor.rgb+=vec3(.067,.088,.017)*(1.-smoothstep(.09,.85,vMapUv.y));`);
@@ -227,11 +237,11 @@ export class Folhagem {
     grupo.add(mes);
   }
   montar(chunk,grupo) {
-    this.agrupar(grupo,chunk.copas,this.mat,'Folhas ao vento');
+    this.agrupar(grupo,chunk.copas,this.mat,'Folhas ao vento',this.geo,chunk.size<=64 && !!this.agulhas);
     this.agrupar(grupo,chunk.pinheiros,this.agulhas,'Ramos de pinheiro',this.ramos);
     chunk.copas=chunk.pinheiros=null;
   }
-  agrupar(grupo,lista,mat,nome,geo=this.geo) {
+  agrupar(grupo,lista,mat,nome,geo=this.geo,sombra=false) {
     if(!lista?.length) return;
     const folhas=new T.InstancedMesh(geo,mat,lista.length);
     folhas.name=nome;
@@ -243,7 +253,7 @@ export class Folhagem {
       folhas.setColorAt(i,cor.set(tinta));
     }
     folhas.receiveShadow=true;
-    folhas.castShadow=geo===this.ramos;
+    folhas.castShadow=sombra || geo===this.ramos;
     folhas.computeBoundingSphere();
     folhas.boundingSphere.radius+=.5;
     grupo.add(folhas);

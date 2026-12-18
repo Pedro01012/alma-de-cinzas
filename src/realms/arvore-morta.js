@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { mulberry32 } from '../util.js';
 import { Construcao, luz } from './construcao.js';
-import { PEDRA, TABUA, PALHA, CAL } from './superficies.js';
+import { PEDRA, TABUA, PALHA, CAL, CASCA } from './superficies.js';
 import { petalas, touceira } from './margens.js';
 
 export const TRILHA=[[10,-100],[-32,-106],[-66,-107],[-104,-141],[-145,-147],
@@ -16,8 +16,8 @@ const flores=[0xbb71e6,0xdfa2ff,0xfff0ff], trigo=[0xffac32,0xffdf72,0xfff1aa];
 // espiralam de uma seção para a seguinte. A costura de UV fica no mesmo raio.
 function ramo(p,nos,cor=0x544138){
   const eixo=new T.CatmullRomCurve3(nos.map(([x,y,z])=>new T.Vector3(x,y,z)));
-  const n=(nos.length-1)*(p.perto?4:2);
-  const lados=nos[0][3]>.8?(p.perto?32:16):(p.perto?10:6);
+  const n=(nos.length-1)*(nos[0][3]<.1?1:p.perto?4:2);
+  const lados=nos[0][3]<.1?5:nos[0][3]>.8?(p.perto?32:16):(p.perto?10:6);
   const {normals,binormals}=eixo.computeFrenetFrames(n,false);
   const lote=p.opaco, tinta=new T.Color(cor), ponto=new T.Vector3();
   const compr=eixo.getLength(), base=lote.pos.length/3;
@@ -27,13 +27,13 @@ function ramo(p,nos,cor=0x544138){
     const r=T.MathUtils.lerp(nos[k][3],nos[k+1][3],u-k);
     for(let j=0;j<=lados;j++){
       const a=volta*j/lados, ang=a+t*.93;
-      const sulco=Math.sin(a*3+t*4)*.08+Math.cos(a*7+t*3)*.075+(j%2?-.065:.05);
+      const sulco=Math.sin(a*3+t*4)*.08+Math.cos(a*7+t*3)*.075+.037*Math.sin(12*a+t*9);
       ponto.copy(centro).addScaledVector(normals[i],Math.cos(ang)*r*(1+sulco))
         .addScaledVector(binormals[i],Math.sin(ang)*r*(1+sulco)).applyMatrix4(p.origem);
-      const l=(1+sulco*1.62)*(.49+.51*Math.min(1,Math.max(0,centro.y*.6)));
+      const l=(1+sulco*.84)*(.49+.51*Math.min(1,Math.max(0,centro.y*.6)));
       lote.pos.push(ponto.x,ponto.y,ponto.z);
       lote.cor.push(tinta.r*l,tinta.g*l,tinta.b*l);
-      lote.sup.push(t*compr,a*nos[0][3]*.65,TABUA);
+      lote.sup.push(t*compr,a*nos[0][3]*.65,CASCA);
       if(i<n && j<lados){
         const b=base+i*(lados+1)+j, c=b+lados+1;
         lote.idx.push(b,b+1,c,c,b+1,c+1);
@@ -53,6 +53,25 @@ function lampiao(p,x,y,z,queda){
     p.caixa(x+.15*Math.cos(a),h,z+.15*Math.sin(a),.024,.49,.024,ferro);
   }
   p.ponto(x,h,z,0xffa039,3.9,5,true);
+}
+
+// As bifurcações finas só aparecem no setor de maior detalhe.
+// O vetor herdado preserva o gesto do ramo principal em cada extremidade.
+function ramificar(p,origem,vetor,raio,n,sorte){
+  const meio=origem.clone().addScaledVector(vetor,.54);
+  meio.x+=vetor.length()*(sorte()-.5)*.28;
+  meio.z+=vetor.length()*(sorte()-.5)*.32;
+  const fim=origem.clone().add(vetor);
+  ramo(p,[[...origem,raio],[...meio,raio*.74],[...fim,n?raio*.51:.004]],0x493d38);
+  if(!n)return;
+  const k=vetor.length();
+  for(const lado of [-1,1]){
+    const a=sorte()*volta;
+    const ramoFilho=new T.Vector3(Math.sin(a),sorte()*.82-.22,Math.cos(a));
+    ramoFilho.multiplyScalar(k*(lado<0?.46:.79)).add(vetor).normalize()
+      .multiplyScalar(k*(.53+sorte()*.34));
+    ramificar(p,lado<0?fim:meio,ramoFilho,raio*.57,n-1,sorte);
+  }
 }
 
 function arvore(p){
@@ -81,6 +100,18 @@ function arvore(p){
       ramo(p,[[0,0,0,.113],[.67,.86,0,.084],[1.86,1.52,.18,.051],[2.43,2.6,.38,.009]]);
       ramo(p,[[1.75,1.48,.18,.051],[2.35,1.66,.1,.031],[3.38,1.85,.28,.008]]);
     });
+  }
+  if(p.perto){
+    const galhos=mulberry32(17611);
+    for(const [x,y,z] of [[1.9,20,.5],[-9.5,16,0],[12.8,14,2],[-4.5,20,1],
+      [-10.5,10.4,4.6],[8,18,-2],[-7.1,14,-.1],[11,12,2.5],[8,11,1.9],
+      [1.15,16,-.1],[-2.1,16,1],[-6.4,10.8,.4],[6.5,13,-3],[1.6,13,0]]){
+      for(let i=0;i<3;i++){
+        const a=galhos()*volta;
+        const v=new T.Vector3(Math.cos(a)*1.63,galhos()*1.94-.42,Math.sin(a)*1.52);
+        ramificar(p,new T.Vector3(x,y,z),v,.074,4,galhos);
+      }
+    }
   }
   for(let i=0;i<12;i++){
     const a=i*volta/12, d=3.9+raiz()*2.6;

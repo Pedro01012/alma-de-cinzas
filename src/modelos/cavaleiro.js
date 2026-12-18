@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { M4 } from '../flora.js';
 import { Oficina } from './oficina.js';
+import { montarPeca } from './peca.js';
 import { bordarCapa } from './capa-cervo.js';
 
 const vestidos=new WeakSet();
@@ -95,8 +96,21 @@ export function vestirCavaleiro(rig,qualidade){
   m.oval(j.spine,0,.382,.193,.017,.024,.008,'#371121','#f5433e');
   for(let i=0;i<3;i++)anel(j.spine,0,.054+i*.044,0,.164+i*.01,.022,aco,prata,.78);
   const metal=m.montar(rig.matMetal),pano=p.montar(rig.matCloth);
+  function revestir(no,nome){
+    return montarPeca(no,nome,no.children.filter(o=>o.isMesh),modelo=>{
+      modelo.traverse(o=>{
+        if(!o.isMesh)return;
+        const mat=o.material;
+        if(mat.emissive.getHex()===0)mat.emissive=rig.matMetal.emissive;
+        mat.envMapIntensity=1.23;
+      });
+    });
+  }
+  const placas=[revestir(h,'elmo'),revestir(j.spine,'peitoral'),
+    revestir(j.sR,'ombreira'),revestir(j.sL,'ombreira')];
   rig.matMetal.addEventListener('dispose',function soltar(){
     rig.matMetal.removeEventListener('dispose',soltar);
+    for(const soltar of placas)soltar();
     metal();pano();
   });
 }

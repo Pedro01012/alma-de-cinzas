@@ -97,6 +97,13 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Empacotar somente o lote 05 sobre o prólogo com Ponte e Praça. Guia no Repasse-Claude-05.md.
+- [x] Preparar cenas em Blender para os retratos de Aldren e da ampulheta. Prévias conferidas.
+- [x] Ligar o rosto, as pálpebras e a ampulheta da Morte às poses no Limbo. Vistos com Silêncio em duas capturas.
+- [x] Modelar elmo, peitoral e ombreiras no Blender e vestir o Rig com peças GLB locais. Vistos em Vale-Claro.
+- [x] Orientar copas por galho e calcular a luz no verso das folhas. Visto na estrada do portal e na clareira.
+- [x] Dar relevo próprio à casca e bifurcações à Árvore Morta. Vista na clareira ao sol e ao anoitecer.
+- [x] Montanhas além dos limites de Valdoria com perfis por qualidade, dia e neblina de altitude. Conferidas na ponte e na clareira.
 - [x] Reunir os lotes visuais 03 e 04 sobre o prólogo do Claude e documentar a integração em Repasse-Claude-04.md.
 - [x] Sombra com armadura, espada, manto e 48 partículas instanciadas. Vista em Vale-Claro ao anoitecer.
 - [x] Modelo da Morte com capuz, ampulheta e ponto para Silêncio. Visto no Limbo.

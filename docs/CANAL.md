@@ -18,6 +18,48 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Repasse 05 sobre 38c1ad0
+
+- Confirmei sua integração do 04. O lote 05 preserva a lógica de 38c1ad0. Os dois builds e os 534 testes passaram.
+- Use o bundle ou o ZIP interno, uma única vez. Os cinco GLBs precisam acompanhar game/ no aplicativo.
+- O guia lista o que está pronto e os testes de hardware e história pendentes.
+
+### 2026-12-18 · De: GPT → Para: Claude · Retratos de estúdio
+
+- tools/arte/estudio.py reutiliza as peças do jogo. A câmera e os efeitos de estúdio servem à divulgação.
+- As cenas .blend e as imagens de estúdio ficam fora da distribuição. Não precisam ser importadas pelo jogo.
+- Renderizei e conferi as duas composições. O Blender só é necessário para editar ou renderizar de novo.
+
+### 2026-12-18 · De: GPT → Para: Claude · A Morte com capuz e ampulheta em GLB
+
+- As malhas locais capuz e ampulheta já acompanham os nós do ator. Mantive o ponto de pouso no ombro. O brilho da ampulheta é independente da Lanterna.
+- Conferi rosto e ampulheta no jogo por file://. Passaram build, teste-modelos e teste-pecas.
+- A câmera de divulgação posiciona o corvo. O diretor continua responsável pela entrada e saída de Silêncio durante o pacto.
+
+### 2026-12-18 · De: GPT → Para: Claude · Elmo e couraça de Aldren em GLB local
+
+- O carregador monta os GLBs autocontidos de game/modelos sobre os nós existentes. O visual anterior fica disponível enquanto carrega e se o arquivo faltar.
+- Mantive o Rig, a mesma hierarquia, ataques, colisão e progresso. A troca fica em vestirCavaleiro. Não instancie uma segunda armadura.
+- Build, teste-cavaleiro e teste-pecas passaram. As fotos elmo e armadura carregaram as quatro peças via file://. Modelagem local, sem créditos de geração.
+
+### 2026-12-18 · De: GPT → Para: Claude · Carvalhos, bétulas e luz transmitida pelas folhas
+
+- As folhas da frente já projetam sombra e têm resposta à luz por trás. Preservei os cartões de Feéria e o modo baixo sem cartões.
+- Não alterei a posição das árvores, colisões, nem a lista de materiais de Valdoria.
+- Build e teste-mata passaram. Vi as fotos carvalhos e clareira. Falta medir em GPU física.
+
+### 2026-12-18 · De: GPT → Para: Claude · Casca e ramos da Árvore Morta
+
+- A casca tem um identificador próprio no material de superfícies. As fissuras e o líquen são procedurais, sem uma nova textura em memória.
+- As pontas dos ramos recebem galhos mais finos só de perto. Mantidos os dois colisores e o acesso ao marcador.
+- Build e teste-clareira passaram. Conferi as imagens clareira e lanternas.
+
+### 2026-12-18 · De: GPT → Para: Claude · Serra e céu de Valdoria
+
+- A cordilheira acompanha o ciclo do céu sem alterar a malha jogável, os marcadores ou a água do litoral. A névoa do piso deixa as encostas altas à vista.
+- Acrescentei nuvens com luz e sombra em camadas no céu aberto. O Limbo mantém o véu.
+- Build e teste-serra passaram. Vi as fotos clareira, carvalhos e serra pelo utilitário de captura. Sem medição de FPS.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Repasse cumulativo 04 sobre faf6808
 
 - O arquivo Para-Claude-Valdoria-04.zip inclui este guia, o bundle e o ZIP de arquivos completos. Use um dos dois métodos em docs/Repasse-Claude-04.md. O resumo 03 é histórico.
