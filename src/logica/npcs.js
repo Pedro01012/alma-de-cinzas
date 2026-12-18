@@ -10,6 +10,7 @@ const CHEGADA = 0.4;                         // m: a menos disso do destino o NP
 const OLHAR_DIST2 = 6 * 6;                   // parado, olha para o jogador a menos de 6 m
 const GIRO_ANDANDO = 10, GIRO_OLHANDO = 6;   // 1/s (dampAngle): rápido ao andar, calmo ao se virar para alguém
 const OLHOS_NPC = 1.5, OLHOS_JOGADOR = 1.6;  // m acima do chão: altura do ponto para onde a cabeça olha
+const CHEGADA_VOO = 0.25;                    // m: a menos disso do ponto que acompanha, o NPC que voa pousou
 
 const alturaEm = (x, z) => (G.world && typeof G.world.height === 'function' ? G.world.height(x, z) : 0);
 const erro = (msg) => { throw new TypeError(`Npc: ${msg}`); };
@@ -32,6 +33,8 @@ export class Npc {
     this.estado = { pos: this.pos, vel: this.vel, yaw, hp: 1, maxHp: 1, alive: true, st: this.st, pose: { anim: 'parado', t: 0, dur: 0, golpe: '', fase: 0, olhar: null } };
     this._base = 'parado';                                // pose quando não está andando (a que pose() define)
     this._dest = null; this._correr = false; this._chegou = true;
+    this._segue = null;                                   // o ponto vivo que acompanha (acompanhar): { onde, suave }
+    this._mira = { x: 0, y: 0, z: 0 };                    // saída de `onde` (reusada: nada de alocar por quadro)
     this._rumo = yaw;                                     // yaw de quem anda
     this._alvo = null;                                    // alvo explícito do olhar (guardado por referência: um alvo vivo é acompanhado)
     this._olhar = new THREE.Vector3();                    // o ponto do olhar, reaproveitado (nada de alocar por quadro)
@@ -49,7 +52,21 @@ export class Npc {
   irPara(x, z, { correr = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) erro(`irPara("${this.id}") precisa de x e z numéricos`);
     if (this._descartado) return;
+    this._segue = null;                                   // quem manda andar quer andar: solta o ponto que acompanhava
     this._dest = { x, z }; this._correr = !!correr; this._chegou = false;
+  }
+
+  // Acompanha um ponto vivo do mundo (o ombro de alguém, a chama da Lanterna): `onde(saida)` põe o ponto em `saida` ({x, y, z}) e devolve
+  // false se não há ponto agora (aí o NPC fica onde está). Sem `suave` ele gruda no ponto a cada quadro, no ar, sem pisar no chão; com `suave`
+  // (1/s) voa até ele e o segue de longe: a pose é `voar` e `chegou` só volta a verdadeiro a 0,25 m do ponto. `null` solta o NPC no chão.
+  acompanhar(onde, { suave = 0 } = {}) {
+    if (onde !== null && typeof onde !== 'function') erro(`acompanhar("${this.id}") precisa de uma função (saida) => boolean, ou null`);
+    if (!Number.isFinite(suave) || suave < 0) erro(`acompanhar("${this.id}") com suave inválido`);
+    if (this._descartado) return;
+    this._dest = null;
+    if (onde === null) { this._segue = null; this._chegou = true; return; }
+    this._segue = { onde, suave };
+    this._chegou = !(suave > 0);
   }
 
   // Alvo do olhar: {x, z} (guardado por referência, então um alvo que se mexe é acompanhado) ou null para soltar.
@@ -66,9 +83,28 @@ export class Npc {
   update(dt, jogador) {
     if (this._descartado || !(dt > 0)) return;
     const pos = this.pos, vel = this.vel, e = this.estado, pose = e.pose;
-    // 1) andar
-    let movendo = false;
-    if (this._dest) {
+    // 1) seguir um ponto vivo (ele manda na posição, no ar) ou andar
+    let movendo = false, voando = false;
+    const seg = this._segue;
+    if (seg) {
+      let ha = false;
+      try { ha = !!seg.onde(this._mira); } catch (err) {
+        this._segue = null; this._chegou = true;
+        console.error(`[npcs] o ponto que "${this.id}" acompanhava lançou erro; o NPC foi solto`, err);
+      }
+      if (ha) {
+        const m = this._mira;
+        if (seg.suave > 0) {
+          const dx = m.x - pos.x, dy = m.y - pos.y, dz = m.z - pos.z, k = 1 - Math.exp(-seg.suave * dt);
+          pos.x += dx * k; pos.y += dy * k; pos.z += dz * k;
+          vel.set(dx * k / dt, dy * k / dt, dz * k / dt);
+          voando = Math.hypot(dx, dy, dz) * (1 - k) > CHEGADA_VOO;
+          if (voando && dx * dx + dz * dz > 1e-4) this._rumo = Math.atan2(dx, dz);
+          if (!voando) vel.set(0, 0, 0);
+        } else { pos.set(m.x, m.y, m.z); vel.set(0, 0, 0); }
+        this._chegou = !voando;
+      }
+    } else if (this._dest) {
       const d = this._dest, dx = d.x - pos.x, dz = d.z - pos.z, dist = Math.hypot(dx, dz);
       if (dist <= CHEGADA) { this._dest = null; this._chegou = true; vel.set(0, 0, 0); }
       else {
@@ -80,7 +116,7 @@ export class Npc {
         else movendo = true;
       }
     } else vel.set(0, 0, 0);
-    pos.y = alturaEm(pos.x, pos.z);
+    if (!this._segue) pos.y = alturaEm(pos.x, pos.z);        // no ar, quem acompanha um ponto não pisa no chão
     // 2) para onde olha: o alvo explícito; senão, parado e com olharAuto, o jogador a menos de 6 m
     let temAlvo = false, tx = 0, ty = 0, tz = 0;
     const alvo = this._alvo;
@@ -90,13 +126,13 @@ export class Npc {
       if (dx * dx + dz * dz <= OLHAR_DIST2) { tx = p.x; tz = p.z; ty = p.y + OLHOS_JOGADOR; temAlvo = true; }
     }
     // 3) girar: andando, de frente para onde vai; parado, para quem olha (sem tremer quando o alvo está em cima dele)
-    if (movendo) this.yaw = dampAngle(this.yaw, this._rumo, GIRO_ANDANDO, dt);
+    if (movendo || voando) this.yaw = dampAngle(this.yaw, this._rumo, GIRO_ANDANDO, dt);
     else if (temAlvo) {
       const dx = tx - pos.x, dz = tz - pos.z;
       if (dx * dx + dz * dz > 0.0025) this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), GIRO_OLHANDO, dt);
     }
     // 4) pose e estado público
-    const anim = movendo ? (this._correr ? 'correr' : 'andar') : this._base;
+    const anim = voando ? 'voar' : movendo ? (this._correr ? 'correr' : 'andar') : this._base;
     if (anim !== pose.anim) { pose.anim = anim; pose.t = 0; }
     pose.t += dt;
     if (temAlvo) { this._olhar.set(tx, ty, tz); pose.olhar = this._olhar; } else pose.olhar = null;
@@ -115,7 +151,7 @@ export class Npc {
   // Tira da cena e de G.npcs e libera o corpo. Seguro repetir; solta quem espera `chegou`.
   dispose() {
     if (this._descartado) return;
-    this._descartado = true; this._dest = null; this._chegou = true;
+    this._descartado = true; this._dest = null; this._segue = null; this._chegou = true;
     const i = G.npcs.indexOf(this);
     if (i >= 0) G.npcs.splice(i, 1);
     this.corpo.root.removeFromParent();

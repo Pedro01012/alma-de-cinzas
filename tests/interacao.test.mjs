@@ -474,6 +474,89 @@ test('Npc: modelo que lança em animar não derruba o jogo, e só avisa uma vez'
   assert.ok(n.pos.z > 0.5, 'e continua andando');
 });
 
+// um ponto vivo falso: `onde(saida)` põe o ponto em `saida` ({x, y, z}) e devolve se há ponto
+const pontoVivo = (x, y, z) => { const p = { x, y, z, ha: true }; p.onde = (s) => { if (!p.ha) return false; s.x = p.x; s.y = p.y; s.z = p.z; return true; }; return p; };
+
+test('Npc.acompanhar: sem `suave` gruda no ponto vivo a cada quadro (no ar, sem pisar no chão), parado e na pose-base', () => {
+  montar();
+  const n = novo({ x: 8, z: 8 });
+  const ponto = pontoVivo(1, 2.2, -3);
+  n.acompanhar(ponto.onde);
+  rodar(n, 0.1);
+  assert.deepEqual([n.pos.x, n.pos.y, n.pos.z], [1, 2.2, -3], 'a posição é a do ponto, com a altura dele');
+  assert.deepEqual([n.corpo.root.position.x, n.corpo.root.position.y, n.corpo.root.position.z], [1, 2.2, -3], 'o corpo vai junto');
+  assert.equal(n.vel.length(), 0);
+  assert.equal(n.chegou, true);
+  assert.equal(n.estado.pose.anim, 'parado');
+  ponto.x = 5; ponto.y = 3; ponto.z = 5;
+  rodar(n, 1 / 60);
+  assert.deepEqual([n.pos.x, n.pos.y, n.pos.z], [5, 3, 5], 'acompanha o ponto que anda, sem atraso');
+});
+
+test('Npc.acompanhar: com `suave` voa até o ponto (pose voar, chegou falso, de frente para onde vai) e ao chegar pousa na pose-base', () => {
+  montar();
+  const n = novo({ x: 0, z: 0 });
+  n.acompanhar(pontoVivo(0, 1.8, 6).onde, { suave: 4 });
+  assert.equal(n.chegou, false, 'chegou cai na hora');
+  rodar(n, 0.15);
+  assert.equal(n.estado.pose.anim, 'voar');
+  assert.ok(n.pos.z > 0.5 && n.pos.z < 5.5 && n.pos.y > 0.2, `no caminho: (${n.pos.y}, ${n.pos.z})`);
+  assert.ok(Math.abs(angDiff(n.yaw, 0)) < 0.2, `de frente para onde vai (yaw ${n.yaw})`);
+  rodar(n, 3);
+  assert.equal(n.chegou, true);
+  assert.ok(Math.hypot(n.pos.y - 1.8, n.pos.z - 6) < 0.25, 'a menos de 25 cm do ponto');
+  assert.equal(n.estado.pose.anim, 'parado', 'pousou: volta à pose-base');
+});
+
+test('Npc.acompanhar: com `suave`, um ponto que anda é seguido de longe (voa atrás), sem NaN nem salto', () => {
+  montar();
+  const n = novo();
+  const ponto = pontoVivo(0, 1.5, 0);
+  n.acompanhar(ponto.onde, { suave: 5 });
+  rodar(n, 1);
+  assert.equal(n.chegou, true);
+  ponto.x = 12;
+  rodar(n, 1 / 60);
+  assert.equal(n.chegou, false, 'o ponto fugiu: o NPC voa atrás');
+  assert.ok(n.pos.x > 0 && n.pos.x < 2, `um quadro anda pouco (${n.pos.x})`);
+  rodar(n, 3);
+  assert.ok(Math.abs(n.pos.x - 12) < 0.25 && Number.isFinite(n.pos.y));
+});
+
+test('Npc.acompanhar: ponto que some (false) deixa o NPC onde está; null o solta e ele volta ao chão e a andar', () => {
+  montar();
+  G.world.height = () => 0.5;
+  const n = novo({ x: 2, z: 2 });
+  const ponto = pontoVivo(2, 3, 2);
+  n.acompanhar(ponto.onde);
+  rodar(n, 0.1);
+  ponto.ha = false;
+  rodar(n, 0.2);
+  assert.deepEqual([n.pos.x, n.pos.y, n.pos.z], [2, 3, 2], 'sem ponto, fica onde estava');
+  n.acompanhar(null);
+  rodar(n, 0.1);
+  assert.ok(Math.abs(n.pos.y - 0.5) < 1e-9, 'solto, pisa no chão de novo');
+  n.irPara(2, 6);
+  rodar(n, 1);
+  assert.ok(n.pos.z > 2.5, 'e anda');
+});
+
+test('Npc.acompanhar: irPara solta o ponto (quem manda andar quer andar); argumento inválido é recusado; descartado não segue', () => {
+  montar();
+  const n = novo();
+  n.acompanhar(pontoVivo(0, 4, 0).onde);
+  rodar(n, 0.1);
+  n.irPara(0, 5);
+  rodar(n, 0.5);
+  assert.ok(n.pos.y < 1 && n.pos.z > 0.5, `andou pelo chão (${n.pos.y}, ${n.pos.z})`);
+  assert.throws(() => n.acompanhar('aqui'), TypeError);
+  assert.throws(() => n.acompanhar(() => true, { suave: -1 }), TypeError);
+  n.dispose();
+  n.acompanhar(pontoVivo(9, 9, 9).onde);
+  rodar(n, 0.1);
+  assert.notEqual(n.pos.x, 9, 'um NPC descartado não se mexe mais');
+});
+
 test('Npc.dispose: tira da cena e de G.npcs, descarta o corpo e é seguro repetir', async () => {
   montar();
   const n = novo(), outro = novo({ id: 'outro', x: 5 });
