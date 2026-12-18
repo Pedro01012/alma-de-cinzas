@@ -2,6 +2,7 @@
 // O custo das luzes dinâmicas depende do preset, não da quantidade de janelas.
 import * as T from 'three';
 import { G } from './state.js';
+import { vestirCavaleiro } from './modelos/cavaleiro.js';
 import { smooth } from './util.js';
 
 const VERT=`
@@ -14,7 +15,9 @@ const VERT=`
     float fase=seed*44.+relogio;
     vec3 centro=position;
     float r;
-    if(tipo<.5) {
+    if(tipo>1.5) {
+      r=2.35*escala;
+    } else if(tipo<.5) {
       centro+=vec3(t*(.38*sin(fase)+t*2.3),t*5.4,t*.6*cos(fase*.74))*escala;
       r=(.44+2.8*t)*escala;
     } else {
@@ -34,7 +37,11 @@ const FRAG=`
     float t=vDados.x, r2=dot(p,p);
     float borda=1.-smoothstep(.04,1.,r2);
     float opacidade=vDados.z*(1.-t)*smoothstep(0.,.09,t);
-    if(vDados.y<.5) {
+    if(vDados.y>1.5){
+      // Halo suave, o teste de profundidade esconde os lampiões atrás de paredes.
+      float halo=exp(-r2*6.3)*borda;
+      gl_FragColor=vec4(vec3(2.3,.86,.17),halo*vDados.z*noite*.22);
+    } else if(vDados.y<.5) {
       vec3 cinza=mix(vec3(.62,.58,.54),vec3(.112,.145,.21),noite);
       gl_FragColor=vec4(cinza,opacidade*borda*(.22+.13*sin(p.x*5.+p.y*4.+t*6.)));
     } else gl_FragColor=vec4(vec3(4.,1.37,.18),borda*opacidade);
@@ -42,6 +49,7 @@ const FRAG=`
 
 export class Ambiente {
   constructor(grupo) {
+    this.vidros=new T.MeshBasicMaterial({vertexColors:true});
     this.focos=[];
     this.ativos=[];
     this.res=new T.Vector2();
@@ -61,7 +69,7 @@ export class Ambiente {
     if(!lista?.length) return;
     const pos=[], params=[];
     for (const [x,y,z,tipo,escala] of lista) {
-      const n=tipo===0?14:23;
+      const n=tipo===2?1:tipo===0?14:23;
       for(let i=0;i<n;i++) {
         pos.push(x,y,z);
         params.push(tipo,escala,((i+.28)/n+x*.217+z*.143)%1);
@@ -85,10 +93,17 @@ export class Ambiente {
     }
   }
   atualizar(dt,cam) {
+    if(this.cavaleiro!==G.player?.rig){
+      this.cavaleiro=G.player?.rig;
+      vestirCavaleiro(this.cavaleiro,G.settings.quality);
+    }
     const u=this.mat.uniforms;
     u.relogio.value+=dt;
     u.altura.value=G.renderer?.getDrawingBufferSize(this.res).y || 720;
     const noite=u.noite.value=1-smooth(-.14,.27,G.light?.cur?.sunDir.y ?? 1);
+    // A intensidade da luz nas janelas acompanha o crepúsculo.
+    this.fauna?.atualizar(G.paused||G.frozen?0:dt,cam,noite);
+    this.vidros.color.setScalar(.32+.82*noite);
     // Seleção parcial estável, sem criar ou destruir luzes durante a caminhada.
     for(let i=0;i<this.focos.length;i++) {
       const f=this.focos[i];
@@ -114,7 +129,9 @@ export class Ambiente {
   }
   dispose() {
     this.focos.length=0;
+    this.fauna?.dispose();
     this.vagalumes?.dispose();
+    this.vidros.dispose();
     this.mat.dispose();
     for(const luz of this.ativos) luz.dispose();
   }

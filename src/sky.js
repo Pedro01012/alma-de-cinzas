@@ -11,7 +11,7 @@ const FRAG = `
 precision highp float;
 varying vec3 vDir;
 uniform vec3 uTop, uMid, uHorizon, uGround, uSunDir, uSunCol, uCloudCol, uCloudShade, uMoonDir, uMoonCol, uRiftDir, uRiftRight, uRiftUp, uRiftCol;
-uniform float uSunSize, uCloud, uStars, uTime, uHaze, uRift, uCloudSpeed, uBelow;
+uniform float uVeu, uSunSize, uCloud, uStars, uTime, uHaze, uRift, uCloudSpeed, uBelow;
 uniform vec2 uWind;
 float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float hash31(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
@@ -52,6 +52,23 @@ void main(){
     cc += uSunCol * (pow(sd, 6.0) * .42 + light * .23) * (1.0 - dens * 0.75);
     col = mix(col, cc, dens * smoothstep(0.0, 0.16, h) * 0.96);
   }
+  // Luz difusa entre as camadas do céu violeta. A direção em 3D evita
+  // uma costura no horizonte quando a câmera completa uma volta.
+  if(uVeu>0. && h>0.){
+    vec2 a=d.xz/(.49+h);
+    float t=uTime*.029;
+    float fio=fbm(a*1.92+vec2(t,-t*.27));
+    float n=fbm(a*5.4+vec2(fio*1.47+t*.18,t*.74));
+    float faixa=h-.18-.109*sin(2.81*d.x-2.*d.z+t)-.34*(fio-.5);
+    float halo=exp(-abs(faixa)*6.5);
+    float cortina=exp(-abs(faixa+.091*(n-.5))*27.);
+    float trama=vnoise(a*vec2(79.,13.)+fio*9.+t);
+    vec3 lilas=mix(vec3(.27,.104,.6),vec3(.51,.18,.44),fio);
+    vec3 veu=lilas*(halo*.46+cortina*.72)*(.31+.74*n+.38*trama);
+    veu+=vec3(.065,.1,.21)*smoothstep(.42,.86,n)*halo;
+    col+=uVeu*veu*smoothstep(0.,.085,h);
+    col=mix(col,uHorizon,(1.-smoothstep(0.,.056,h))*.37);
+  }
   // fenda dourada (a alma presa)
   if (uRift > 0.001) {
     float u = dot(d, uRiftRight), v = dot(d, uRiftUp), f = dot(d, uRiftDir);
@@ -73,7 +90,7 @@ export class Sky {
       uSunDir: u(new THREE.Vector3(0, 1, 0)), uSunCol: u(new THREE.Color()), uSunSize: u(0.045),
       uCloudCol: u(new THREE.Color()), uCloudShade: u(new THREE.Color()), uCloud: u(0.5), uCloudSpeed: u(1),
       uMoonDir: u(new THREE.Vector3(0, -1, 0)), uMoonCol: u(new THREE.Color(0.7, 0.78, 1.0)),
-      uStars: u(0), uTime: u(0), uHaze: u(1), uWind: u(new THREE.Vector2(1, 0.35)), uBelow: u(0),
+      uVeu: u(0), uStars: u(0), uTime: u(0), uHaze: u(1), uWind: u(new THREE.Vector2(1, 0.35)), uBelow: u(0),
       uRift: u(0), uRiftDir: u(new THREE.Vector3(0, 0, -1)), uRiftRight: u(new THREE.Vector3(1, 0, 0)), uRiftUp: u(new THREE.Vector3(0, 1, 0)), uRiftCol: u(new THREE.Color(1.0, 0.82, 0.45)),
     };
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false });
@@ -120,7 +137,7 @@ export function makeAtmo(o) {
     exposure: o.exposure ?? 1.0, envInt: o.envInt ?? 0.6,
     bloomS: o.bloomS ?? 0.5, bloomR: o.bloomR ?? 0.6, bloomT: o.bloomT ?? 0.85,
     sat: o.sat ?? 1.08, contrast: o.contrast ?? 1.06, vignette: o.vignette ?? 0.4, tint: col(o.tint, 0xffffff), lift: col(o.lift, 0x000000), gain: col(o.gain, 0xffffff),
-    below: o.below ?? 0, shadowStrength: o.shadowStrength ?? 1,
+    veu: o.veu ?? 0, below: o.below ?? 0, shadowStrength: o.shadowStrength ?? 1,
   };
 }
 export function blendAtmo(out, a, b, t) {
@@ -170,6 +187,7 @@ export class Lighting {
     u.uSunDir.value.copy(a.sunDir); u.uSunCol.value.copy(a.sunCol); u.uSunSize.value = a.sunSize;
     u.uMoonDir.value.set(-a.sunDir.x, Math.abs(a.sunDir.y) * 0.6 + 0.25, -a.sunDir.z).normalize();
     u.uCloudCol.value.copy(a.cloudCol); u.uCloudShade.value.copy(a.cloudShade); u.uCloud.value = a.cloud; u.uStars.value = a.stars; u.uHaze.value = a.haze;
+    u.uVeu.value = a.veu;
     u.uBelow.value = a.below;
     // Só trocamos o lado das sombras quando a luz direta já se apagou.
     const dia = a.sunDir.y >= 0;

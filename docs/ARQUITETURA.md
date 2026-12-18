@@ -98,6 +98,12 @@ export default {
 
 Dica: pontos de interesse planos (vila, arena) — `addFlat(x, z, raio, borda)` em `realms/valdoria.js` achata o terreno antes de construir.
 
+**Limbo**. Em `src/realms/limbo.js`, `veu` controla as faixas luminosas do céu e `waterStyle.passos` habilita as ondas na água. Ambos ficam inativos nos demais reinos. A mesa retorna a Lanterna apagada. O teste `node tools/teste-limbo-visual.mjs` faz a troca pela lógica e confere o descarte.
+
+**Árvore Morta e Pântano**. O centro de cada encontro fica livre em `PLACES.arvore` e `PLACES.pantano`. A distância em `roadD` considera a trilha estreita da Árvore Morta. O acesso norte ao Pântano usa a altura do terreno e dispensa um piso extra. O campo opcional `waterStyle.brejo` recebe as coordenadas do centro da água turva. A bruma reutiliza o relógio do ambiente a partir da qualidade média. Testes em `tools/teste-clareira.mjs` e `tools/teste-pantano.mjs`.
+
+**Detalhes da mata**. Cada espécie pode filtrar a região por `regiao(x,z)` antes de consultar o relevo. A malha informa `ch.divisoes` para a projeção das folhas sobre os triângulos do chão. O teste `tools/teste-mata.mjs` inclui as duas metades de uma célula em declive.
+
 **Ponte a norte de Vale-Claro**. A estrada de (−60, 520) a (−30, 380) cruza o rio por um tabuleiro de 84 m com seis vãos. O piso tem perfil parabólico e as laterais têm colisores. Teste com `node tools/teste-ponte.mjs`.
 
 **Litoral de Valdoria**. O Farol está em (−400, 1000). O cais se estende de (−362, 1008) a (−344, 1008).
@@ -288,7 +294,7 @@ sempre viradas para a câmera, com brilho azul e miolo branco), `zap`; sombra `s
 
 `G.mapa.atualizar(inp, dt)` é chamado após a leitura da entrada e a consulta dos portais. Durante a exploração, `M` abre a carta, pausa a ação com `G.paused` e solta o mouse. `M`, `Esc` ou o botão de retorno fecham a carta. O jogo só pede a captura de volta se estava ativa. O modo livre e o início de jogo também fecham a carta. O mapa não abre sobre o menu de pausa nem na tela de morte.
 
-A carta usa X para leste e −Z para norte. A escala é em pixels lógicos por metro. `src/cartografia.js` desenha cada carta uma vez com o relevo e os caminhos do reino. A carta de Feéria interpola as margens dos lagos e segue o eixo das lanternas. A máscara de exploração e `G.mapa.visitas` vivem na memória. Ao implementar o save, use identificadores estáveis em vez dos índices da lista. Os botões de lugar aproximam a vista sem mover o personagem.
+A carta usa X para leste e −Z para norte. A escala é em pixels lógicos por metro. `src/cartografia.js` desenha uma vez o relevo e os caminhos de cada reino. Em Valdoria há curvas de nível a cada 10 m até os 70 m e depois a cada 20 m. A ampliação acrescenta a planta das vilas com base nas casas e lavouras da cena. A carta de Feéria interpola as margens dos lagos e segue o eixo das lanternas. A máscara de exploração e `G.mapa.visitas` vivem na memória. Ao implementar o save, use identificadores estáveis em vez dos índices da lista. Os botões de lugar aproximam a vista sem mover o personagem.
 
 - Mouse para arrastar, roda para ampliar e clique duplo para aproximar. Setas, `+`, `-` e `Home` também controlam a carta.
 - **Guiar até o portal** marca o destino na carta e na bússola. A distância é em linha reta. Para interromper a orientação, selecione **Remover guia**. Cada reino guarda a própria seleção na sessão.
@@ -348,6 +354,7 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
     `t` = segundos no estado (já com o fator de tempo: congelado não avança); `dur` = duração do estado (0 = laço); `golpe` = id do ataque em curso (definido na ficha, com os tempos); `fase` = fase do chefe; `olhar` = ponto para onde a cabeça olha, ou `null`.
   - **Os tempos são da lógica**: `preparar` dura `dur` s (é o aviso que o jogador aprende a ler) e o acerto acontece no começo de `golpe`. O modelo encaixa o movimento em `t / dur`, sem números próprios.
   - `piscar(r, g, b, t)`: clarão de dano ou de poder (emissivo) por `t` s. `ponto(nome, out)`: posição de mundo de um encaixe (`cabeca`, `peito`, `boca`, `mao_d`, `mao_e`, `cauda`…), ou `null` se não houver; usado por efeitos, flechas e projéteis.
+  - O modelo `morte` oferece também `ponto("ampulheta", out)`, `ponto("pouso", out)` e o nó local `pouso` no ombro para anexar `silencio.root`. O diretor controla a entrada, a saída e o descarte dos dois atores separadamente.
   - `descartar()`: libera as geometrias e os materiais próprios.
 - Regras: sem alocação por quadro em `animar`; nada de `Math.random()` (use `semente`); material próprio por instância onde houver `piscar`; `castShadow` nas partes grandes.
 - **Humanoides**: o caminho mais curto é um **kit** no formato de `KITS` (`src/rig.js`), num arquivo novo (`src/modelos/kits.js` com `Object.assign(KITS, { ... })`). Assim andar, golpes, guarda, rolagem, morte e as armas funcionam sem trabalho extra.
@@ -362,7 +369,7 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 
 ### Áudio procedural e início do jogo
 
-`src/audio.js` está em `G.audio`. O boot aplica `G.settings`. O clique em Jogar pede o tema de Valdoria e inicia o áudio. Sem arquivos de som ou acesso à rede.
+`src/audio.js` está em `G.audio`. O boot aplica `G.settings`. A entrada pelo menu pede o tema de Valdoria e inicia o áudio. Sem arquivos de som ou acesso à rede.
 
 - `await G.audio.initAudio()` no primeiro clique ou tecla. Retorna um booleano e retoma o contexto se estiver suspenso.
 - `setVolumes(G.settings)` usa `volume`, `music` e, se existir, `sfx`. Também aceita `setVolumes(geral, musica, efeitos)`. Valores de 0 a 1.
@@ -372,9 +379,10 @@ A lógica nunca depende da aparência: ela decide **o quê e quando** (posição
 - `sfx(nome, { volume })` toca um efeito curto. Antes do gesto, em silêncio, no limite de 24 efeitos ou com nome inválido retorna `false`.
   `passo` aceita `terreno` (terra, grama, pedra, agua) e `impacto` aceita `material` (carne, metal, madeira).
   `memoria` recebe `verso` de 1 a 12. `chefe` recebe `id` da lista acima. Outros nomes:
-  `ataque esquiva bloqueio dano cura fogo gelo raio sombra luz vento agua insetos coruja selecao confirmar voltar`.
+  `ataque esquiva bloqueio dano cura fogo gelo raio sombra luz vento agua insetos coruja andorinha mergulho folhas selecao confirmar voltar`.
 - Teste offline após o build: `node tools/teste-audio.mjs` (mesmo Playwright de `tools/shot.mjs`). Mede o sinal e a emenda dos ciclos.
-  O jogo ainda precisa associar o primeiro gesto, mudanças de cena e eventos de combate e ambiente a essas chamadas.
+  Em Valdoria a fauna dispara `andorinha`, `mergulho` e `folhas` no modo play. A reprodução respeita pausa e distância.
+  Para renderizar uma amostra em WAV sem rede, rode `node tools/sons-rio.mjs`.
 
 ## 10. Armadilhas conhecidas
 

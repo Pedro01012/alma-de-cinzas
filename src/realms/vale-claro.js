@@ -1,3 +1,4 @@
+import { petalas } from './margens.js';
 import { fazendas } from './campos.js';
 // Vale-Claro. Posições relativas à praça, orientação local para +Z.
 import { mulberry32 } from '../util.js';
@@ -358,6 +359,19 @@ function caminhos(p) {
 
 function praca(p) {
   caminhos(p);
+  if(p.perto){
+    // Folhas secas acumuladas nas beiradas e nos vãos do calçamento.
+    const sorte=mulberry32(271);
+    for(let k=0;k<31;k++){
+      const t=sorte()*2*PI,r=8+sorte()*4, x=Math.sin(t)*r, z=Math.cos(t)*r;
+      for(let j=0;j<14;j++){
+        const u=x+sorte()*2-1,v=z+sorte()*2-1,a=sorte()*PI*2;
+        const dx=Math.sin(a)*.086,dz=Math.cos(a)*.086;
+        p.painel([u-dx,.031,v-dz],[u-dz*.53,.041,v+dx*.53],[u+dx,.054,v+dz],
+          [u+dz*.46,.038,v-dx*.46],j%3===0?0xc89135:j%3===1?0x86602e:0x716735,0);
+      }
+    }
+  }
   const rng = mulberry32(701);
   const cores = [0x98816c,0xa88f75,0x877769,0x9b8a74,0xad957f];
   // Cada anel tem juntas desencontradas. O miolo fica livre para o duelo.
@@ -438,7 +452,9 @@ export function arvore(p,altura,semente) {
     p.rocha(x,y,z,2,1.43+rng()*.53,2,verde[i>8?2:1],a);
     p.folhas(x,y,z,2.62,1.96,i>8?0xaec850:0x88ab3d);
     if(!p.perto) continue;
-    for(let k=0;k<(p.chunk.copas?5:14);k++) {
+    // As folhas recortadas já formam as bordas das copas nas qualidades com cartões.
+    if(p.chunk.copas)continue;
+    for(let k=0;k<14;k++) {
       const b=k*2.4+a, h=folhas()*2.7-1.25;
       const d=(1.85+folhas()*.44)*Math.sqrt(1-h*h/2.42);
       const u=x+Math.sin(b)*d, v=z+Math.cos(b)*d;
@@ -469,8 +485,9 @@ function jardim(p,n) {
       p.rocha(u,h*.46,v,.127,h*.61,.14,j%2?0x5d8b35:0x97ac3e);
       if(j%3===0) continue;
       const cor=cores[(i+Math.floor(j/3))%4];
-      p.rocha(u,h,v,.091,.088,.096,cor);
-      p.rocha(u,h+.079,v,.052,.046,.053,0xffce54);
+      petalas(p,u,h,v,.127,[cor,cor,0xffdfac]);
+      for(const s of lados)p.painel([u,h*.44,v],[u+s*.067,h*.68,v-.058],
+        [u+s*.18,h*.78,v],[u+s*.074,h*.62,v+.041],0x588833,0);
     }
   }
 }
@@ -539,7 +556,7 @@ function moinho(p) {
 }
 
 // Mantém livres as saídas para a floresta, a encruzilhada e Pedra-Fria.
-const casas = [
+export const casas = [
   [-15,3,1.80, 8,7,4.0, lousa,anil], // Aveline
   [17,4.5,-1.86, 8.6,8,5.8, telha,madeira], // Hilda
   [10,-16,-0.55, 7,8,5.7, 0x98402b,musgo],

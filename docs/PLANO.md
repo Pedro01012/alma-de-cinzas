@@ -72,6 +72,9 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 > Desde 2026-12-17 (§2): a **lógica** de todas as trilhas é do Claude; o **visual** (modelos, construções, reinos, texturas, visual da interface) é do GPT. As trilhas abaixo continuam valendo como lista do que falta.
 
 ### Trilha A — Gameplay / motor de personagens (arquivos: `rig.js`, `anim.js`, `weapons.js`, `input.js`, `player.js`, `camera.js`, `combat.js`, `fx.js`, `enemies/`, `bosses/`)
+- [x] Refinar as mãos, as botas articuladas, as bolsas e o tabardo de Aldren. Visto na praça ao fim da tarde.
+- [x] Compor os modelos de Hilda, Tobias, aldeão e aldeã, conferir poses e integração com Npc e criarModelo. Retratos conferidos na praça.
+- [x] Aldren com capa bordada, elmo e placas articuladas. Vistos de frente e de costas na praça.
 - [x] Modelo de Silêncio com asas, pés, bico e olhar articulados no catálogo.
 - [x] Gorthak com machado, máscara e pele de lobo. Esqueleto articulado com reconstrução. Falta o duelo na lógica.
 - [x] Kits da Legião e poses do arco, do malho e da espada com escudo no catálogo. IA pendente.
@@ -94,6 +97,23 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Reunir os lotes visuais 03 e 04 sobre o prólogo do Claude e documentar a integração em Repasse-Claude-04.md.
+- [x] Sombra com armadura, espada, manto e 48 partículas instanciadas. Vista em Vale-Claro ao anoitecer.
+- [x] Modelo da Morte com capuz, ampulheta e ponto para Silêncio. Visto no Limbo.
+- [x] Limbo com véu violeta, névoa de horizonte, reflexo, ondas de passos e luz fria na mesa. Ida e volta conferidas sem rede.
+- [x] Sulcos, manchas de relva e sombras curtas na base dos troncos, rochas e construções. Vistos na estrada da floresta e na clareira.
+- [x] Água turva com transição local, nenúfares e bruma em movimento no Pântano. Conferi os canais de dia e ao pôr do sol.
+- [x] Pântano em (−700, −640) com canais, ilha, arcadas de pedra, rosácea vazada e acesso pela estrada do norte. Visto na tela.
+- [x] Samambaias e cogumelos instanciados, folhas secas assentadas nos triângulos do solo. Capturas de perto e teste em declive.
+- [x] Raízes, ramificações e grupos de folhas orientados por árvore. Testei três distâncias e vi os modos alto e baixo.
+- [x] Clareira do Eremita, abrigo, hortas, lampiões e trilha pela estrada da fortaleza. Vistos de dia e ao anoitecer.
+- [x] Preparar o repasse da entrega 03 com as diferenças da branch do prólogo, fotos, efeitos e o que a lógica pode reaproveitar.
+- [x] Animar a fauna de Valdoria com seis cardumes, quatro bandos, respingos, ondas e sons por distância. Visto na ponte.
+- [x] Corrigir valores inválidos no reflexo e no material das construções em ângulos rasantes. Conferir o salto e a revoada com o brilho ligado.
+- [x] Remover volumes soltos nas bordas das árvores com folhagem recortada. Visto na praça de Vale-Claro.
+- [x] Desgastar cantos e juntas das lajes, detalhar canteiros, ajustar vidraças e halos dos lampiões conforme a luz. Visto de dia e à noite.
+- [x] Conferir a integração da entrega 02 com o Campo de treino e adaptar quatro testes offline à branch prologo-jogavel.
+- [x] Margens dos rios com taboas, flores, nenúfares, seixos e musgo. Capturas junto à ponte conferidas.
 - [x] Repasse acumulado com módulos prontos, pontos de interação testados e limites da integração em docs/Repasse-Claude-02.md.
 - [x] Montagem e descarte de estaca e mesa via LUGARES, duas cadeiras, Lanterna com chama e apoio para Silêncio.
 - [x] Ferramenta de captura offline sem HUD, com enquadramentos verticais e horizontais.
@@ -116,7 +136,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
 - [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Falta o evento do Selo de Sangue.
 - [x] Exterior do Farol com lanterna, enseada, casa, barco e cais caminhável. Faltam Joaquim, interior e Memória.
-- [ ] Valdoria: Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
+- [ ] Valdoria: Mina, Pico do Alvorecer, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
 - [x] Ponte na estrada ao norte de Vale-Claro. Seis travessias com a física do jogador, em ambas as direções.
 - [ ] Ruínas com colisores e luzes.
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).
@@ -128,6 +148,8 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Desempenho: medir em GPU real, orçamento de chamadas de desenho, instanciar mais.
 
 ### Trilha C — Narrativa / interface / áudio (arquivos: `story.js`, `ui.js`, `audio.js`, `save.js`, `game/style.css`, `docs/ROTEIRO.md`, `docs/DESIGN.md`)
+- [x] Curvas de nível, duas rotas novas, planta das vilas e nove locais em Valdoria. Teste offline e capturas de M.
+- [x] Andorinha, mergulho e folhas em WebAudio. Amostra local renderizada com os três efeitos.
 - [x] Bússola no HUD, guia opcional para os portais e mapa de Feéria com trilha, relevo, lagos e descobertas separadas.
 - [x] Mapa de Valdoria com descoberta gradual, sete locais, zoom, arraste e distâncias durante a partida. Teclado e mouse verificados offline.
 - [x] Contrato dos efeitos de áudio alinhado ao recado M2b. Os disparos de combate ficam com a Trilha A.

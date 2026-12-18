@@ -1,3 +1,8 @@
+import { G } from '../state.js';
+import { pantano, leito } from './pantano.js';
+import { clareira, TRILHA } from './arvore-morta.js';
+import { Fauna } from './fauna.js';
+import { margens } from './margens.js';
 import { cultivo, semear } from './campos.js';
 import { dentroDaVila, pedraFria } from './pedra-fria.js';
 import { ponte, pisoPonte } from './ponte.js';
@@ -57,7 +62,11 @@ function fordMask(x, z) {
   for (let i = 0; i < FORDS.length; i++) { const d = Math.hypot(x - FORDS[i][0], z - FORDS[i][1]); m = Math.max(m, 1 - smooth(9, 24, d)); }
   return m;
 }
-function roadD(x, z) { let d = 1e9; for (let i = 0; i < ROADS.length; i++) { const v = distPoly(x, z, ROADS[i]); if (v < d) d = v; } return d; }
+function roadD(x, z) {
+  let d = x> -340 && x<50 && z> -290 && z< -60 ? distPoly(x,z,TRILHA)*1.65 : 1e9;
+  for (let i = 0; i < ROADS.length; i++) d = Math.min(d,distPoly(x,z,ROADS[i]));
+  return d;
+}
 export { roadD, riverD };
 
 const LAND = []; // regiões planas (marcos): {x,z,r,pad,y?}
@@ -70,7 +79,10 @@ addFlat(PLACES.pedraFria.x, PLACES.pedraFria.z,68,28);
 addFlat(centro.x+13, centro.z-57, 6, 9);
 addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
 addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
-const areaConstruida = (x,z) => cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
+addFlat(PLACES.arvore.x, PLACES.arvore.z, 15, 12);
+const areaConstruida = (x,z) => (x-PLACES.arvore.x)**2+(z-PLACES.arvore.z)**2<16**2 ||
+  (Math.abs(x-PLACES.pantano.x)<8 && z>PLACES.pantano.z-56 && z<PLACES.pantano.z+16) ||
+  cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
   (x+400)**2+(z-1000)**2 < 21**2 ||
   (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
   (x-PLACES.circulo.x)**2 + (z-PLACES.circulo.z)**2 < 15*15 ||
@@ -127,7 +139,7 @@ export function height(x, z) {
     const peso=smooth(862,894,z)*(1-smooth(45,66,faixa));
     h=lerp(h,Math.max(h,litoral),peso);
   }
-  return h;
+  return leito(x-PLACES.pantano.x,z-PLACES.pantano.z,h);
 }
 
 // ---------- cores ----------
@@ -167,6 +179,12 @@ export function color(x, z, h, ny, out, size) {
     const peso=1-smooth(36,58,Math.hypot(x-480,z-420));
     out.lerp(_t.copy(cRockLo).lerp(cRoadDk,n2),.45+.52*peso);
   }
+  const dx=x-PLACES.arvore.x, dz=z-PLACES.arvore.z;
+  if(dx*dx+dz*dz<20*20){
+    const sombra=1-smooth(2.6,7.5,Math.hypot(dx-2,dz+6)+n2*1.9);
+    const horta=1-smooth(1.6,4,Math.hypot(Math.abs(dx-1.05)-7.95,dz-2.14+dx*.185));
+    out.lerp(cMud,Math.max(sombra*.9,horta*.82));
+  }
   const prac = Math.hypot(x-centro.x,z-centro.z);
   if ((x-PLACES.fortaleza.x)**2 + (z-PLACES.fortaleza.z)**2 < 52*52) {
     const dist = Math.hypot(x-PLACES.fortaleza.x, z-PLACES.fortaleza.z);
@@ -181,6 +199,8 @@ export function color(x, z, h, ny, out, size) {
 
 // ---------- flora ----------
 const noRoad = (x, z) => !areaConstruida(x,z) && roadD(x, z) > 7;
+const naMata=(x,z)=>x< -210 && x> -1080 && z> -212 && z<626 &&
+  zones(x,z).forest>.38 && !areaConstruida(x,z);
 const dry = (h) => h > 0.5;
 export const flora = {
   seed: 11, semear,
@@ -201,6 +221,12 @@ export const flora = {
       if(d<3.75 || f.swamp>.32 || f.burnt>.3 || f.coast>.31) return 0;
       return (d<7?.74:.31)*smooth(-.23,.3,noise2(x*.042,z*.042));
     } },
+    {sp:'samambaia',cell:5.15,maxLod:0,shadow:false,regiao:naMata,scale:[.64,1.38],
+      w:(x,z,h,ny)=>h>.59 && ny>.91 && roadD(x,z)>4.8?.39:0},
+    {sp:'cogumelos',cell:7,maxLod:0,regiao:naMata,scale:[.65,1.16],
+      w:(x,z,h,ny)=>h>.65 && ny>.973 && roadD(x,z)>4.6?.39:0},
+    {sp:'serrapilheira',cell:2.87,maxLod:0,shadow:false,regiao:(x,z)=>naMata(x,z) && roadD(x,z)<6,
+      w:(x,z,h,ny)=>h>.29 && ny>.982?.67:0},
   ],
   grass: {
     count: 1800, lo: C('#7aa63a'), hi: C('#d4e46e'),
@@ -236,14 +262,18 @@ export function atmoAt(phase) {
 
 export default {
   id: 'valdoria', name: 'Valdoria', size: SIZE, waterLevel: 0,
-  waterStyle: { style: 0, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
+  waterStyle: { style: 0, brejo:PLACES.pantano, deep: '#0c4a68', shallow: '#3aa3a8', opacity: 0.82, speed: 1 },
   height, color, flora, zones,
   piso(x,z,h) { return pisoPonte(x,z,pisoCais(x,z,h)); },
   chunkProps(mundo, chunk, grupo, lod) {
+    if(mundo.ambiente && mundo.group)mundo.ambiente.fauna??=new Fauna(mundo.group,height,G.settings.quality);
+    pantano(mundo,chunk,grupo,lod,PLACES.pantano);
+    clareira(mundo,chunk,grupo,lod,PLACES.arvore);
     valeClaro(mundo, chunk, grupo, lod, centro);
     marcos(mundo, chunk, grupo, lod, PLACES);
     litoral(mundo,chunk,grupo,lod,PLACES.farol);
     ponte(mundo,chunk,grupo,lod);
+    margens(mundo,chunk,grupo,lod,riverD,roadD);
     pedraFria(mundo,chunk,grupo,lod,PLACES.pedraFria);
   },
   dayCycle: true,

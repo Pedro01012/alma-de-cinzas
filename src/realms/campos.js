@@ -2,7 +2,7 @@
 // As bordas compartilham coordenadas com a terra preparada e com as cercas.
 import { hash2 } from '../util.js';
 
-const talhoes=[
+export const talhoes=[
   [-54,590,-19,631],[-53,635,-21,665],
   [-104,575,-82,611],[-151,680,-129,715],
 ];

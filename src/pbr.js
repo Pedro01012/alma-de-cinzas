@@ -145,7 +145,19 @@ export function soloValdoria(pbr,mat) {
           terra.cor/=vec3(.09,.059,.033);
           brita.cor/=vec3(.157,.139,.116);
           pedraBruta.cor/=vec3(.176,.153,.121);
+          // As rodas compactam duas faixas da estrada. A relva reaparece
+          // entre elas em manchas irregulares, sem apagar a trilha de longe.
+          float passagem=1.-smoothstep(23.,87.,metros);
+          float centro=vTrilha+.23*(amplo-.5)+.13*(medio-.5);
+          float sulco=(1.-smoothstep(.13,.44,abs(centro-1.46)))*passagem;
+          float mato=(1.-smoothstep(.42,1.16,centro))*smoothstep(.32,.73,amplo+.16*(grao-.5))*passagem;
+          mato*=1.-seco;
+          pisado*=1.-.7*mato;
+          saibro=clamp(saibro-.16*sulco+.13*mato,0.,1.);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.87,.31),mato);
+          diffuseColor.rgb*=1.-sulco*(.16+.19*medio);
           superficiePBR=combinar(combinar(relva,combinar(terra,brita,saibro),pisado),pedraBruta,rocha);
+          superficiePBR.orm.g*=1.-sulco*.18;
           mat2 giro=mat2(.8,.6,-.6,.8)*.115;
           float camada=rocha>.5?2.:(pisado>.5?1.:0.);
           vec3 largo=textureGrad(corPBR,vec3(giro*eixos,camada),giro*dxUV,giro*dyUV).rgb;

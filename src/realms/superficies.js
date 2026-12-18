@@ -36,9 +36,9 @@ export function fachadas(pbr,base) {
           intensidade=1.-smoothstep(.08,.48,pixel);
           vec3 textura=clamp(superficiePBR.cor/media,vec3(.15),vec3(2.55));
           // O reboco já tem manchas escuras. Preserve a cor clara das casas.
-          float contraste=indice==1.?.38:(indice==8.?.59:.92);
+          float contraste=indice==1.?.38:(indice==8.?.24:.92);
           diffuseColor.rgb*=mix(vec3(1.),textura,intensidade*contraste);
-          superficiePBR.n.xy*=indice==1.?.41:.75;
+          superficiePBR.n.xy*=indice==1.?.41:(indice==8.?.28:.75);
         }`);
     };
     mat.needsUpdate=true;
@@ -112,6 +112,15 @@ export function acabamento(shader,ativo=false) {
         }
         diffuseColor.rgb *= mix(1.,tom,perto);
       }`)
+    // Em uma face quase de perfil a derivada de posição pode se anular
+    // na câmera refletida. Evite propagar uma normal indefinida para o brilho.
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      if(any(isnan(normal)) || any(isinf(normal)))normal=vec3(0.,0.,1.);
+      nonPerturbedNormal=normal;`)
+    .replace('#include <opaque_fragment>', `
+      if(any(isnan(outgoingLight)) || any(isinf(outgoingLight)))
+        outgoingLight=diffuseColor.rgb*.52;
+      #include <opaque_fragment>`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       // Gradiente na própria superfície para argamassa, veios e telhas.
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);

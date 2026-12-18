@@ -26,6 +26,10 @@ varying vec3 vWP;
   uniform sampler2D tDiffuse;
   uniform float uReflexo;
 #endif
+#ifdef LIMBO
+uniform vec4 uPassos[5];
+#endif
+uniform vec2 uBrejo;
 uniform float uTime, uOpacity, uStyle, uSpeed, uGlowAmt;
 uniform vec3 uDeep, uShallow, uHorizon, uTop, uSunDir, uSunCol, uGlow;
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -41,11 +45,32 @@ void main(){
     // Atenua ondulações menores que um pixel para estabilizar o reflexo distante.
     float ondulacao = mix(.28,.04,smoothstep(.028,.42,length(fwidth(p))));
     vec3 N = normalize(vec3(-(hx-h0)*ondulacao/e,1.,-(hz-h0)*ondulacao/e));
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0) * 0.92 + 0.04;
+    #ifdef LIMBO
+      // Cada passo fica preso à posição de contato, mesmo depois que Aldren sai.
+      vec2 inclinacao=vec2(0.);
+      float crista=0.;
+      for(int i=0;i<5;i++){
+        vec4 passo=uPassos[i];
+        float idade=uTime-passo.z;
+        if(idade<0. || idade>2.35 || passo.w<=0.)continue;
+        vec2 delta=p-passo.xy;
+        float d=length(delta), k=d-idade*1.15;
+        float onda=exp(-k*k*24.)*smoothstep(.0,.18,idade)*(1.-smoothstep(.15,2.35,idade))*passo.w;
+        inclinacao+=delta/max(.001,d)*cos(k*29.)*onda;
+        crista+=max(0.,sin(k*29.))*onda;
+      }
+      N=normalize(vec3(N.x*.43+inclinacao.x*.058,1.,N.z*.43+inclinacao.y*.058));
+    #endif
+    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0) * 0.92 + 0.04;
     vec3 R = reflect(-V, N);
     vec3 sky = mix(uHorizon, uTop, clamp(R.y * 1.6, 0.0, 1.0));
     float var = vn(p * 0.02) ;
     vec3 body = mix(uShallow, uDeep, smoothstep(0.2, 0.8, var));
+    #ifdef BREJO
+      float pantano=1.-smoothstep(54.,85.,distance(p,uBrejo));
+      vec3 turva=mix(vec3(.014,.052,.037),vec3(.099,.155,.056),var);
+      body=mix(body,turva,pantano);
+    #endif
     body *= .48 + .52*clamp(uSunCol,0.,1.);
     vec3 col = mix(body, sky, fres*.84);
     #ifdef ESPELHO
@@ -55,7 +80,13 @@ void main(){
       float f=smoothstep(0.,.066,min(borda.x,borda.y));
       float alcance=1.-smoothstep(92.,180.,length(cameraPosition-vWP));
       vec3 reflexo=texture2D(tDiffuse,clamp(uv+desvio*f,.002,.998)).rgb;
+      // Um texel inválido do espelho contaminaria a pirâmide inteira de bloom.
+      if(any(isnan(reflexo)) || any(isinf(reflexo)))reflexo=col;
       col=mix(col,reflexo*vec3(.93,.99,1.),(.22+.65*fres)*f*uReflexo*alcance);
+    #endif
+    #ifdef LIMBO
+      col+=crista*vec3(.17,.115,.28);
+      col*=.69+.31*fres;
     #endif
     float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 180.0);
     col += uSunCol * spec * 2.2;
@@ -132,6 +163,17 @@ export class Water {
       uGlow: { value: new THREE.Color(s.glow ?? '#000') },
     }]);
     this.mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: (s.style ?? 0) === 0, depthWrite: true, fog: true });
+    if(s.passos){
+      this.mat.defines.LIMBO=1;
+      this.passos=Array.from({length:5},()=>new THREE.Vector4(0,0,0,0));
+      this.ultimo=new THREE.Vector2(Infinity,Infinity);
+      this.indice=0;
+      u.uPassos={value:this.passos};
+    }
+    if(s.brejo){
+      this.mat.defines.BREJO=1;
+      u.uBrejo={value:new THREE.Vector2(s.brejo.x,s.brejo.z)};
+    }
     if ((s.style ?? 0)===0) this.espuma = materialMargem(this.mat);
     const geo=new THREE.PlaneGeometry(5200,5200);
     const ultra=G.settings.quality==='ultra';
@@ -192,7 +234,7 @@ export class Water {
     ch.agua=null;
   }
   margem(ch, pos, idx, quantidade) {
-    if (!this.espuma || ch.size > 128) return;
+    if (!this.espuma || this.passos || ch.size > 128) return;
     const nivel = this.world.def.waterLevel;
     const pontos = [];
     for (let i=0;i<quantidade;i+=3) {
@@ -217,6 +259,20 @@ export class Water {
   update(dt, cam) {
     if (!this.mesh) return;
     const u = this.mat.uniforms; u.uTime.value += dt;
+    if(this.passos && G.player?.pos && !G.paused){
+      const p=G.player.pos, dx=p.x-this.ultimo.x,dz=p.z-this.ultimo.y;
+      const d=Math.hypot(dx,dz);
+      if(d>3){
+        for(const passo of this.passos)passo.w=0;
+        this.indice=0;
+        this.ultimo.set(p.x,p.z);
+      }else if(d>.64 && p.y<this.world.def.waterLevel+.04){
+        const lado=this.indice%2?-.125:.125;
+        this.passos[this.indice%5].set(p.x+lado*dz/d,p.z-lado*dx/d,u.uTime.value,1);
+        this.indice++;
+        this.ultimo.set(p.x,p.z);
+      }
+    }
     this.mesh.position.x = Math.round(cam.x / 50) * 50; this.mesh.position.z = Math.round(cam.z / 50) * 50;
     const a = G.light && G.light.cur;
     if (a) {

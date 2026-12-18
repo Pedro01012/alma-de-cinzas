@@ -1,3 +1,4 @@
+import { samambaia, cogumelos, serrapilheira } from './realms/sub-bosque.js';
 import { Folhagem } from './folhagem.js';
 // Vegetação e rochas: geometrias procedurais com cor por vértice, instanciadas por chunk, com 3 níveis de detalhe.
 import * as THREE from 'three';
@@ -86,11 +87,11 @@ const ALIAS = { boulder: 'rock', goldpile: 'gold', stalagmite: 'mine' };
 function pal(sp, over) { return Object.assign({}, PAL[ALIAS[sp] || sp] || {}, (over && (over[ALIAS[sp] || sp] || over[sp])) || {}); }
 
 // Folhagem periférica compartilhada por todas as instâncias da espécie.
-function ramos(b, p, copas, seed) {
+function ramos(b, p, copas, seed, quantidade=10) {
   const rng = mulberry32(seed);
   const folhas = blobGeo(1, seed, .32, 0, .75);
   for (const [x,y,z,r] of copas) {
-    for(let i=0;i<10;i++) {
+    for(let i=0;i<quantidade;i++) {
       const a=i*2.4+r, h=rng()*1.42-.71;
       const d=.79*r*Math.sqrt(1-h*h);
       const t=r*(.18+rng()*.17);
@@ -100,7 +101,66 @@ function ramos(b, p, copas, seed) {
   }
 }
 
+// O miolo dá sombra. Nas qualidades com folhas recortadas, os ramos
+// chegam às extremidades da copa e a silhueta fica por conta das folhas.
+function tronco(b,p,fino){
+  const raio=fino?.21:.44, h=fino?4.7:4.35, seg=fino?8:14;
+  const geo=new THREE.CylinderGeometry(.12,raio,h,seg,7);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i),t=y/h+.5,x=pos.getX(i),z=pos.getZ(i);
+    const a=Math.atan2(z,x);
+    const r=1+.119*Math.sin(a*seg*.5+t*2.8)+.55*(1-t)**8;
+    pos.setXYZ(i,x*r+Math.sin(7*t)*.095*t,y,z*r-.19*t);
+  }
+  geo.computeVertexNormals();
+  b.add(geo,M4(0,h*.5,0),p.barkLo,p.barkHi,.19,27);
+  const ponta=cyl(.023,.177,1,5);
+  for(let i=0;i<5;i++){
+    const a=i*2.3999, k=fino?.65:1, x=Math.cos(a)*k,z=Math.sin(a)*k;
+    // Usa o eixo do segmento para alinhar todas as peças com as bifurcações.
+    const unir=(u,v,w,r,s,t,e)=>{
+      const eixo=new THREE.Vector3(r-u,s-v,t-w);
+      const escala=new THREE.Vector3(e,eixo.length(),e);
+      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),eixo.normalize());
+      b.add(ponta,new THREE.Matrix4().compose(new THREE.Vector3((u+r)/2,(v+s)/2,(w+t)/2),q,escala),p.barkLo,p.barkHi,.15,i);
+    };
+    unir(0,.61*k,0,1.37*x,.06,1.37*z,k*1.43);
+    const y=2.31+i*.29+(fino?.51:0);
+    unir(0,y,-.11,1.94*x,y+1.34,1.94*z,k);
+    unir(x,y+.7,z,1.29*x-.51*z,y+1.7,1.29*z+.51*x,k*.54);
+  }
+}
+
+const verdeCarvalho=[0x769d34,0x739f3a,0x86b445,0xb6c848,0x7aa74a];
+const verdeBetula=[0xa6bc4a,0x92ab3c,0xaccf63,0xb7c347];
+function folhagemCaduca(ch,m,birch,lod,variante){
+  const cor=birch?verdeBetula:verdeCarvalho;
+  const tom=cor[Math.floor(variante*cor.length)%cor.length];
+  const ponto=new THREE.Vector3(), e=m.elements;
+  const giro=Math.atan2(e[8],e[10]), k=Math.hypot(e[4],e[5],e[6]);
+  function folhas(x,y,z,r,h,a){
+    ponto.set(x,y,z).applyMatrix4(m);
+    ch.copas.push([ponto.x,ponto.y,ponto.z,r*k,h*k,tom,giro+a]);
+  }
+  if(lod===1){
+    if(birch)folhas(0,5.2,0,2.27,2.26,0);
+    else folhas(0,4.99,0,3.19,2.49,0);
+  }else if(birch){
+    folhas(-.16,5.98,-.21,1.47,1.61,0);
+    folhas(.85,4.61,.36,1.41,1.31,1.3);
+    folhas(-.9,4.56,-.33,1.36,1.24,2.3);
+  }else{
+    folhas(.16,5.94,-.33,2.28,1.89,0);
+    folhas(1.57,4.43,.53,1.71,1.45,.7);
+    folhas(-1.45,4.42,-.66,1.92,1.54,2.1);
+    folhas(-.45,4.07,1.46,1.53,1.22,3.7);
+  }
+}
+
 const BUILD = {
+  samambaia,
+  cogumelos(){return cogumelos(new Builder(),M4);},
   flores() {
     const b = new Builder(), rng = mulberry32(236);
     const talo = cyl(.014,.025,1,3), flor = blobGeo(1,23,.27,0,.74);
@@ -112,14 +172,14 @@ const BUILD = {
     return {geo:b.build(),r:0,h:1};
   },
 
-  oak(p, lod) {
+  oak(p, lod, cartoes) {
     const b = new Builder(), L = lod;
-    b.add(cyl(0.26, 0.44, 3.6, L === 0 ? 7 : 5), M4(0, 1.8, 0), p.barkLo, p.barkHi, 0.06);
-    if (L === 0) { b.add(cyl(0.1, 0.18, 1.6, 5), M4(0.7, 3.3, 0, 0, 0, -0.9), p.barkLo, p.barkHi); b.add(cyl(0.1, 0.16, 1.4, 5), M4(-0.6, 3.1, 0.2, 0.3, 0, 0.9), p.barkLo, p.barkHi); }
+    if(L===0)tronco(b,p,false);
+    else b.add(cyl(0.26, 0.44, 3.6, 5), M4(0, 1.8, 0), p.barkLo, p.barkHi, 0.06);
     const d = L === 0 ? 1 : 0;
     const blobs = L === 2 ? [[0, 5, 0, 2.7]] : [[0, 4.9, 0, 2.5], [1.5, 4.2, 0.5, 1.8], [-1.4, 4.4, -0.6, 1.9], [0.3, 6.1, -0.3, 1.6], [-0.4, 4.0, 1.5, 1.6]];
-    blobs.forEach((s, i) => b.add(blobGeo(s[3], i + 3, 0.22, d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, p.leafHi, 0.1, i));
-    if (L===0) ramos(b,p,blobs,55);
+    blobs.forEach((s, i) => b.add(blobGeo(s[3]*(cartoes?.68:1), i + 3, 0.22, cartoes?0:d, 0.82), M4(s[0], s[1], s[2], 0, i, 0), p.leafLo, cartoes?0x527335:p.leafHi, 0.1, i));
+    if (L===0 && !cartoes) ramos(b,p,blobs,55,5);
     return { geo: b.build(), r: 0.5, h: 7 };
   },
   pine(p, lod, agulhas) {
@@ -138,12 +198,13 @@ const BUILD = {
     }
     return { geo: b.build(), r: 0.45, h: 9 };
   },
-  birch(p, lod) {
+  birch(p, lod, cartoes) {
     const b = new Builder(), L = lod, d = L === 0 ? 1 : 0;
-    b.add(cyl(0.12, 0.2, 4.6, 6), M4(0, 2.3, 0, 0, 0, 0.05), p.barkLo, p.barkHi, 0.05);
+    if(L===0)tronco(b,p,true);
+    else b.add(cyl(0.12, 0.2, 4.6, 6), M4(0, 2.3, 0, 0, 0, 0.05), p.barkLo, p.barkHi, 0.05);
     const bl = L === 2 ? [[0, 5.2, 0, 1.8]] : [[0, 5.2, 0, 1.6], [0.9, 4.4, 0.4, 1.2], [-0.8, 4.6, -0.3, 1.25], [0.1, 6.2, 0, 1.1]];
-    bl.forEach((s, i) => b.add(blobGeo(s[3], i + 11, 0.2, d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, p.leafHi, 0.1, i));
-    if (L===0) ramos(b,p,bl,71);
+    bl.forEach((s, i) => b.add(blobGeo(s[3]*(cartoes?.68:1), i + 11, 0.2, cartoes?0:d, 0.85), M4(s[0], s[1], s[2]), p.leafLo, cartoes?0x527335:p.leafHi, 0.1, i));
+    if (L===0 && !cartoes) ramos(b,p,bl,71,5);
     return { geo: b.build(), r: 0.3, h: 7 };
   },
   dead(p, lod) {
@@ -379,6 +440,8 @@ export class Flora {
         if (hash2(ix, iz, seed + si * 131 + 7) > keep) continue;
         const px = (ix + 0.1 + hash2(ix, iz, seed + si * 17 + 1) * 0.8) * cell, pz = (iz + 0.1 + hash2(ix, iz, seed + si * 17 + 2) * 0.8) * cell;
         if (px < x0 || px >= x1 || pz < z0 || pz >= z1) continue;
+        // Descarta células fora da mata antes das cinco consultas de relevo.
+        if(s.regiao && !s.regiao(px,pz))continue;
         const h = world.height(px, pz);
         const e = 1.2, ny = 1 / Math.hypot((world.height(px + e, pz) - world.height(px - e, pz)) / (2 * e), 1, (world.height(px, pz + e) - world.height(px, pz - e)) / (2 * e));
         const wgt = s.w(px, pz, h, ny);
@@ -386,6 +449,11 @@ export class Flora {
         items.push([px, h, pz, ix, iz]);
       }
       if (!items.length) return;
+      if(s.sp==='serrapilheira'){
+        const malha=serrapilheira(ch,items);
+        if(malha)group.add(malha);
+        return;
+      }
       // Três planos cruzados no lugar de uma malha por pétala.
       if(s.sp==='flores' && this.folhas?.flores) {
         const flores=new THREE.InstancedMesh(this.folhas.relva,this.folhas.flores,items.length);
@@ -426,8 +494,7 @@ export class Flora {
               ch.copas.push([x+Math.sin(a)*2.96*k,y+(7.82+j*.48)*k,z+Math.cos(a)*2.96*k,2.71*k,2.14*k,j===1?0xabbdff:0xeec9fa,a]);
             }
           }
-          if (s.sp==='oak') ch.copas.push([x,y+4.95*k,z,3.51*k,2.8*k,0x8ab844]);
-          if (s.sp==='birch') ch.copas.push([x,y+5.07*k,z,2.39*k,2.13*k,0xafd85b]);
+          if(s.sp==='oak'||s.sp==='birch')folhagemCaduca(ch,m,s.sp==='birch',lod,r3);
           if (s.sp==='willow') ch.copas.push([x,y+3.59*k,z,3.19*k,2.51*k,0x83b146]);
           if (s.sp==='bush' && lod===0) ch.copas.push([x,y+.41*k,z,1.19*k,.78*k,0x73a83e]);
         }

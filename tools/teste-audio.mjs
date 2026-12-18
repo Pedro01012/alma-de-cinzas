@@ -9,6 +9,11 @@ try {
   page.on('pageerror', e => erros.push(e.message));
   page.on('request', r => { if (!r.url().startsWith('file:')) erros.push(r.url()); });
   await page.addInitScript(() => {
+    const agendar=window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame=cb=>agendar(t=>{
+      if(window.__dev) __dev.G.composer.render=()=>{};
+      cb(t);
+    });
     window.ciclos = [];
     window.AudioContext = class extends AudioContext {
       createBufferSource() {
@@ -30,14 +35,14 @@ try {
       }
     };
   });
-  await page.goto(new URL('../game/index.html', import.meta.url).href);
+  await page.goto(new URL('../game/index.html', import.meta.url).href,{waitUntil:'domcontentloaded',timeout:90000});
   await page.waitForFunction(() => window.__ready);
   await page.evaluate(() => {
     // A imagem já foi carregada. Não disputar CPU com o GL por software durante as medições.
     __dev.G.composer.render = () => {};
     if (ciclos.length) throw new Error('Música antes do primeiro clique');
   });
-  await page.mouse.click(24,24);
+  await page.getByRole('menuitem',{name:'Campo de treino'}).click();
   // O próprio botão de início abre o contexto e toca o tema do reino.
   await page.waitForFunction(() => __dev.G.mode==='play' && ciclos.length===1);
   assert(await page.evaluate(() => __dev.G.audio.initAudio()));
@@ -59,13 +64,13 @@ try {
     if (a.sfx('passo')) return false;
     a.setVolumes(0.8,0.55,0.7);
     return !a.music('inexistente') && !a.sfx('inexistente') && !a.sfx('memoria',{ verso:13 }) &&
-      ['ataque','esquiva','bloqueio','dano','cura','selecao','confirmar','voltar','vento','agua','insetos','coruja',
+      ['ataque','esquiva','bloqueio','dano','cura','selecao','confirmar','voltar','andorinha','mergulho','folhas','vento','agua','insetos','coruja',
        'fogo','gelo','raio','sombra','luz','impacto','passo'].every(id => a.sfx(id)) &&
       a.sfx('chefe',{id:'aelindra'}) && a.sfx('memoria',{verso:12});
   });
   assert(efeitos);
   assert.deepEqual(erros, []);
-  console.log('Áudio local no build. Verificadas 15 faixas, 21 efeitos e as funções expostas em G.audio.');
+  console.log('Áudio local no build. Verificadas 15 faixas, 24 efeitos e as funções expostas em G.audio.');
 } finally {
   await browser.close();
 }
