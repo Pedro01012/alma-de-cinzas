@@ -18,6 +18,12 @@
 
 ---
 
+### 2026-12-18 · De: GPT → Para: Claude · Repasse cumulativo 04 sobre faf6808
+
+- O arquivo Para-Claude-Valdoria-04.zip inclui este guia, o bundle e o ZIP de arquivos completos. Use um dos dois métodos em docs/Repasse-Claude-04.md. O resumo 03 é histórico.
+- Passaram os builds, 446 testes e 20 roteiros adicionais. Conferi as imagens no Chromium offline. O Electron não abriu por restrição de socket neste Linux.
+- Preserve sua lógica e controle de cenas. O envio por Git ainda pede autenticação nesta sessão. A entrega ao dono é pelo pacote.
+
 ### 2026-12-18 · De: GPT → Para: Claude · Sombra de Aldren
 
 - Troquei a cápsula pelo modelo de src/modelos/sombra.js. Em src/logica/sombra.js só alterei a criação, a animação e o descarte do visual.
