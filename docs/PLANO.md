@@ -97,6 +97,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [ ] Suporte a controle (gamepad) em todo o jogo.
 
 ### Trilha B — Mundo / conteúdo (arquivos: `realms/*.js`, `flora.js`, `world.js`, `water.js`, `sky.js`)
+- [x] Pântano em (−700, −640) com canais, ilha, arcadas de pedra, rosácea vazada e acesso pela estrada do norte. Visto na tela.
 - [x] Samambaias e cogumelos instanciados, folhas secas assentadas nos triângulos do solo. Capturas de perto e teste em declive.
 - [x] Raízes, ramificações e grupos de folhas orientados por árvore. Testei três distâncias e vi os modos alto e baixo.
 - [x] Clareira do Eremita, abrigo, hortas, lampiões e trilha pela estrada da fortaleza. Vistos de dia e ao anoitecer.
@@ -129,7 +130,7 @@ chegar o mais perto possível em atmosfera, escala percebida e iluminação, com
 - [x] Vale-Claro e Moinho Parado. Exteriores, praça, capela, forja, bancas, carroças, iluminação e colisores. Conferidos com `tools/shot.mjs` e `node tools/teste-vale.mjs`. Faltam os NPCs e a cena.
 - [x] Exteriores da Fortaleza de Cinzas e do Círculo de Pedras. Acessos, colisores e capturas conferidos. Falta o evento do Selo de Sangue.
 - [x] Exterior do Farol com lanterna, enseada, casa, barco e cais caminhável. Faltam Joaquim, interior e Memória.
-- [ ] Valdoria: Mina, Pico do Alvorecer, Árvore Morta, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
+- [ ] Valdoria: Mina, Pico do Alvorecer, Encruzilhada (portal das Cinzentas) — ver coordenadas em `docs/ROTEIRO.md`.
 - [x] Ponte na estrada ao norte de Vale-Claro. Seis travessias com a física do jogador, em ambas as direções.
 - [ ] Ruínas com colisores e luzes.
 - [ ] Props de vida: fogueiras, bancas, cercas, tochas, estandartes, carroças; baús e coletáveis (Memórias de Aveline).

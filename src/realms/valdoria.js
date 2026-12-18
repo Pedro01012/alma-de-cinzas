@@ -1,4 +1,5 @@
 import { G } from '../state.js';
+import { pantano, leito } from './pantano.js';
 import { clareira, TRILHA } from './arvore-morta.js';
 import { Fauna } from './fauna.js';
 import { margens } from './margens.js';
@@ -80,6 +81,7 @@ addFlat(PLACES.fortaleza.x, PLACES.fortaleza.z, 48, 27);
 addFlat(PLACES.circulo.x, PLACES.circulo.z, 14, 8);
 addFlat(PLACES.arvore.x, PLACES.arvore.z, 15, 12);
 const areaConstruida = (x,z) => (x-PLACES.arvore.x)**2+(z-PLACES.arvore.z)**2<16**2 ||
+  (Math.abs(x-PLACES.pantano.x)<8 && z>PLACES.pantano.z-56 && z<PLACES.pantano.z+16) ||
   cultivo(x,z)>-4 || dentroDaVila(x-480,z-420) ||
   (x+400)**2+(z-1000)**2 < 21**2 ||
   (x>=-376 && x<=-337 && Math.abs(z-1008)<7) ||
@@ -137,7 +139,7 @@ export function height(x, z) {
     const peso=smooth(862,894,z)*(1-smooth(45,66,faixa));
     h=lerp(h,Math.max(h,litoral),peso);
   }
-  return h;
+  return leito(x-PLACES.pantano.x,z-PLACES.pantano.z,h);
 }
 
 // ---------- cores ----------
@@ -265,6 +267,7 @@ export default {
   piso(x,z,h) { return pisoPonte(x,z,pisoCais(x,z,h)); },
   chunkProps(mundo, chunk, grupo, lod) {
     if(mundo.ambiente && mundo.group)mundo.ambiente.fauna??=new Fauna(mundo.group,height,G.settings.quality);
+    pantano(mundo,chunk,grupo,lod,PLACES.pantano);
     clareira(mundo,chunk,grupo,lod,PLACES.arvore);
     valeClaro(mundo, chunk, grupo, lod, centro);
     marcos(mundo, chunk, grupo, lod, PLACES);
