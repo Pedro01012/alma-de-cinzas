@@ -73,7 +73,8 @@ export const FALAS = {
   ],
 };
 
-// Os cartões do pacto (palco.cartao 'habilidade'). Não são falas: resumem o que a Morte acabou de dizer (§8.3) e o que o poder faz (src/powers.js).
+// Os cartões de habilidade (palco.cartao 'habilidade'). Não são falas: resumem o que a Morte acabou de dizer (§8.3) e o que o poder faz (src/powers.js),
+// e o que a primeira Vela libera (elixires).
 export const CARTOES = {
   marca: {
     titulo: 'A Marca da Morte',
@@ -82,6 +83,11 @@ export const CARTOES = {
   passo: {
     titulo: 'Passo da Morte',
     texto: 'Tecla C. Atravessa os golpes e reaparece atrás do alvo: o próximo golpe é pelas costas.',
+  },
+  // A primeira Vela (§8.4, a janela de Aveline): libera os três frascos. Os números são os de src/logica/progresso.js (ELIXIR_MAX, ELIXIR_CURA).
+  elixires: {
+    titulo: 'Elixires de Vela',
+    texto: 'Três frascos, tecla X: cada um devolve 45 de vida. Toda Vela acesa, ou descansada, enche os três de novo.',
   },
 };
 

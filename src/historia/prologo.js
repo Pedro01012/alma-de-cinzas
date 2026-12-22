@@ -13,6 +13,9 @@
 // O Limbo (§8.3) nasce da tela preta do fim da Praça: a mesa, a Morte e o corvo esperam, e a 6 m da mesa o pacto começa (gatilho de área, como a Praça).
 // O `fim` do pacto guarda tudo (pacto, Lanterna, Marca, poder) e leva ao Vale, a tela ainda preta, por qualquer caminho: terminado, pulado ou com erro.
 //
+// Vale-Claro (§8.4): a cena de Tobias começa sozinha ao entrar; depois Hilda (a espada), a primeira Vela na janela de Aveline (que abre o mundo livre) e o
+// Padre Anselmo, que é opcional. Quem já falou com quem fica nas flags `tobiasFalou`, `hildaFalou` e `anselmoFalou`: o Continuar monta tudo a partir delas.
+//
 // A Praça nasce de um gatilho de área (src/logica/gatilhos.js): a 30 m do centro a cena começa. Pular a cena, perdê-la por um erro ou
 // fechar o jogo no meio levam ao mesmo lugar: o `fim` da cena sempre passa ao capítulo seguinte, com tudo posto. O duelo (src/historia/duelo.js)
 // sempre termina, e quando termina a cena final da Praça toca e leva ao Limbo.
@@ -26,12 +29,14 @@ import { spawn } from '../enemies/index.js';
 import { marcador } from '../logica/lugares.js';
 import { definirRetorno } from '../logica/morte.js';
 import { atmosferaDe, trocarReino } from '../logica/reinos.js';
-import { CAPITULOS_VALIDOS, novoProgresso } from '../logica/progresso.js';
+import { CAPITULOS_VALIDOS, novoProgresso, ganharMemoria } from '../logica/progresso.js';
+import { registrarVela } from '../logica/velas.js';
 import { mulberry32 } from '../util.js';
-import { FALAS, CARTOES } from './falas.js';
+import { FALAS, CARTOES, MEMORIAS } from './falas.js';
 import { Duelo } from './duelo.js';
 
 const PONTE = marcador('ponte'), PRACA = marcador('praca'), ESTACA = marcador('estaca'), CAPELA = marcador('capela'), JANELA = marcador('janelaAveline');
+const FORJA = marcador('forja'), BECO = marcador('tobiasEsconderijo'), ARVORE = marcador('arvoreMorta');
 
 export const GATILHO_PRACA = 30;     // m do centro da praça: daqui a cena da Praça começa (decisão 5 do plano)
 
@@ -40,7 +45,7 @@ export const GATILHO_PRACA = 30;     // m do centro da praça: daqui a cena da P
 export const FASE = Object.freeze({ ponte: 2.85, praca: 2.95, vale: 0.3 });
 
 // Poses que os capítulos pedem aos NPCs (`Npc.pose`). O corpo que não souber uma delas fica em pé: o prólogo roda igual, sem o gesto.
-export const POSES = Object.freeze({ cabecaBaixa: 'cabecaBaixa', amarrada: 'amarrada', ler: 'ler', falar: 'falar' });
+export const POSES = Object.freeze({ cabecaBaixa: 'cabecaBaixa', amarrada: 'amarrada', ler: 'ler', falar: 'falar', forjar: 'forjar', entregar: 'entregar' });
 
 const YAW_PONTE = Math.atan2(PRACA.x - PONTE.x, PRACA.z - PONTE.z);   // da ponta da ponte, de frente para a praça (para o sul, um pouco a oeste)
 const CHEGADA_PONTE = Object.freeze({ x: PONTE.x, z: PONTE.z, yaw: YAW_PONTE });
@@ -72,6 +77,9 @@ export const VELA_DA_JANELA = Object.freeze({
 
 export const OBJETIVOS = Object.freeze({
   praca: Object.freeze({ id: 'praca', texto: 'Chegue à praça de Vale-Claro', alvo: Object.freeze({ reino: 'valdoria', x: PRACA.x, z: PRACA.z }) }),
+  hilda: Object.freeze({ id: 'hilda', texto: 'Leve a espada partida a Hilda', alvo: Object.freeze({ reino: 'valdoria', x: FORJA.x, z: FORJA.z }) }),
+  vela: Object.freeze({ id: 'vela', texto: 'Acenda a vela na janela de Aveline', alvo: Object.freeze({ reino: 'valdoria', x: JANELA.x, z: JANELA.z }) }),
+  eremita: Object.freeze({ id: 'eremita', texto: 'Encontre o Eremita na Árvore Morta', alvo: Object.freeze({ reino: 'valdoria', x: ARVORE.x, z: ARVORE.z }) }),
 });
 
 // ---------- utilidades ----------
@@ -161,7 +169,7 @@ export function progDoCapitulo(id) {
     case 'vale':
       depoisDoPacto();
       p.flags.espadaPartida = true;                                                        // Hilda ainda não a refez
-      p.retorno = { reino: 'valdoria', x: PRACA.x, z: PRACA.z - 4.5, yaw: 0 };             // acordou na praça, de frente para a estaca queimada
+      p.retorno = { reino: 'valdoria', ...CHEGADA_VALE };                                  // acordou na praça, de frente para a estaca queimada
       break;
     case 'livre':
       depoisDoPacto();
@@ -169,6 +177,7 @@ export function progDoCapitulo(id) {
       p.velas = ['janelaAveline']; p.ultimaVela = 'janelaAveline';
       p.elixires = { n: 3, max: 3 };
       p.memorias = ['fita_azul'];
+      Object.assign(p.flags, { tobiasFalou: true, hildaFalou: true });                    // Tobias e Hilda já ficaram para trás
       p.retorno = { reino: 'valdoria', x: JANELA.x, z: JANELA.z, yaw: JANELA.yaw };
       break;
   }
@@ -542,6 +551,240 @@ export const cenaPacto = {
   },
 };
 
+// ---------- Vale-Claro, depois (§8.4) ----------
+
+// Onde Tobias para ao chegar correndo: a 1,4 m de Aldren (caído), ao norte e um pouco a leste, de onde ele vem (o beco fica a nordeste da praça).
+export const ENCONTRO_TOBIAS = Object.freeze({ x: PRACA.x + 0.65, z: PRACA.z - 5.75 });
+
+// Os planos da cena de Tobias, no formato de PLANOS (`pos` da câmera e `alvo` = o foco, em metros a partir do centro da praça). `fases`: em que estado
+// está Aldren quando o plano vale ('caido' = no chão, de costas; 'de-pe' = já levantado); é com isso que os testes confirmam que ninguém tapa o foco.
+export const PLANOS_TOBIAS = Object.freeze({
+  corre: { fases: ['caido'], pos: [-4.5, 1.3, 2.0], alvo: [2.5, 1.0, -9.0] },               // o beco lá longe, a estaca queimada ao lado e Aldren caído no chão: Tobias vem correndo
+  tobias: { fases: ['caido', 'de-pe'], pos: [2.4, 1.2, -3.6], alvo: [0.65, 1.1, -5.75] },   // Tobias, de frente (ele olha para o sul); Aldren fica atrás da câmera
+  aldren: { fases: ['de-pe'], pos: [2.6, 1.7, -4.2], alvo: [0, 1.65, -4.5] },               // Aldren, do lado de Tobias
+  fita: { fases: ['de-pe'], pos: [1.9, 1.5, -3.6], alvo: [0.35, 1.15, -5.1] },              // a mão de Tobias com a fita, entre os dois
+});
+
+// Que plano vai com cada uma das 4 falas de FALAS.vale_tobias.
+export const PLANO_DE_TOBIAS = Object.freeze(['tobias', 'aldren', 'tobias', 'fita']);
+
+// Os dois planos de uma conversa em pé, calculados com a posição de verdade dos dois (a cena de Hilda e a de Anselmo acontecem onde Aldren estiver):
+// `npc` = o rosto do outro, por cima do ombro de Aldren; `aldren` = o rosto de Aldren, do lado do outro. A câmera fica do lado da praça (o lado aberto: as
+// casas e a capela ficam do outro), a 1,5 m ou mais do rosto que filma, e ninguém tapa o foco. Cortes secos (dur 0). `npc` e `aldren` são { x, z } (o NPC
+// também tem `yaw`, que só vale se os dois estiverem no mesmo ponto).
+export function planosDoDialogo(npc, aldren) {
+  let ux = aldren.x - npc.x, uz = aldren.z - npc.z;                   // u: do NPC para Aldren
+  const d = Math.hypot(ux, uz);
+  if (d < 0.3) { ux = Math.sin(npc.yaw ?? 0); uz = Math.cos(npc.yaw ?? 0); } else { ux /= d; uz /= d; }
+  let px = -uz, pz = ux;                                              // p: de lado
+  if (px * (PRACA.x - npc.x) + pz * (PRACA.z - npc.z) < 0) { px = -px; pz = -pz; }
+  const em = (x, z, dy) => ({ x, y: alturaEm(x, z) + dy, z });
+  const camNpc = em(npc.x + ux * 2.0 + px * 1.7, npc.z + uz * 2.0 + pz * 1.7, 1.55);
+  const camAldren = em(aldren.x - ux * 0.9 + px * 1.8, aldren.z - uz * 0.9 + pz * 1.8, 1.65);
+  return {
+    npc: { pos: camNpc, alvo: enquadrar(camNpc, em(npc.x, npc.z, 1.5)), dur: 0 },
+    aldren: { pos: camAldren, alvo: enquadrar(camAldren, em(aldren.x, aldren.z, 1.6)), dur: 0 },
+  };
+}
+
+// O cartão de uma Memória (palco.cartao 'memoria'): "Memória N — título", o trecho da cena e o primeiro verso da canção. N é a posição dela na lista de Memórias
+// (a próxima, se ainda não entrou).
+export function cartaoDaMemoria(id) {
+  const m = MEMORIAS[id];
+  const lista = G.prog?.memorias ?? [];
+  const i = lista.indexOf(id);
+  const n = i >= 0 ? i + 1 : lista.length + 1;
+  return { titulo: `Memória ${n} — ${m.titulo}`, texto: `${m.texto}\n\n${m.verso[0]}` };
+}
+
+// Aldren de pé, sem passar por nenhuma animação (a pose de caído sai); com `yaw`, já virado para lá.
+function acordarAldren(yaw) {
+  const p = G.player;
+  if (!p) return;
+  p.state = 'free'; p.stT = 0; p.m = null;
+  p.an?.clearOvr?.();
+  if (Number.isFinite(yaw)) p.teleport(p.pos.x, p.pos.z, yaw);
+}
+const virarAldrenPara = (alvo) => { const p = G.player; if (p && alvo) p.teleport(p.pos.x, p.pos.z, Math.atan2(alvo.x - p.pos.x, alvo.z - p.pos.z)); };
+const ondeEsta = (n, m) => (n ? { x: n.pos.x, z: n.pos.z, yaw: n.yaw } : { x: m.x, z: m.z, yaw: m.yaw ?? 0 });
+// Quem terminou de conversar volta ao que fazia: olha para a frente do posto dele (um ponto a 5 m de onde o marcador aponta) e o corpo se vira devagar.
+const postoDe = (m) => ({ x: m.x + Math.sin(m.yaw ?? 0) * 5, z: m.z + Math.cos(m.yaw ?? 0) * 5 });
+
+// Tobias chega correndo, com Aldren caído no chão da praça. A fita azul é a primeira Memória: a runa do duelo se apaga e o objetivo é levar a espada a Hilda.
+// O `fim` serve ao fim normal, ao Pular cena e ao erro: Aldren de pé, a Memória guardada, Tobias de volta ao beco (ele fica por ali, e quem fala com ele de novo ouve a última fala).
+export const cenaTobias = {
+  id: 'vale_tobias',
+  async rodar(d) {
+    const tobias = npcPorId('tobias');
+    d.faixas(true);
+    await d.cam(camera(PLANOS_TOBIAS.corre));
+    if (tobias) {
+      tobias.olharAuto = false;
+      await d.mover(tobias, ENCONTRO_TOBIAS.x, ENCONTRO_TOBIAS.z, { correr: true });
+      await d.olhar(tobias, G.player.pos);                              // o alvo é guardado por referência: ele acompanha Aldren com os olhos
+    }
+    await d.espera(0.6);
+    let anterior = null;
+    for (let i = 0; i < FALAS.vale_tobias.length; i++) {
+      const plano = PLANO_DE_TOBIAS[i];
+      if (plano !== anterior) await d.cam(camera(PLANOS_TOBIAS[plano]));
+      anterior = plano;
+      if (i === 1) acordarAldren(Math.atan2(ENCONTRO_TOBIAS.x - G.player.pos.x, ENCONTRO_TOBIAS.z - G.player.pos.z));   // o corte para ele esconde o levantar
+      if (i === 3 && tobias) await d.pose(tobias, POSES.entregar);
+      await d.fala(...FALAS.vale_tobias[i]);
+    }
+    await d.cartao('memoria', cartaoDaMemoria('fita_azul'));
+  },
+  fim(d) {
+    d.faixas(false);
+    acordarAldren();
+    const prog = G.prog;
+    if (prog) {
+      prog.flags.tobiasFalou = true;
+      const r = ganharMemoria(prog, 'fita_azul');                       // a Memória apaga uma runa (uma vez só)
+      if (r.nova) G.events?.emit('memoria', { id: 'fita_azul', n: prog.memorias.length });
+    }
+    const tobias = npcPorId('tobias');
+    if (tobias) {
+      tobias.olharAuto = true;
+      d.olhar(tobias, null);
+      d.pose(tobias, 'parado');
+      d.mover(tobias, BECO.x, BECO.z);
+    }
+    G.objetivo?.definir(OBJETIVOS.hilda);
+    gravar('etapa');
+  },
+};
+
+// Hilda refaz a lâmina diante dele (§8.4): ela fala, o martelo toca e a espada volta inteira. O `fim` desfaz a espada partida do mesmo jeito se a cena for pulada.
+export const cenaHilda = {
+  id: 'vale_hilda',
+  async rodar(d) {
+    const hilda = npcPorId('hilda');
+    d.faixas(true);
+    if (hilda) { await d.olhar(hilda, G.player.pos); virarAldrenPara(hilda.pos); }
+    await d.cam(planosDoDialogo(ondeEsta(hilda, FORJA), G.player.pos).npc);
+    if (hilda) await d.pose(hilda, POSES.falar);
+    await d.fala(...FALAS.vale_hilda[0]);
+    if (hilda) { await d.pose(hilda, POSES.forjar); som('forja', hilda.pos); }
+    await d.espera(3.5);                                                // o martelo refaz a lâmina
+  },
+  fim(d) {
+    d.faixas(false);
+    const prog = G.prog;
+    const estavaPartida = prog?.flags.espadaPartida === true;
+    if (prog) { prog.flags.espadaPartida = false; prog.flags.hildaFalou = true; }
+    if (G.player) G.player.danoMul = 1;
+    if (estavaPartida) G.events?.emit('arma:reforjada', { id: 'espada' });
+    const hilda = npcPorId('hilda');
+    if (hilda) { d.pose(hilda, POSES.forjar); d.olhar(hilda, postoDe(FORJA)); }
+    G.objetivo?.definir(OBJETIVOS.vela);
+    gravar('etapa');
+  },
+};
+
+// O Padre Anselmo (opcional): a troca inteira na primeira vez. Não mexe em objetivo, em runa nem em capítulo.
+export const cenaAnselmo = {
+  id: 'vale_anselmo',
+  async rodar(d) {
+    const anselmo = npcPorId('anselmo');
+    d.faixas(true);
+    if (anselmo) { await d.olhar(anselmo, G.player.pos); virarAldrenPara(anselmo.pos); }
+    const planos = planosDoDialogo(ondeEsta(anselmo, CAPELA), G.player.pos);
+    for (const [quem, texto] of FALAS.vale_anselmo) {
+      await d.cam(quem === 'Aldren' ? planos.aldren : planos.npc);
+      if (anselmo) await d.pose(anselmo, quem === 'Aldren' ? 'parado' : POSES.falar);
+      await d.fala(quem, texto);
+    }
+  },
+  fim(d) {
+    d.faixas(false);
+    if (G.prog) G.prog.flags.anselmoFalou = true;
+    const anselmo = npcPorId('anselmo');
+    if (anselmo) { d.pose(anselmo, POSES.cabecaBaixa); d.olhar(anselmo, postoDe(CAPELA)); }
+  },
+};
+
+// Falar de novo com quem já falou: só a última fala dele, sem câmera nem faixas (nada novo é inventado).
+const repetir = (id, [quem, texto]) => ({ id, async rodar(d) { await d.fala(quem, texto); } });
+const REPETE_TOBIAS = repetir('vale_tobias_de_novo', FALAS.vale_tobias.at(-1));
+const REPETE_HILDA = repetir('vale_hilda_de_novo', FALAS.vale_hilda.at(-1));
+const REPETE_ANSELMO = repetir('vale_anselmo_de_novo', FALAS.vale_anselmo[2]);        // "Para quem?": a última fala dele (a seguinte é de Aldren)
+
+// A primeira Vela libera os três frascos: um cartão de habilidade, como os do pacto.
+export const cenaElixires = {
+  id: 'elixires',
+  async rodar(d) { await d.cartao('habilidade', CARTOES.elixires); },
+};
+
+const RAIO_DA_CONVERSA = 2;       // m do NPC: daqui o [E] "Falar com …" aparece
+
+// O ponto [E] de um NPC: acompanha o NPC onde ele estiver (Tobias volta andando ao beco).
+function pontoDeConversa(npc, rotulo, { pode, cena }) {
+  G.interacao.registrar({
+    id: `falar:${npc.id}`,
+    get x() { return npc.pos.x; },
+    get z() { return npc.pos.z; },
+    raio: RAIO_DA_CONVERSA,
+    texto: `Falar com ${rotulo}`,
+    pode,
+    usar: () => G.director?.tocar(cena()),
+  });
+}
+
+// O que Aldren deve fazer agora em Vale-Claro, pelas flags (o jogo salvo guarda só o id do objetivo; o capítulo monta o resto): nada antes de Tobias falar
+// (a cena dele define o próximo), Hilda, a Vela da janela, e depois o Eremita.
+function objetivoDoVale() {
+  const prog = G.prog;
+  if (!prog.flags.tobiasFalou) return null;
+  if (!prog.flags.hildaFalou) return OBJETIVOS.hilda;
+  if (!prog.velas.includes(JANELA.id)) return OBJETIVOS.vela;
+  return OBJETIVOS.eremita;
+}
+
+// A gente de Vale-Claro, sem a multidão da praça nem soldados: Tobias no beco, Hilda na forja e o Padre Anselmo na porta da capela, a Vela da janela de
+// Aveline e os pontos [E]. Serve ao capítulo do Vale e ao livre (os dois acontecem no mesmo lugar) e pode rodar de novo sem duplicar nada.
+function montarValeClaro() {
+  const prog = G.prog;
+  if (!prog || !G.player) return;
+  const criar = (id, modelo, m, pose, olharAuto) => {
+    let n = npcPorId(id);
+    if (!n) {
+      n = new Npc({ id, modelo, x: m.x, z: m.z, yaw: m.yaw ?? 0 });
+      n.olharAuto = olharAuto;
+      n.pose(pose);
+    }
+    return n;
+  };
+  const tobias = criar('tobias', 'tobias', BECO, 'parado', !!prog.flags.tobiasFalou);   // antes da cena ele não olha para ninguém: a cena o põe a correr
+  const hilda = criar('hilda', 'hilda', FORJA, POSES.forjar, false);
+  const anselmo = criar('anselmo', 'anselmo', CAPELA, POSES.cabecaBaixa, false);
+  if (prog.flags.lanterna) G.lanterna?.acender(true);
+  if (G.interacao) {
+    pontoDeConversa(tobias, 'Tobias', { pode: () => !!G.prog?.flags?.tobiasFalou, cena: () => REPETE_TOBIAS });
+    pontoDeConversa(hilda, 'Hilda', { pode: () => !!G.prog?.flags?.tobiasFalou, cena: () => (G.prog?.flags?.hildaFalou ? REPETE_HILDA : cenaHilda) });
+    pontoDeConversa(anselmo, 'Padre Anselmo', { pode: () => true, cena: () => (G.prog?.flags?.anselmoFalou ? REPETE_ANSELMO : cenaAnselmo) });
+    registrarVela(JANELA, { pode: () => !!G.prog?.flags?.hildaFalou });
+  }
+  const o = objetivoDoVale();
+  if (o) G.objetivo?.definir(o); else G.objetivo?.limpar();
+  ouvirVelas();
+}
+
+// A primeira Vela de todas (a da janela de Aveline) abre o mundo livre: o capítulo muda ANTES de o jogo salvar (a Vela avisa antes de gravar), e o cartão dos
+// três Elixires vem a seguir. Um ouvinte só por barramento de avisos.
+const ouvindoVelas = new WeakSet();
+function ouvirVelas() {
+  const e = G.events;
+  if (!e || ouvindoVelas.has(e)) return;
+  ouvindoVelas.add(e);
+  e.on('vela:acesa', ({ id, primeira }) => {
+    if (id !== JANELA.id || !primeira || G.prog?.capitulo !== 'vale') return;
+    irParaCapitulo('livre');
+    void G.director?.tocar(cenaElixires);
+  });
+}
+
 // ---------- os capítulos ----------
 
 function aoChegarNaPraca() {
@@ -649,14 +892,30 @@ function aoChegarNaMesa() {
   return undefined;
 }
 
-// §8.4, só a chegada (as cenas de Vale-Claro são da Tarefa 19): Aldren acorda na praça, de manhã cedo e sem chuva, com Silêncio no ombro; a tela clareia.
-// Vindo do pacto o mundo é o do Limbo e a troca não escurece (a tela já está preta); continuando um jogo salvo no Vale, ele já está onde o arquivo o deixou.
-async function entrarNoVale() {
+// Um capítulo que começa uma cena ao entrar pode ser chamado de dentro do `fim` de outra (o pacto leva ao Vale por ali): o Diretor ainda a considera ativa e
+// ignoraria a nova. Espera um turno (o `fim` e o resto do `tocar` são síncronos) antes de pedir; sem isso Aldren ficaria caído para sempre.
+async function tocarLogo(cena) {
+  for (let i = 0; i < 4 && G.director?.ativo; i++) await Promise.resolve();
+  return G.director?.tocar(cena);
+}
+
+// §8.4: Aldren acorda caído na praça, de manhã cedo e sem chuva, com Silêncio no ombro; a tela clareia e Tobias vem correndo (cenaTobias). Vindo do pacto o
+// mundo é o do Limbo e a troca não escurece (a tela já está preta). Continuando um jogo salvo, Aldren já está onde o arquivo o deixou: quem já falou com Tobias
+// não o vê de novo (as flags mandam), e quem ainda não recomeça a cena do chão.
+async function entrarNoVale(continuando) {
+  const prog = G.prog;
+  const volta = continuando && prog.retorno && prog.retorno.reino === 'valdoria';
   try {
-    if (G.world?.id !== 'valdoria') await trocarReino('valdoria', CHEGADA_VALE, { semFade: true });
+    if (G.world?.id !== 'valdoria') await trocarReino('valdoria', volta ? prog.retorno : CHEGADA_VALE, { semFade: true });
+    else if (!volta) colocarAldren(CHEGADA_VALE);
     aplicarFase(FASE.vale);
     G.events?.emit('clima', { tipo: 'limpo' });
     garantirSilencio();
+    montarValeClaro();
+    if (!prog.flags.tobiasFalou) {
+      derrubarAldren();
+      void tocarLogo(cenaTobias);
+    }
   } finally {
     await G.palco?.clarear?.(1.5);
   }
@@ -679,8 +938,8 @@ export const CAPITULOS = {
   praca: capitulo('praca', entrarNaPraca),
   duelo: capitulo('duelo', entrarNoDuelo),
   limbo: capitulo('limbo', entrarNoLimbo),
-  vale: capitulo('vale', entrarNoVale),      // Tarefa 19 continua daqui: Tobias, Hilda, Anselmo e a primeira Vela
-  livre: capitulo('livre', () => { garantirSilencio(); }),        // Tarefa 20
+  vale: capitulo('vale', entrarNoVale),
+  livre: capitulo('livre', () => { montarValeClaro(); garantirSilencio(); }),        // Tarefa 20 continua daqui: os bandos da Legião e o fim do prólogo
 };
 
 // Chama o entrar() do capítulo sem nunca lançar (um erro aqui não pode derrubar a troca nem a cena que a pediu); devolve uma promessa que não rejeita.

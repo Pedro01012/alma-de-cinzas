@@ -151,3 +151,17 @@ export function prepararReinos({ costuras, adiar = false, ...opcoes } = {}) {
     },
   });
 }
+
+// ---------- câmera ----------
+
+// Onde um ponto do mundo cai na tela de uma câmera em `pos` olhando para `alvo` (campo de visão vertical `fov` em graus): x em −1..1 (0 = meio da largura),
+// y em −1..1 (0 = centro, 1 = topo) e `z` = a distância (m) ao longo do olhar. Os testes de planos de câmera conferem o foco com isto.
+export function naTela(pos, alvo, ponto, fov = 62, aspecto = 16 / 9) {
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+  const f = norm(sub(alvo, pos)), dir = norm(cruz(f, [0, 1, 0])), cima = cruz(dir, f);
+  const v = sub(ponto, pos), z = dot(v, f), t = Math.tan((fov * Math.PI) / 360);
+  return { x: dot(v, dir) / z / (t * aspecto), y: dot(v, cima) / z / t, z };
+}

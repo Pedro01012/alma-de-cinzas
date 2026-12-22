@@ -14,7 +14,7 @@ import {
   CAPITULOS, FASE, POSES, PACTO, GATILHO_MESA, PLANOS_PACTO, PLANO_DA_FALA, ALTURA_DO_FOCO, enquadrar,
   restaurarFase, progDoCapitulo, cenaPacto, garantirSilencio,
 } from '../src/historia/prologo.js';
-import { prepararReinos, limparG } from './_falsos.mjs';
+import { prepararReinos, limparG, naTela } from './_falsos.mjs';
 
 const girar = () => new Promise((resolver) => setImmediate(resolver));
 const MESA = marcador('mesa'), MORTE = marcador('morte'), PRACA = marcador('praca');
@@ -67,6 +67,9 @@ function preparar() {
     entrar() { modoAntes = G.mode; G.mode = 'cutscene'; },
     sair() { G.mode = modoAntes; },
   });
+  // a cena de Tobias, que o Vale começa sozinho, é de tests/vale.test.mjs: aqui o pacto acaba no Vale e mais nada
+  const tocar = G.director.tocar.bind(G.director);
+  G.director.tocar = (cena) => (cena.id === 'vale_tobias' ? Promise.resolve({ pulada: false, ignorada: true }) : tocar(cena));
   m = Object.assign(base, { cena, estados, palco });
 }
 beforeEach(() => preparar());
@@ -353,15 +356,6 @@ test('progDoCapitulo("limbo") põe Aldren de frente para a mesa, no mesmo retorn
 
 // ---------- a câmera do pacto ----------
 
-function naTela(pos, alvo, ponto, fov = 62, aspecto = 16 / 9) {
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
-  const f = norm(sub(alvo, pos)), dir = norm(cruz(f, [0, 1, 0])), cima = cruz(dir, f);
-  const v = sub(ponto, pos), z = dot(v, f), t = Math.tan((fov * Math.PI) / 360);
-  return { x: dot(v, dir) / z / (t * aspecto), y: dot(v, cima) / z / t, z };
-}
 const MORTE_ALT = 2.0, ALDREN_ALT = 1.85;
 // quem está em cena em cada fase: na conversa a Morte fica no marcador; no toque ela está ao lado de Aldren
 const atoresDa = (fase) => [
